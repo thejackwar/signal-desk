@@ -1,6 +1,6 @@
 {
-  "name": "Investment Center Signals",
-  "short_name": "IC Signals",
+  "name": "Investment Center",
+  "short_name": "Inv. Center",
   "description": "My personal trading desk: strategies, backtests, alerts and the Terminal.",
   "start_url": "./#home",
   "scope": "./",

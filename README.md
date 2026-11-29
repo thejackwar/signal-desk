@@ -1,4 +1,4 @@
-# Investment Center Signals
+# Investment Center
 
 My personal trading desk: a phone-friendly web app that explains about thirty trading strategies, backtests
 them in the Strategy Lab and shows their alerts on the S&P 100, crypto and commodities.
