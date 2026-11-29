@@ -1,0 +1,33 @@
+name: Flush scan examples
+
+# engine/flush_examples.py - chart data for the last N sessions of the S&P 500 flush + CVD turn scan.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        default: "10"
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "1000"
+        run: python -u engine/flush_examples.py "${{ github.event.inputs.days }}"
+      - run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          git add research/vwapcvd/flush_scan_v3/examples.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Flush scan examples"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
