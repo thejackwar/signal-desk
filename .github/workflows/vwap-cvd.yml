@@ -1,20 +1,16 @@
 name: VWAP + CVD setups
 
-# engine/vwap_cvd.py - backtest of the VWAP reclaim / rejection, CVD divergence and opening-drive setups
-# (S&P 100, 1-minute bars from 2021; CVD from SIP trades on a 10-stock pilot), before building live alerts.
-# Runs by hand (workflow_dispatch) and when the engine changes.
+# engine/vwap_cvd.py - backtest of the VWAP reclaim / rejection, CVD divergence and opening-drive setups on
+# the S&P 100 and S&P 500, with CVD from SIP trades + NBBO quotes (bid/ask rule, as ATAS does it).
+# 1) 20 fetch jobs fill the CVD cache in parallel (stock-days already cached are skipped)
+# 2) one job runs both backtests from 1-minute bars + the cache and commits research/vwapcvd/ (not the website)
+# Run by hand. If the fetch hit its time budget, just run it again: it continues where it stopped.
 on:
-  push:
-    branches: [main]
-    paths: ["engine/vwap_cvd.py"]
   workflow_dispatch:
     inputs:
-      mode:
-        description: "vwap (VWAP setups only, from 2021) or both (adds the CVD pilot - slow on the free plan)"
-        default: both
-      rpm:
-        description: "Alpaca requests per minute (Algo Trader Plus allows 10,000; free plan 200)"
-        default: "5000"
+      window_from:
+        description: "First session of the test window (YYYY-MM-DD)"
+        default: "2026-10-28"
 
 permissions:
   contents: write
@@ -23,31 +19,66 @@ concurrency:
   group: vwap-cvd
   cancel-in-progress: false
 
+env:
+  WINDOW_FROM: ${{ github.event.inputs.window_from || '2026-10-28' }}
+
 jobs:
-  run:
+  fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Backtest
+      - name: Fetch CVD (shard ${{ matrix.shard }} of 20)
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          MAX_SECONDS: "19500"
-          MODE: ${{ github.event.inputs.mode || 'both' }}
-          ALPACA_RPM: ${{ github.event.inputs.rpm || '5000' }}
-          CVD_THREADS: "16"
+          ALPACA_RPM: "50"            # per process: 20 jobs x 8 processes x 50 = 8,000/min, under the 10,000 limit
+          CVD_PROCS: "8"
+          MAX_SECONDS: "19000"
+          RUN_TAG: ${{ github.run_id }}
+        run: python -u engine/vwap_cvd.py --fetch --shard ${{ matrix.shard }} --shards 20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cvd-${{ matrix.shard }}
+          path: research/vwapcvd/cvd/${{ github.run_id }}-*.json.gz
+          if-no-files-found: ignore
+
+  backtest:
+    needs: fetch
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          path: research/vwapcvd/cvd
+          pattern: cvd-*
+          merge-multiple: true
+      - name: Backtest S&P 100 and S&P 500
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "1000"
         run: |
-          python -u engine/vwap_cvd.py --check
-          python -u engine/vwap_cvd.py
-      - name: Publish
+          python -u engine/vwap_cvd.py --universe sp100
+          python -u engine/vwap_cvd.py --universe sp500
+      - name: Publish (research folder only)
         run: |
           git config user.name "signal-desk-bot"
           git config user.email "signal-desk-bot@users.noreply.github.com"
-          git add docs/data/vwapcvd
+          git add research/vwapcvd
           git diff --cached --quiet && exit 0
           git commit -m "VWAP + CVD backtest $(date -u +%F\ %H:%M)"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
