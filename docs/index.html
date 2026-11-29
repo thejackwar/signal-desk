@@ -3374,6 +3374,11 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     h += healthCard();
     if (isCrypto()) h += cryptoHero() + heatmapCard() + moversStrip();
     h += `<input class="search" id="stocksearch" type="search" placeholder="${L().search}" autocomplete="off" aria-label="Search" value="${esc(S.q || "")}">`;
+    // a ticker that isn't in the S&P 100 (e.g. MU) may still match names like "Communications", so offer the S&P 500 whenever no ticker matches exactly
+    if (S.market === "stocks" && uni() === "sp100") h += `<p id="try500" hidden style="margin:2px 0 10px;font-size:13px;color:var(--muted)"><span id="try500q"></span> isn't in the S&amp;P 100. <button type="button" data-universe="sp500" style="color:var(--amber);text-decoration:underline;font:inherit;background:none;border:0;padding:0;cursor:pointer">Search the S&amp;P 500</button></p>`;
+    // S&P 100 / S&P 500 right on the page (the sidebar/menu switch is easy to miss)
+    if (S.market === "stocks") h += `<div class="tools" style="margin-bottom:6px"><label>List</label><div class="seg sm" role="group" aria-label="Stock list">${[["sp100", "S&amp;P 100"], ["sp500", "S&amp;P 500"]].map(([u, t]) =>
+      `<button type="button" data-universe="${u}" aria-pressed="${uni() === u}">${t}</button>`).join("")}</div></div>`;
     h += `<div class="tools" style="margin-bottom:6px"><label>Sort</label><div class="seg sm" role="group" aria-label="Sort stocks">${Object.entries(keys).map(([k, [t]]) =>
       `<button data-ssort="${k}" aria-pressed="${sort === k}">${t}</button>`).join("")}</div></div><div class="rows" id="stockrows">`;
     for (const r of list) {
@@ -3405,7 +3410,15 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     const q = (S.q || "").trim().toLowerCase(), rows = app.querySelectorAll("#stockrows .row");
     let shown = 0;
     rows.forEach(r => { const ok = !q || r.dataset.q.includes(q); r.hidden = !ok; shown += ok; });
+    const ex = q && [...rows].find(r => r.dataset.q.split(" ")[0] === q);
+    if (ex && ex.parentNode.firstElementChild !== ex) ex.parentNode.prepend(ex);
     const nm = app.querySelector("#nomatch"); if (nm) nm.hidden = shown > 0;
+    const t5 = app.querySelector("#try500");
+    if (t5) {
+      const T = q.toUpperCase(), tickerLike = /^[A-Z.\-]{1,6}$/.test(T);
+      t5.hidden = !tickerLike || !!S.stockBy[T] || (T.length > 4 && shown > 0);   // "APPLE" is a name search, not a missing ticker
+      if (!t5.hidden) { app.querySelector("#try500q").textContent = T; if (nm) nm.hidden = true; }
+    }
   }
 
   function viewStock(t) {
@@ -9754,7 +9767,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     } else {
       app.className = tab === "terminal" ? "term" : (WIDE.matches ? "single" : "") + (tab === "home" ? " homex" : "");
       const V = norm(detail ? detail() : list());
-      app.innerHTML = (detail || WIDE.matches || tab === "terminal" ? "" : `<div class="mswitch inline" role="group" aria-label="Market">${switchHtml()}</div>${uniHtml().replace('class="usw"', 'class="usw inline"')}`) + V.html;
+      app.innerHTML = (detail || WIDE.matches || tab === "terminal" ? "" : `<div class="mswitch inline" role="group" aria-label="Market">${switchHtml()}</div>${tab === "stocks" ? "" : uniHtml().replace('class="usw"', 'class="usw inline"')}`) + V.html;
       V.after?.();
     }
     S.lastTab = tab; S.lastSel = sel;
@@ -10232,7 +10245,9 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     S.coSum = undefined; S.fl = undefined; S.dk = undefined; S.mp = {}; S.ern = null;
     if (S.tdt) delete S.tdt.stocks;
     if (S.lq) delete S.lq.stocks;
+    const q = S.q;   // keep what was typed in the search (e.g. "MU") across the switch
     if (S.market === "stocks") await loadMarket("stocks");
+    S.q = q || "";
     S.lastSel = null; S.lastTab = null;
     if (S.tmSel && !S.stockBy[S.tmSel]) S.tmSel = null;
     route();
