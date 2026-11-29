@@ -12,6 +12,9 @@ on:
       v3:
         description: "1 = v3 rules (real flush after 09:35, drop >= 1.5x usual range, volume >= 2x)"
         default: "1"
+      min_cvd_usd:
+        description: "v4: minimum CVD behind the flush, in dollars (0 = off)"
+        default: "5000000"
 
 permissions:
   contents: write
@@ -31,6 +34,7 @@ jobs:
           ALPACA_RPM: "450"
           PROCS: "16"
           V3: ${{ github.event.inputs.v3 }}
+          MIN_CVD_USD: ${{ github.event.inputs.min_cvd_usd }}
         run: python -u engine/flush_scan.py "${{ github.event.inputs.from }}" "${{ github.event.inputs.to }}"
       - run: |
           git config user.name "signal-desk-bot"

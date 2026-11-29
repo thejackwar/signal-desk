@@ -74,7 +74,9 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
     """rule (v3, scanner): {"range15": the stock's average first-15-minute range as a fraction of the open,
     "vol": {minute index: its average volume from 09:30 up to that minute}} - from the previous 20 sessions.
     With it: the flush low/high must come at 09:35 or later, the drop must be >= 1.5x range15, and volume so far
-    must be >= 2x the average for that time of day."""
+    must be >= 2x the average for that time of day.
+    rule["min_cvd_usd"] (v4): the CVD move behind the flush, in dollars (shares x price), must be at least this -
+    so thinly traded stocks, where a CVD "turn" is a few thousand shares of noise, are left out."""
     n = len(bb)
     mins = [b[0] for b in bb]
     cum, cv = 0.0, []
@@ -128,14 +130,16 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
         need = max(DROP, 1.5 * rule["range15"]) if rule else DROP
         # long: flush down with CVD, then the turn
         L = bb[lo_i][3]
-        if v3_ok and (not rule or mins[lo_i] >= 575) and (op - L) / op >= need and cv[cmin_i] < 0 and abs(mins[cmin_i] - mins[lo_i]) <= NEAR and i > lo_i \
+        big_l = not rule or -cv[cmin_i] * L >= rule.get("min_cvd_usd", 0)
+        big_h = not rule or cv[cmax_i] * bb[hi_i][2] >= rule.get("min_cvd_usd", 0)
+        if v3_ok and big_l and (not rule or mins[lo_i] >= 575) and (op - L) / op >= need and cv[cmin_i] < 0 and abs(mins[cmin_i] - mins[lo_i]) <= NEAR and i > lo_i \
                 and i - lo_i > CONFIRM and i - cmin_i > CONFIRM:
             back = cv[i] - cv[cmin_i]
             if back >= CVD_BACK * -cv[cmin_i] and cv[i] > cv[i - 3] and c > max(b[2] for b in bb[i - 3:i]):
                 sig = {"side": 1, "i": i, "entry": c, "stop": L * (1 - V.TICK), "flush_m": mins[lo_i]}
                 break
         H = bb[hi_i][2]
-        if v3_ok and (not rule or mins[hi_i] >= 575) and (H - op) / op >= need and cv[cmax_i] > 0 and abs(mins[cmax_i] - mins[hi_i]) <= NEAR and i > hi_i \
+        if v3_ok and big_h and (not rule or mins[hi_i] >= 575) and (H - op) / op >= need and cv[cmax_i] > 0 and abs(mins[cmax_i] - mins[hi_i]) <= NEAR and i > hi_i \
                 and i - hi_i > CONFIRM and i - cmax_i > CONFIRM:
             back = cv[cmax_i] - cv[i]
             if back >= CVD_BACK * cv[cmax_i] and cv[i] < cv[i - 3] and c < min(b[3] for b in bb[i - 3:i]):

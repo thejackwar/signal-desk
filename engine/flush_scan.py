@@ -24,7 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flush_turn as F  # noqa: E402
 import vwap_cvd as V  # noqa: E402
 
-OUT = V.OUT_DIR / ("flush_scan_v3" if os.environ.get("V3") == "1" else "flush_scan")
+OUT = V.OUT_DIR / ("flush_scan" if os.environ.get("V3") != "1" else
+                   "flush_scan_v4" if float(os.environ.get("MIN_CVD_USD", "0")) > 0 else "flush_scan_v3")
 
 
 def _pm(job):
@@ -66,7 +67,8 @@ def main(d0: str, d1: str) -> None:
                     if len(h) < 10:
                         continue
                     rule = {"range15": sum(x[0] for x in h) / len(h),
-                            "vol": {k: sum(x[1][k] for x in h if len(x[1]) > k) / len(h) for k in range(31)}}
+                            "vol": {k: sum(x[1][k] for x in h if len(x[1]) > k) / len(h) for k in range(31)},
+                            "min_cvd_usd": float(os.environ.get("MIN_CVD_USD", "0"))}
                 rules_today[s] = rule
                 r = F.run_day(bb, cv, prev_bars.get(s, []), rule)
                 t = r["trade"]
@@ -146,7 +148,8 @@ def main(d0: str, d1: str) -> None:
               **{f"month {m}": [r for r in trades if r["d"][:7] == m] for m in sorted({r["d"][:7] for r in trades})},
               "flush >= 1%": [r for r in trades if r["flush_pct"] >= 1.0],
               "risk <= 1%": [r for r in trades if r["risk_pct"] <= 1.0]}
-    lines = [f"# Opening flush + CVD turn ({'v3: real flush + unusual volume' if V3 else 'v2'}) - S&P 500 scan", "",
+    lines = [f"# Opening flush + CVD turn ({'v3: real flush + unusual volume' if V3 else 'v2'}"
+             f"{', CVD behind the flush >= $' + format(float(os.environ.get('MIN_CVD_USD', '0')) / 1e6, 'g') + 'M' if float(os.environ.get('MIN_CVD_USD', '0')) else ''}) - S&P 500 scan", "",
              f"{win[0]} to {win[-1]}, {len(win)} sessions. Rules unchanged from the MU test. No costs. "
              "Day total = one equal position per day (the day's trades averaged).", "",
              "| Group | Trades | Per day | Win % | Avg % | Avg win | Avg loss | t | Day total % | Up days |",
