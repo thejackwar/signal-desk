@@ -7552,7 +7552,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   }
   // one line with the numbers a trader checks first; each opens its tab
   function tmGlance(t) {
-    if (S.market !== "stocks") return "";
+    if (S.market !== "stocks" && !isCrypto()) return "";
     const F = tmLoadFlow(), f = F?.flow?.[t], o = F?.options?.[t], g = (F?.focus?.items || []).find(x => x.t === t && x.tier !== "noise"), m = S.sent?.stocks?.[t];
     if (!F) return "";
     const c = (tab, l, v, cls = "") => `<button type="button" class="gl ${cls}" data-tmtab="sec:${tab}"><small>${l}</small><b>${v}</b></button>`;
@@ -7563,15 +7563,16 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       ${o ? c("OMON", "Put/call", `<span class="${o.pc_vol >= 1.2 ? "down" : o.pc_vol <= .7 ? "up" : ""}">${tmNum(o.pc_vol, 2)}</span>`) : ""}
       ${o?.atm_iv != null ? c("OMON", "Options price in", `±${tmNum(o.exp_move, 1)}%<small class="dim"> by ${esc(fmtDate(o.atm_exp, { day: "numeric", month: "short" }))}</small>`) : ""}
       ${o?.unusual?.length ? c("OMON", "Unusual options", `<span class="hot">${o.unusual.length}</span>`) : ""}
+      ${(() => { const v = isCrypto() ? S.tl[t]?.d?.deriv : null; return v?.funding != null ? c("FLOW", "Funding / 8h", `<span class="${v.funding >= 0.03 ? "down" : v.funding <= -0.01 ? "up" : ""}">${v.funding > 0 ? "+" : ""}${v.funding.toFixed(3)}%</span>`) : ""; })()}
       ${m ? c("CN", "News mood", `<span class="${m.mood.includes("bull") ? "up" : m.mood.includes("bear") ? "down" : ""}">${esc(m.mood.replace(/_/g, " ").replace("leaning ", "lean. "))}</span>`) : ""}</div>`;
   }
   function tmSecHtml(t) {
     const r = S.stockBy[t];
     if (!r) return `<p class="empty2">Type a ticker in the command line, or pick one on the left.</p>`;
-    const tab0 = S.market === "stocks" ? tmTab("sec", "DES") : "DES", tab = TM_SEC.some(([k]) => k === tab0) ? tab0 : "DES";   // a saved tab that was removed (SIG) shows the overview
+    const SEC = tmSecList(t), tab0 = SEC.length > 1 ? tmTab("sec", "DES") : "DES", tab = SEC.some(([k]) => k === tab0) ? tab0 : "DES";   // a saved tab that was removed (SIG), or a stock-only one on a coin, shows the overview
     if (tab !== tab0 && S.market === "stocks") setPref("tmTab.sec", "DES");
     let h = tmSecHead(t);
-    if (S.market === "stocks") h += tmSecTabs(tab);
+    if (SEC.length > 1) h += tmSecTabs(tab, SEC);
     if (tab !== "DES" && TM_X[tab]) return h + TM_X[tab](t);
     if (tab !== "DES") {
       const det = tab === "RV" ? null : tmCoDet(t);
@@ -7756,13 +7757,13 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     return [...(T.open || []), ...(T.closed || [])].filter(x => x.t === a.ticker && x.s === a.strategy && x.side === side && Date.parse(x.d0) >= d0 && Date.parse(x.d0) - d0 <= 5 * 864e5)
       .sort((x, y) => x.d0.localeCompare(y.d0))[0] || null;
   }
-  const CHART_V = 28;   // bump with chart.js?v= in chart.html, so the Terminal's chart frame never shows a cached old page
+  const CHART_V = 29;   // bump with chart.js?v= in chart.html, so the Terminal's chart frame never shows a cached old page
   // a ticker (no signal) opens on the timeframe last used in the Terminal's chart, 1 minute for stocks at first (the
   // ATAS-style order flow tools are intraday); a signal opens on its own timeframe
   const TM_TFS = ["W", "D", "4H", "1H", "30m", "15m", "5m", "1m"];
   function tmChartTf(t) {
     let tf = null; try { tf = localStorage.getItem("signaldesk.chart.tmtf"); } catch {}
-    return TM_TFS.includes(tf) ? tf : S.market === "stocks" ? "1m" : "D";
+    return TM_TFS.includes(tf) ? tf : S.market === "commodities" ? "D" : "1m";
   }
   function tmChartSrc(t, a, embed = true) {
     const tf = a?.tf && ["W", "D", "4H", "1H"].includes(a.tf) ? a.tf : a ? "D" : tmChartTf(t);
@@ -7812,22 +7813,23 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       <h4>Signals on ${esc(disp(t))}</h4>${A.length ? A.map(a => { const up = a.side === "bullish"; return `<button type="button" class="tr al${S.tmSig === a.id ? " on" : ""}" data-tmsig="${esc(a.id)}"><span class="dim">${esc(fmtDate(a.date, { day: "numeric", month: "short" }))}</span><span class="tk">${esc(disp(a.ticker).slice(0, 8))}</span><span class="${up ? "side-b" : "side-s"}">${up ? "▲" : "▼"}</span><span>${esc(stratName(a.strategy))}</span><span class="r dim">${esc(a.strength?.label || "")}</span></button>`; }).join("") : `<p class="empty2">No recent signals. Draw your own levels on the chart.</p>`}
       <p class="fine2">Tap any signal (here, in Alerts, Focus or Live trades) to see that trade on the chart: entry, “wrong if” level, the strategy's own lines and why it fired. Draw with the tools on the left of the chart; drawings are saved on this device.</p>
       ${newsFor(t, 3)}
-      <div class="secacts"><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:DES"><b>DES</b>Everything on ${esc(disp(t))}</a><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:FLOW"><b>FLOW</b>Buying / selling</a>${S.market === "stocks" ? `<a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:OMON"><b>OMON</b>Options</a>` : ""}</div>`;
+      <div class="secacts"><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:DES"><b>DES</b>Everything on ${esc(disp(t))}</a><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:FLOW"><b>FLOW</b>Buying / selling</a>${S.market === "stocks" || CX_OPT[t] ? `<a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:OMON"><b>OMON</b>Options</a>` : ""}</div>`;
   }
   // Flow and options in one glance, for the panel next to the chart (stocks: terminal/flow.json, dark pools, max pain).
   // up = the signal's direction, so each reading can say whether it agrees with the trade.
   function tmTrdMarket(t, up) {
-    if (S.market !== "stocks") return "";
-    const F = tmLoadFlow(), f = F?.flow?.[t], o = F?.options?.[t], DK = tmLoadDark(), mp = tmLoadMp(t);
+    if (S.market !== "stocks" && !isCrypto()) return "";
+    const cr = isCrypto(), F = tmLoadFlow(), f = F?.flow?.[t], o = F?.options?.[t], DK = cr ? null : tmLoadDark(), mp = tmLoadMp(t);
     const key = t.replace(/[-.]/g, ""), dk = DK?.by ? DK.by[t] || DK.by[key] : null;
     const agree = (bull, txt) => up === undefined || bull == null ? txt : `${txt} <span class="${bull === up ? "up" : "down"}">${bull === up ? "· with the trade" : "· against it"}</span>`;
-    let h = `<h4>Buying &amp; selling <span class="dim">· estimate</span></h4>`;
+    let h = `<h4>Buying &amp; selling <span class="dim">· ${cr ? "exact, Binance" : "estimate"}</span></h4>`;
     if (!F) h += `<p class="dim">${F === false ? "Flow data isn't built yet." : "Loading…"}</p>`;
-    else if (!f) h += `<p class="dim">No volume data for ${esc(disp(t))} yet.</p>`;
+    else if (!f) h += `<p class="dim">${cr ? (S.tl[t]?.fail ? `Binance didn't answer${S.tl[t].err ? `: ${esc(S.tl[t].err)}` : ""}.` : "Loading…") : `No volume data for ${esc(disp(t))} yet.`}</p>`;
     else {
       const bp = f.buy_pct;
-      if (bp != null) h += `<div class="bsw sm"><div class="bsl"><span class="up"><b>${bp.toFixed(0)}%</b> buying</span><span class="dim">${f.intra_date === F.session ? "today" : esc(fmtDate(f.intra_date, { weekday: "short", day: "numeric" }))}</span><span class="down">selling <b>${(100 - bp).toFixed(0)}%</b></span></div><div class="bsb" aria-hidden="true"><i style="width:${bp}%"></i></div></div>`;
+      if (bp != null) h += `<div class="bsw sm"><div class="bsl"><span class="up"><b>${bp.toFixed(0)}%</b> buying</span><span class="dim">${cr ? "since 00:00 UTC" : f.intra_date === F.session ? "today" : esc(fmtDate(f.intra_date, { weekday: "short", day: "numeric" }))}</span><span class="down">selling <b>${(100 - bp).toFixed(0)}%</b></span></div><div class="bsb" aria-hidden="true"><i style="width:${bp}%"></i></div></div>`;
       const lines = [];
+      if (cr && f.recent?.buy_pct != null) lines.push(agree(f.recent.buy_pct >= 55 ? true : f.recent.buy_pct <= 45 ? false : null, `Last 15 minutes: <b class="${f.recent.buy_pct >= 55 ? "up" : f.recent.buy_pct <= 45 ? "down" : ""}">${Math.round(f.recent.buy_pct)}% buying</b>`));
       if (f.rel_vol != null) lines.push(`Volume <b class="${f.rel_vol >= 1.5 ? "hot" : ""}">${tmNum(f.rel_vol, 1)}×</b> usual${f.rel_vol >= 1.5 ? ": real interest behind the move" : f.rel_vol < 0.7 ? ": quiet, little conviction" : ""}`);
       if (f.cmf20 != null) lines.push(agree(f.cmf20 >= .05 ? true : f.cmf20 <= -.05 ? false : null, `Money flow 20d <b class="${f.cmf20 >= .05 ? "up" : f.cmf20 <= -.05 ? "down" : ""}">${f.cmf20 > 0 ? "+" : ""}${tmNum(f.cmf20, 2)}</b>`));
       if (dk?.sig && dk.sig !== "none") lines.push(agree(dk.sig === "buying" ? true : dk.sig === "selling" ? false : null, `Dark pools: <b class="${dk.sig === "buying" ? "up" : dk.sig === "selling" ? "down" : ""}">${esc(dk.sig)}</b> (short-volume ${tmNum(dk.ratio, 0)}% vs usual ${tmNum(dk.avg, 0)}%)`));
@@ -7835,8 +7837,10 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       if (bp != null) lines.unshift(agree(bp >= 55 ? true : bp <= 45 ? false : null, `${bp >= 55 ? "Buyers" : bp <= 45 ? "Sellers" : "Neither side"} in control${bp > 45 && bp < 55 ? "" : " today"}`));
       h += `<ul class="trdchk tight">${lines.map(l => `<li class="dot">${l}</li>`).join("")}</ul>`;
     }
-    h += `<h4>Options</h4>`;
+    if (cr) h += cxDerivHtml(t, false);
+    h += `<h4>Options${cr && CX_OPT[t] ? ` <span class="dim">· Deribit, last 24h</span>` : ""}</h4>`;
     if (!F) h += `<p class="dim">Loading…</p>`;
+    else if (cr && !CX_OPT[t]) h += `<p class="dim">No big options market for ${esc(disp(t))}: Deribit's are on Bitcoin and Ether.</p>`;
     else if (!o && !mp?.expiries?.length) h += `<p class="dim">${mp === null ? "Loading…" : `No options data for ${esc(disp(t))}.`}</p>`;
     else {
       if (o) {
@@ -7862,7 +7866,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
           <p class="dim" style="font-size:11.5px">Walls are the strikes with the most open interest: prices often stall there. Max pain is where most options expire worthless; it pulls hardest in the last days before expiry.</p>`;
       }
     }
-    return h + `<div class="secacts"><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:FLOW"><b>FLOW</b>Full flow</a><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:OMON"><b>OMON</b>All options</a></div>`;
+    return h + `<div class="secacts"><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:FLOW"><b>FLOW</b>Full flow</a>${!cr || CX_OPT[t] ? `<a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:OMON"><b>OMON</b>All options</a>` : ""}</div>`;
   }
   // the expiry whose levels go on the chart: the next one at least a day out (0-day expiries are about to vanish)
   const tmMpExp = mp => (mp?.expiries || []).find(e => e.dte >= 1) || mp?.expiries?.[0] || null;
@@ -7881,7 +7885,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     const fr = document.querySelector(".tm .p-trd .trdf");
     if (!fr?.contentWindow) return;
     const a = S.tmSig ? tmAlertById(S.tmSig) : null, t = a ? a.ticker : S.tmSel;
-    const e = S.market === "stocks" && t ? tmMpExp(S.mp?.[t]) : null, d = e ? fmtDate(e.expiry, { day: "numeric", month: "short" }) : "";
+    const e = (S.market === "stocks" || isCrypto()) && t ? tmMpExp(S.mp?.[t]) : null, d = e ? fmtDate(e.expiry, { day: "numeric", month: "short" }) : "";
     const levels = e ? [[e.max_pain, `Max pain ${d}`, "#facc15"], [e.call_wall, `Call wall ${d}`, "#4ade80"], [e.put_wall, `Put wall ${d}`, "#f87171"]].filter(l => l[0] != null) : [];
     try { fr.contentWindow.postMessage({ type: "ics-levels", sym: t, levels }, location.origin); } catch {}
   }
@@ -8004,6 +8008,8 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   // docs/data/terminal/flow.json (engine/terminal_flow.py), rebuilt every 30 minutes in US hours and after the
   // evening scan. Stocks only. Dark pool files come from engine/darkpool.py, max pain from engine/maxpain.py.
   function tmLoadFlow() {
+    // crypto: no nightly file, the selected coin's live numbers (cxLive, merged by tlMerge) fill this store
+    if (isCrypto()) return S.flc || (S.flc = { generated_at: null, session: new Date().toISOString().slice(0, 10), flow: {}, options: {} });
     if (S.market !== "stocks") return null;
     if (S.fl !== undefined && Date.now() - (S.flAt || 0) < 2 * 6e4) return S.fl;
     const first = S.fl === undefined; if (first) S.fl = null;
@@ -8026,14 +8032,183 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   // (worker/trendlines-worker.js liveTicker). They are merged into the same data the panels already read (flow.json's
   // flow / options for that stock, the news list), so the outlook, day plan, security tabs and chart side all follow.
   S.tl = {};
+  // ------------------------------------------------ LIVE crypto: the selected coin, every 5 seconds, from the browser
+  // The same answer as the Worker's ?live= for a stock, so the strip, the side panel, FLOW, OMON and the day plan read it
+  // the same way. Free and real time:
+  //   Binance spot (data-api.binance.vision): price, bid/ask, today's 1-minute candles from 00:00 UTC (range, VWAP ±σ,
+  //     opening ranges and the buying share, which is exact: Binance marks which side of every trade took liquidity),
+  //     daily candles (volume vs usual, money flow, last sessions);
+  //   Binance futures (fapi.binance.com): funding, open interest, long/short ratios, every minute;
+  //   Deribit (BTC and ETH only): options volume, put/call, at-the-money IV, max pain and walls, every 2 minutes.
+  const CX_SPOT = "https://data-api.binance.vision/api/v3/", CX_FUT = "https://fapi.binance.com/", CX_DER = "https://www.deribit.com/api/v2/public/";
+  const CX_OPT = { "BTC-USD": "BTC", "ETH-USD": "ETH" };
+  const CX_MON = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
+  S.cx = {};
+  const cxJson = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
+  const cxR = (x, n = 2) => x == null || !isFinite(x) ? null : +(+x).toFixed(n);
+  async function cxLive(t) {
+    const coin = t.replace(/-USD$/, ""), pair = coin + "USDT", C = S.cx[t] || (S.cx[t] = { mins: [] });
+    const now = Date.now(), day0 = Math.floor(now / 864e5) * 864e5, date = new Date(day0).toISOString().slice(0, 10);
+    if (C.day !== day0) { C.day = day0; C.mins = []; C.daily = null; }
+    // today's 1-minute candles: the whole day once, then from the last (still open) minute on
+    let st = C.mins.length ? C.mins[C.mins.length - 1][0] : day0;
+    for (let g = 0; g < 3; g++) {
+      const js = await cxJson(`${CX_SPOT}klines?symbol=${pair}&interval=1m&startTime=${st}&limit=1000`);
+      if (!Array.isArray(js) || !js.length) break;
+      while (C.mins.length && C.mins[C.mins.length - 1][0] >= js[0][0]) C.mins.pop();
+      for (const k of js) if (k[0] >= day0) C.mins.push([k[0], +k[1], +k[2], +k[3], +k[4], +k[5], +k[7], +k[9]]);   // t o h l c volume quoteVolume takerBuy
+      if (js.length < 1000) break;
+      st = js[js.length - 1][0] + 6e4;
+    }
+    const fresh = (k, ms) => !C[k + "At"] || now - C[k + "At"] > ms;
+    const jobs = {
+      book: cxJson(`${CX_SPOT}ticker/bookTicker?symbol=${pair}`),
+      daily: fresh("daily", 10 * 6e4) ? cxJson(`${CX_SPOT}klines?symbol=${pair}&interval=1d&limit=40`) : null,
+      deriv: fresh("deriv", 6e4) ? Promise.all([
+        cxJson(`${CX_FUT}fapi/v1/premiumIndex?symbol=${pair}`),
+        cxJson(`${CX_FUT}fapi/v1/openInterest?symbol=${pair}`),
+        cxJson(`${CX_FUT}futures/data/openInterestHist?symbol=${pair}&period=1h&limit=25`).catch(() => []),
+        cxJson(`${CX_FUT}futures/data/globalLongShortAccountRatio?symbol=${pair}&period=1h&limit=1`).catch(() => []),
+        cxJson(`${CX_FUT}futures/data/topLongShortPositionRatio?symbol=${pair}&period=1h&limit=1`).catch(() => [])]) : null,
+      opt: CX_OPT[t] && fresh("opt", 2 * 6e4) ? cxJson(`${CX_DER}get_book_summary_by_currency?currency=${CX_OPT[t]}&kind=option`) : null,
+    };
+    const keys = Object.keys(jobs), got = await Promise.allSettled(keys.map(k => jobs[k]));
+    const R = {}; keys.forEach((k, i) => { R[k] = got[i].status === "fulfilled" ? got[i].value : undefined; });
+    if (R.daily) { C.daily = R.daily; C.dailyAt = now; }
+    if (R.deriv) { C.deriv = R.deriv; C.derivAt = now; } else if (jobs.deriv) C.derivAt = now - 4e4;      // failed: try again in 20 seconds
+    if (R.opt?.result) { C.opt = R.opt.result; C.optAt = now; } else if (jobs.opt) C.optAt = now - 9e4;
+    const M = C.mins;
+    if (!M.length) throw new Error(`no Binance ${coin}/USDT candles`);
+    const last = M[M.length - 1], px = last[4], open = M[0][1];
+    const out = { sym: t, at: new Date(now).toISOString(), session: "24h", date, px, prev: open, chg: cxR((px / open - 1) * 100), last_t: new Date(last[0]).toISOString(), crypto: true, unit: coin };
+    const B = R.book;
+    if (B?.bidPrice) Object.assign(out, { bid: +B.bidPrice, ask: +B.askPrice, bid_size: cxR(+B.bidQty, 3), ask_size: cxR(+B.askQty, 3) });
+    // the day since 00:00 UTC: range, VWAP (exact, from the traded value) and its standard deviation, opening ranges
+    const V = M.reduce((a, b) => a + b[5], 0), QV = M.reduce((a, b) => a + b[6], 0), vw = V ? QV / V : px;
+    const day = { open, high: Math.max(...M.map(b => b[2])), low: Math.min(...M.map(b => b[3])), vwap: cxR(vw, 6) };
+    day.vwap_sd = cxR(Math.sqrt(M.reduce((a, b) => a + b[5] * ((b[5] ? b[6] / b[5] : b[4]) - vw) ** 2, 0) / (V || 1)), 6);
+    const mNow = Math.floor((now - day0) / 6e4);
+    for (const n of [5, 15, 30]) if (mNow >= n) { const x = M.filter(b => b[0] < day0 + n * 6e4); if (x.length) day["or" + n] = [Math.max(...x.map(b => b[2])), Math.min(...x.map(b => b[3]))]; }
+    out.day = day;
+    // flow: the fields of flow.json, but exact (taker buy = buyers lifting the ask)
+    const buy = M.reduce((a, b) => a + b[7], 0), bk = {};
+    for (const b of M) {
+      const d0 = new Date(b[0]), k = `${String(d0.getUTCHours()).padStart(2, "0")}:${d0.getUTCMinutes() < 30 ? "00" : "30"}`;
+      const x = bk[k] || (bk[k] = [0, 0]); x[0] += b[7]; x[1] += b[5] - b[7];
+    }
+    const rec = M.slice(-15), rv = rec.reduce((a, b) => a + b[5], 0);
+    const flow = { px, chg: out.chg, vol: cxR(V, 2), buy_pct: V ? cxR(buy / V * 100, 1) : null, buy_vol: cxR(buy, 2), sell_vol: cxR(V - buy, 2), intra_date: date, exact: true, unit: coin,
+      buckets: Object.keys(bk).sort().map(k => [k, cxR(bk[k][0], 2), cxR(bk[k][1], 2)]),
+      recent: { mins: 15, buy_pct: rv ? cxR(rec.reduce((a, b) => a + b[7], 0) / rv * 100, 1) : null, vol: cxR(rv, 2) } };
+    const D = (C.daily || []).map(k => ({ t: k[0], d: new Date(k[0]).toISOString().slice(0, 10), o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], tb: +k[9] }));
+    const done = D.filter(b => b.t < day0), last20 = done.slice(-20);
+    if (last20.length) {
+      const avg = last20.reduce((a, b) => a + b.v, 0) / last20.length;
+      flow.avg_vol = cxR(avg, 2); flow.rel_vol = cxR(V / (avg * Math.max(mNow / 1440, 0.05)), 2);
+      const vs = last20.reduce((a, b) => a + b.v, 0);
+      flow.cmf20 = cxR(last20.reduce((a, b) => a + (b.h > b.l ? ((b.c - b.l) - (b.h - b.c)) / (b.h - b.l) : 0) * b.v, 0) / vs, 2);
+      flow.up_vol20 = cxR(last20.filter(b => b.c > b.o).reduce((a, b) => a + b.v, 0) / vs * 100, 0);
+      let obv = 0; const ob = last20.map(b => (obv += b.c > b.o ? b.v : b.c < b.o ? -b.v : 0));
+      const n = ob.length, mx = (n - 1) / 2, my = ob.reduce((a, b) => a + b, 0) / n;
+      const sl = ob.reduce((a, y, i) => a + (i - mx) * (y - my), 0) / (ob.reduce((a, y, i) => a + (i - mx) ** 2, 0) || 1);
+      flow.obv_slope = n >= 5 ? cxR(sl / avg * 100, 0) : null;
+      // last sessions: [day, volume, share bought by takers (exact), move]
+      flow.days = done.slice(-9).map((b, i, a) => [b.d, cxR(b.v, 2), b.v ? Math.round(b.tb / b.v * 100) : null, cxR((b.c / (i ? a[i - 1].c : b.o) - 1) * 100)]);
+      const yc = done[done.length - 1]?.c;
+      flow.days.push([date, cxR(V, 2), flow.buy_pct != null ? Math.round(flow.buy_pct) : null, yc ? cxR((px / yc - 1) * 100) : out.chg]);
+    }
+    out.flow = flow;
+    // futures positioning
+    if (C.deriv) {
+      const [pi, oi, oh, gl, tp] = C.deriv, mark = +pi?.markPrice, idx = +pi?.indexPrice;
+      const oiNow = +oi?.openInterest, h0 = Array.isArray(oh) && oh.length ? oh[0] : null, h1 = Array.isArray(oh) && oh.length ? oh[oh.length - 1] : null;
+      out.deriv = { funding: pi?.lastFundingRate != null ? cxR(+pi.lastFundingRate * 100, 4) : null, next_funding: pi?.nextFundingTime || null,
+        basis: mark && idx ? cxR((mark / idx - 1) * 100, 3) : null, oi: isFinite(oiNow) ? oiNow : null, oi_usd: isFinite(oiNow) && mark ? oiNow * mark : null,
+        oi_chg24: h0 && h1 && +h0.sumOpenInterest ? cxR((+h1.sumOpenInterest / +h0.sumOpenInterest - 1) * 100, 1) : null,
+        long_pct: gl?.[0]?.longAccount != null ? cxR(+gl[0].longAccount * 100, 0) : null, top_ls: tp?.[0]?.longShortRatio != null ? cxR(+tp[0].longShortRatio, 2) : null };
+    }
+    // options (Deribit): the same fields as a stock's, 1 contract = 1 coin, volume over the last 24 hours
+    if (C.opt) { const o = cxOptions(C.opt, px, day0); if (o) { out.options = o.stats; out.options_at = new Date(C.optAt).toISOString(); out.mp = o.mp; } }
+    return out;
+  }
+  function cxOptions(res, spot, day0) {
+    const rows = [];
+    for (const x of res) {
+      const m = /^[A-Z]+-(\d{1,2})([A-Z]{3})(\d{2})-([\d.d]+)-([CP])$/.exec(x.instrument_name || "");
+      if (!m || !CX_MON[m[2]]) continue;
+      const exp = `20${m[3]}-${String(CX_MON[m[2]]).padStart(2, "0")}-${m[1].padStart(2, "0")}`, u = +x.underlying_price || spot;
+      rows.push({ exp, type: m[5], strike: +m[4].replace("d", "."), oi: +x.open_interest || 0, vol: +x.volume || 0, px: (+x.mark_price || 0) * u, iv: x.mark_iv ? x.mark_iv / 100 : null });
+    }
+    if (!rows.length) return null;
+    const dte = e => Math.round((Date.parse(e) - day0) / 864e5);
+    const sum = (f, ty) => rows.reduce((a, c) => a + (c.type === ty ? f(c) : 0), 0);
+    const cv = sum(c => c.vol, "C"), pv = sum(c => c.vol, "P"), coi = sum(c => c.oi, "C"), poi = sum(c => c.oi, "P");
+    const st = { call_vol: cxR(cv, 1), put_vol: cxR(pv, 1), call_oi: cxR(coi, 0), put_oi: cxR(poi, 0), pc_vol: cv ? cxR(pv / cv) : null, pc_oi: coi ? cxR(poi / coi) : null,
+      call_prem: Math.round(sum(c => c.vol * c.px, "C")), put_prem: Math.round(sum(c => c.vol * c.px, "P")), vol_vs_usual: null, per: "24h", unit: "coin" };
+    const exps = [...new Set(rows.map(c => c.exp))].sort(), near7 = exps.find(e => dte(e) >= 7);
+    if (near7) {
+      const near = rows.filter(c => c.exp === near7 && c.iv > 0.01 && c.iv < 5);
+      if (near.length) {
+        const k = [...new Set(near.map(c => c.strike))].reduce((a, b) => Math.abs(b - spot) < Math.abs(a - spot) ? b : a);
+        const ivs = near.filter(c => c.strike === k).map(c => c.iv), iv = ivs.reduce((a, b) => a + b, 0) / ivs.length;
+        st.atm_iv = cxR(iv * 100, 1); st.atm_exp = near7; st.exp_move = cxR(iv * Math.sqrt(Math.max(dte(near7), 1) / 365) * 100, 1);
+      }
+    }
+    const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const lbl = c => `${c.exp.slice(8, 10)} ${MON[+c.exp.slice(5, 7) - 1]} ${+c.strike}${c.type}`;
+    const live = rows.filter(c => c.vol > 0);
+    st.top = [...live].sort((a, b) => b.vol - a.vol).slice(0, 8).map(c => [lbl(c), cxR(c.vol, 1), cxR(c.oi, 0), cxR(c.px), Math.round(c.vol * c.px), cxR((c.iv || 0) * 100, 0)]);
+    st.unusual = live.filter(c => c.vol >= 1.5 * Math.max(c.oi, 1) && c.vol * c.px >= 250000).sort((a, b) => b.vol * b.px - a.vol * a.px).slice(0, 8)
+      .map(c => [lbl(c), cxR(c.vol, 1), cxR(c.oi, 0), cxR(c.px), Math.round(c.vol * c.px), cxR(c.vol / Math.max(c.oi, 1), 1)]);
+    const be = {};
+    for (const c of rows) { const x = be[c.exp] || (be[c.exp] = [0, 0]); x[c.type === "C" ? 0 : 1] += c.vol; }
+    st.by_exp = Object.keys(be).sort().slice(0, 6).map(e => [e, cxR(be[e][0], 1), cxR(be[e][1], 1)]);
+    // max pain and walls for the next expiries (Deribit's monthlies are the last Friday of the month)
+    const expiries = exps.filter(e => dte(e) >= 0).slice(0, 6).map(e => {
+      const R = rows.filter(c => c.exp === e), ks = [...new Set(R.map(c => c.strike))].sort((a, b) => a - b);
+      const pain = K => R.reduce((a, c) => a + c.oi * (c.type === "C" ? Math.max(0, K - c.strike) : Math.max(0, c.strike - K)), 0);
+      const mp = ks.reduce((a, k) => pain(k) < pain(a) ? k : a, ks[0]);
+      const wall = ty => { const by = {}; for (const c of R) if (c.type === ty) by[c.strike] = (by[c.strike] || 0) + c.oi; const k = Object.keys(by).sort((a, b) => by[b] - by[a])[0]; return k == null ? null : +k; };
+      const co = R.filter(c => c.type === "C").reduce((a, c) => a + c.oi, 0), po = R.filter(c => c.type === "P").reduce((a, c) => a + c.oi, 0);
+      const dd = new Date(e + "T00:00:00Z"), nxt = new Date(dd.getTime() + 7 * 864e5);
+      return { expiry: e, dte: dte(e), monthly: dd.getUTCDay() === 5 && nxt.getUTCMonth() !== dd.getUTCMonth(), max_pain: mp, dist: cxR(mp / spot - 1, 4), call_oi: cxR(co, 0), put_oi: cxR(po, 0), pc: co ? cxR(po / co) : null, call_wall: wall("C"), put_wall: wall("P") };
+    });
+    return { stats: st, mp: { symbol: "", spot, date: new Date(day0).toISOString().slice(0, 10), oi_date: new Date(day0).toISOString().slice(0, 10), expiries, src: "Deribit" } };
+  }
+  // options volume vs usual for a coin: Deribit gives the last 24 hours, so the page keeps one number a day on this device
+  function cxOptHist(t, o, date) {
+    const key = "signaldesk.cxopt." + t;
+    let h = {}; try { h = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
+    h[date] = [o.call_vol, o.put_vol];
+    const days = Object.keys(h).sort().slice(-15); h = Object.fromEntries(days.map(d => [d, h[d]]));
+    try { localStorage.setItem(key, JSON.stringify(h)); } catch {}
+    const usual = days.filter(d => d < date).map(d => h[d][0] + h[d][1]).sort((a, b) => a - b);
+    o.vol_vs_usual = usual.length >= 5 ? cxR((o.call_vol + o.put_vol) / usual[Math.floor(usual.length / 2)], 2) : null;
+    o.days = days.map(d => [d, h[d][0], h[d][1]]);
+  }
+  // futures positioning, for the side panel (compact) and the FLOW tab (full)
+  function cxDerivHtml(t, full) {
+    const c = S.tl[t], d = c?.d, v = d?.deriv;
+    let h = `<${full ? 'p class="sub2" style="margin-top:14px"' : "h4"}>Futures positioning <span class="dim">· Binance perpetual</span></${full ? "p" : "h4"}>`;
+    if (!v) return h + `<p class="dim">${d ? "Futures data didn't load (fapi.binance.com may be blocked on this network)." : "Loading…"}</p>`;
+    const k = (l, x, title = "") => `<div title="${esc(title)}"><small>${l}</small><b>${x}</b></div>`;
+    const fcls = v.funding >= 0.03 ? "down" : v.funding <= -0.01 ? "up" : "";
+    const nf = v.next_funding ? Math.max(0, Math.round((v.next_funding - Date.now()) / 6e4)) : null;
+    h += `<div class="kpis">${k("Funding / 8h", v.funding == null ? "–" : `<span class="${fcls}">${v.funding > 0 ? "+" : ""}${v.funding.toFixed(4)}%</span>`, "What longs pay shorts every 8 hours (negative: shorts pay longs). High positive funding means crowded longs.")}${k("Open interest", v.oi_usd ? "$" + tmBig(v.oi_usd) : "–", "Value of all open perpetual futures positions")}${k("OI 24h", v.oi_chg24 == null ? "–" : tmPct(v.oi_chg24, 1), "Change in open interest over the last 24 hours")}${k("Accounts long", v.long_pct == null ? "–" : v.long_pct + "%", "Share of Binance futures accounts that are net long")}${full ? k("Top traders L/S", v.top_ls == null ? "–" : tmNum(v.top_ls, 2), "Long/short ratio of the biggest traders' positions") + k("Perp vs spot", v.basis == null ? "–" : `${v.basis > 0 ? "+" : ""}${v.basis.toFixed(3)}%`, "Mark price vs index: positive = futures trade above spot") + k("Next funding", nf == null ? "–" : nf >= 60 ? `${Math.floor(nf / 60)}h ${nf % 60}m` : `${nf}m`) : ""}</div>`;
+    const up = (d.chg ?? 0) >= 0, L = [];
+    if (v.oi_chg24 != null && Math.abs(v.oi_chg24) >= 2) L.push(v.oi_chg24 > 0 ? `Open interest up ${v.oi_chg24.toFixed(1)}% with price ${up ? "up: new longs are behind the move" : "down: new shorts are pressing"}` : `Open interest down ${Math.abs(v.oi_chg24).toFixed(1)}%: positions are closing${up ? " (a short squeeze can lift price without new buyers)" : " (longs giving up)"}`);
+    if (v.funding != null) L.push(v.funding >= 0.03 ? "Funding is high: longs are crowded and pay to stay in, so a flush lower is a risk" : v.funding <= -0.01 ? "Funding is negative: shorts are crowded, so a squeeze higher is a risk" : "Funding is normal: no crowding either way");
+    if (v.long_pct != null && (v.long_pct >= 65 || v.long_pct <= 40)) L.push(`${v.long_pct}% of accounts are long: ${v.long_pct >= 65 ? "the crowd is long (often a contrarian warning)" : "the crowd is short"}`);
+    return h + (L.length ? `<ul class="trdchk tight">${L.map(l => `<li class="dot">${l}</li>`).join("")}</ul>` : "");
+  }
   const tlNyMin = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })); return d.getDay() % 6 ? d.getHours() * 60 + d.getMinutes() : -1; };
   function tlLoad(force) {
     const t = S.tmSel;
-    if (S.market !== "stocks" || !t || document.hidden || !document.getElementById("tmcmd")) return;
-    const c = S.tl[t], m = tlNyMin(), quiet = m < 240 || m >= 1200;   // overnight / weekend: once a minute is plenty
+    if ((S.market !== "stocks" && !isCrypto()) || !t || document.hidden || !document.getElementById("tmcmd")) return;
+    const c = S.tl[t], m = tlNyMin(), quiet = !isCrypto() && (m < 240 || m >= 1200);   // stocks overnight / weekend: once a minute is plenty
     if (!force && c && Date.now() - c.tried < (c.fail ? 6e4 : quiet ? 6e4 : 4500)) return;
     S.tl[t] = { ...(c || {}), tried: Date.now() };
-    fetch(`${trendApi()}/?live=${encodeURIComponent(t)}`).then(r => r.json()).then(d => {
+    (isCrypto() ? cxLive(t) : fetch(`${trendApi()}/?live=${encodeURIComponent(t)}`).then(r => r.json())).then(d => {
       if (!d || d.error || !d.flow) throw new Error(d?.error || "no data");
       const prev = S.tl[t]?.d;
       S.tl[t] = { d, tried: Date.now(), got: Date.now(), big: S.tl[t]?.big || 0 };
@@ -8043,7 +8218,17 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   // put the live numbers into flow.json's entries for the stock, the quotes and the news list
   function tlMerge(t) {
     const d = t && S.tl[t]?.d;
-    if (!d || S.market !== "stocks") return;
+    if (!d || (S.market !== "stocks" && !isCrypto())) return;
+    if (d.crypto) {
+      if (!isCrypto() || d.sym !== t) return;
+      const F = tmLoadFlow();
+      F.generated_at = d.at; F.session = d.date;
+      F.flow[t] = { ...d.flow, live: true };
+      if (d.options) { const o = { ...d.options, live: true }; cxOptHist(t, o, d.date); F.options[t] = o; } else delete F.options[t];
+      S.mp = S.mp || {}; S.mp[t] = d.mp ? { ...d.mp, symbol: t } : false;
+      tmTrdLevels();
+      return;
+    }
     if (S.fl) {
       S.fl.flow = S.fl.flow || {}; S.fl.options = S.fl.options || {};
       const f0 = S.fl.flow[t] || {}, f = { ...f0, ...d.flow, live: true };
@@ -8092,14 +8277,14 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   }
   // the live line on a stock: status, bid/ask, VWAP, day range, opening range, pre-market, buying in the last 15 minutes
   function tlStrip(t) {
-    if (S.market !== "stocks" || !t) return "";
+    if ((S.market !== "stocks" && !isCrypto()) || !t) return "";
     return `<div class="tlstrip" data-tl="${esc(t)}">${tlStripHtml(t)}</div>`;
   }
   function tlStripHtml(t) {
     const c = S.tl[t], d = c?.d;
     if (!d) return `<span class="tls dim">${c?.fail ? `Live data unavailable${c.err ? `: ${esc(c.err)}` : ""} · retrying` : "Connecting to live data…"}</span>`;
     const D = d.day || {}, px = d.px, f = d.flow || {};
-    const lbl = { open: "LIVE", pre: "LIVE · pre-market", after: "LIVE · after-hours", closed: "Market closed" }[d.session] || "";
+    const lbl = { open: "LIVE", pre: "LIVE · pre-market", after: "LIVE · after-hours", closed: "Market closed", "24h": "LIVE · Binance" }[d.session] || "";
     const it = (k, v, cls = "") => v ? `<span class="tli ${cls}"><small>${k}</small><b>${v}</b></span>` : "";
     const lv = (x, dp = 2) => x == null ? "–" : (+x).toFixed(dp);
     const vsVw = D.vwap && px ? (px >= D.vwap ? "up" : "down") : "";
@@ -8107,12 +8292,14 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     const age = Math.max(0, Math.round((Date.now() - (c.got || 0)) / 1000));
     return `<span class="tls ${d.session === "closed" ? "dim" : "on"}">● ${lbl}<small> ${age < 60 ? `${age}s ago` : esc(tmAgo(d.at))}</small></span>`
       + it("Bid × Ask", d.bid != null && d.ask != null ? `${lv(d.bid)} × ${lv(d.ask)}${d.bid_size != null ? `<small class="dim"> ${d.bid_size}×${d.ask_size}</small>` : ""}` : "")
-      + it(d.date !== new Date(new Date(d.at).toLocaleString("en-US", { timeZone: "America/New_York" })).toISOString().slice(0, 10) ? "VWAP (last session)" : "VWAP", D.vwap ? `<span class="${vsVw}">${lv(D.vwap)}</span>${sd != null ? `<small class="dim"> ${sd >= 0 ? "+" : "−"}${Math.abs(sd).toFixed(1)}σ</small>` : ""}` : "")
+      + it(d.crypto ? "VWAP (from 00:00 UTC)" : d.date !== new Date(new Date(d.at).toLocaleString("en-US", { timeZone: "America/New_York" })).toISOString().slice(0, 10) ? "VWAP (last session)" : "VWAP", D.vwap ? `<span class="${vsVw}">${lv(D.vwap)}</span>${sd != null ? `<small class="dim"> ${sd >= 0 ? "+" : "−"}${Math.abs(sd).toFixed(1)}σ</small>` : ""}` : "")
       + it("Day range", D.low != null ? `${lv(D.low)} – ${lv(D.high)}` : "")
-      + it("Opening range 15m", D.or15 ? `${lv(D.or15[1])} – ${lv(D.or15[0])}` : "")
+      + it(d.crypto ? "First 15m (UTC day)" : "Opening range 15m", D.or15 ? `${lv(D.or15[1])} – ${lv(D.or15[0])}` : "")
       + it("Pre-market", D.pm ? `${lv(D.pm[1])} – ${lv(D.pm[0])}<small class="dim"> ${tmBig(D.pm[2])}</small>` : "")
       + it("Buying, last 15m", f.recent?.buy_pct != null ? `<span class="${f.recent.buy_pct >= 55 ? "up" : f.recent.buy_pct <= 45 ? "down" : ""}">${Math.round(f.recent.buy_pct)}%</span>` : "")
-      + it("Volume vs usual", f.rel_vol != null ? `<span class="${f.rel_vol >= 1.5 ? "hot" : ""}">${tmNum(f.rel_vol, 1)}x</span>` : "");
+      + it("Volume vs usual", f.rel_vol != null ? `<span class="${f.rel_vol >= 1.5 ? "hot" : ""}">${tmNum(f.rel_vol, 1)}x</span>` : "")
+      + (d.deriv ? it("Funding / 8h", d.deriv.funding != null ? `<span class="${d.deriv.funding >= 0.03 ? "down" : d.deriv.funding <= -0.01 ? "up" : ""}">${d.deriv.funding > 0 ? "+" : ""}${d.deriv.funding.toFixed(4)}%</span>` : "")
+        + it("Open interest 24h", d.deriv.oi_chg24 != null ? tmPct(d.deriv.oi_chg24, 1) : "") : "");
   }
   function tlStripUpdate(t) { document.querySelectorAll(`.tm .tlstrip[data-tl="${CSS.escape(t)}"]`).forEach(el => { el.innerHTML = tlStripHtml(t); }); }
   function tmLoadDark() {
@@ -8128,6 +8315,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   }
   function tmLoadMp(t) {
     S.mp = S.mp || {};
+    if (isCrypto()) return S.mp[t] !== undefined ? S.mp[t] : CX_OPT[t] ? null : false;   // filled by tlMerge from Deribit
     if (S.mp[t] !== undefined) return S.mp[t];
     S.mp[t] = null;
     opt(`${UB()}maxpain/${encodeURIComponent(t)}.json`).then(d => { S.mp[t] = d || false; tmTrdSide(); if (S.tmSel === t) tmRefresh("out"); tmTrdLevels(); if (S.tmSel === t && tmTab("sec", "DES") === "OMON") tmSecRender(); });
@@ -8520,7 +8708,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       const ML = Cp?.majorLevels(fr, fr["15m"]?.length > 30 ? "15m" : "D", { k: 3 });
       for (const l of [...(ML?.resistance || []), ...(ML?.support || [])]) add(`S/R ${l.tfs.join("+")}`, l.price, "sr", 1 + .5 * l.tfs.length, `Horizontal level touched ${l.touches} times on the ${l.tfs.join(", ")} chart${l.tfs.length > 1 ? "s" : ""}.`);
     } catch {}
-    const F = S.market === "stocks" ? tmLoadFlow() : null, o = F?.options?.[t], mp = S.market === "stocks" ? tmLoadMp(t) : null;
+    const F = S.market !== "commodities" ? tmLoadFlow() : null, o = F?.options?.[t], mp = S.market !== "commodities" ? tmLoadMp(t) : null;
     A.opt = o || null; A.flow = F?.flow?.[t] || null;
     const E0 = mp?.expiries?.find(e => e.expiry >= day);
     if (E0) {
@@ -9027,23 +9215,24 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
 
   // ticker tabs: FLOW (who's buying), OMON (options), CN (every headline), SIG (every signal)
   function tmFLOW(t) {
-    const F = tmLoadFlow(), f = F?.flow?.[t], DK = tmLoadDark();
+    const cr = isCrypto(), F = tmLoadFlow(), f = F?.flow?.[t], DK = cr ? null : tmLoadDark(), u = cr ? disp(t) : "shares";
     let h = "";
     if (!F) h += `<p class="empty2">${F === false ? "Flow data isn't built yet." : "Loading…"}</p>`;
-    else if (!f) h += `<p class="empty2">No volume data for ${esc(disp(t))} yet.</p>`;
+    else if (!f) h += `<p class="empty2">${cr ? (S.tl[t]?.fail ? `Binance didn't answer${S.tl[t].err ? `: ${esc(S.tl[t].err)}` : ""}. Retrying.` : "Loading…") : `No volume data for ${esc(disp(t))} yet.`}</p>`;
     else {
       const bp = f.buy_pct;
-      if (bp != null) h += `<div class="bsw"><div class="bsl"><span class="up"><b>${bp.toFixed(0)}%</b> buying</span><span class="dim">${f.intra_date === F.session ? "today" : esc(fmtDate(f.intra_date, { weekday: "short", day: "numeric", month: "short" }))} · estimate</span><span class="down">selling <b>${(100 - bp).toFixed(0)}%</b></span></div><div class="bsb" aria-hidden="true"><i style="width:${bp}%"></i></div><div class="bsl dim"><span>${tmBig(f.buy_vol)} shares</span><span>${tmBig(f.sell_vol)} shares</span></div></div>`;
+      if (bp != null) h += `<div class="bsw"><div class="bsl"><span class="up"><b>${bp.toFixed(0)}%</b> buying</span><span class="dim">${cr ? "since 00:00 UTC · exact" : `${f.intra_date === F.session ? "today" : esc(fmtDate(f.intra_date, { weekday: "short", day: "numeric", month: "short" }))} · estimate`}</span><span class="down">selling <b>${(100 - bp).toFixed(0)}%</b></span></div><div class="bsb" aria-hidden="true"><i style="width:${bp}%"></i></div><div class="bsl dim"><span>${tmBig(f.buy_vol)} ${esc(u)}</span><span>${tmBig(f.sell_vol)} ${esc(u)}</span></div></div>`;
       const k = (l, v, title = "") => `<div title="${esc(title)}"><small>${l}</small><b>${v}</b></div>`;
-      h += `<div class="kpis">${k("Volume", tmBig(f.vol))}${k("vs usual", `<span class="${f.rel_vol >= 1.5 ? "hot" : ""}">${tmNum(f.rel_vol, 2)}x</span>`, "Today's volume vs its 20-day average, adjusted for how much of the session has passed")}${k("20-day avg", tmBig(f.avg_vol))}
+      h += `<div class="kpis">${k("Volume", tmBig(f.vol))}${cr && f.recent?.buy_pct != null ? k("Buying, last 15m", `<span class="${f.recent.buy_pct >= 55 ? "up" : f.recent.buy_pct <= 45 ? "down" : ""}">${Math.round(f.recent.buy_pct)}%</span>`) : ""}${k("vs usual", `<span class="${f.rel_vol >= 1.5 ? "hot" : ""}">${tmNum(f.rel_vol, 2)}x</span>`, `Today's volume vs its 20-day average, adjusted for how much of the ${cr ? "day (UTC)" : "session"} has passed`)}${k("20-day avg", tmBig(f.avg_vol))}
         ${k("Money flow 20d", `<span class="${f.cmf20 >= .05 ? "up" : f.cmf20 <= -.05 ? "down" : ""}">${f.cmf20 > 0 ? "+" : ""}${tmNum(f.cmf20, 2)}</span>`, "Chaikin Money Flow: -1 all selling, +1 all buying")}${k("Up-day volume", f.up_vol20 == null ? "–" : `<span class="${f.up_vol20 >= 55 ? "up" : f.up_vol20 <= 45 ? "down" : ""}">${Math.round(f.up_vol20)}%</span>`, "Share of the last 20 days' volume traded on days the stock rose")}${k("OBV trend", f.obv_slope == null ? "–" : `<span class="${f.obv_slope > 0 ? "up" : "down"}">${f.obv_slope > 0 ? "▲" : "▼"} ${Math.abs(f.obv_slope).toFixed(0)}%</span>`, "On-balance volume slope, % of a normal day's volume per day")}</div>`;
       if (f.buckets?.length) {
         const mx = Math.max(...f.buckets.map(b => b[1] + b[2])) || 1;
-        h += `<p class="sub2">By half hour (New York) · <span class="up">buying</span> / <span class="down">selling</span></p><div class="hb">${f.buckets.map(([hh, b, s]) => `<div title="${hh}: ${tmBig(b)} bought, ${tmBig(s)} sold (est.)"><span class="col"><i class="b" style="height:${(b / mx * 100).toFixed(1)}%"></i><i class="s" style="height:${(s / mx * 100).toFixed(1)}%"></i></span><small>${hh.endsWith(":30") ? "" : hh.slice(0, 2)}</small></div>`).join("")}</div>`;
+        h += `<p class="sub2">By half hour (${cr ? "UTC" : "New York"}) · <span class="up">buying</span> / <span class="down">selling</span></p><div class="hb">${f.buckets.map(([hh, b, s]) => `<div title="${hh}: ${tmBig(b)} bought, ${tmBig(s)} sold${cr ? "" : " (est.)"}"><span class="col"><i class="b" style="height:${(b / mx * 100).toFixed(1)}%"></i><i class="s" style="height:${(s / mx * 100).toFixed(1)}%"></i></span><small>${hh.endsWith(":30") ? "" : hh.slice(0, 2)}</small></div>`).join("")}</div>`;
       }
-      if (f.days?.length) h += `<p class="sub2">Last ${f.days.length} sessions</p><div class="tr fdy th"><span>Day</span><span class="r">Volume</span><span title="Where the stock closed in that day's high–low range: 0 = at the low (sellers won the day), 100 = at the high">Close in day's range</span><span class="r">Move</span></div>`
+      if (f.days?.length) h += `<p class="sub2">Last ${f.days.length} ${cr ? "days (UTC)" : "sessions"}</p><div class="tr fdy th"><span>Day</span><span class="r">Volume</span>${cr ? `<span title="Share of the day's volume where the buyer took the ask (Binance's taker side): above 50 = buyers were the aggressive side">Bought by takers</span>` : `<span title="Where the stock closed in that day's high–low range: 0 = at the low (sellers won the day), 100 = at the high">Close in day's range</span>`}<span class="r">Move</span></div>`
         + f.days.slice().reverse().map(([d, v, b, c]) => `<div class="tr fdy"><span class="dim">${esc(fmtDate(d, { weekday: "short", day: "numeric" }))}</span><span class="r">${tmBig(v)}${f.avg_vol ? `<small class="${v / f.avg_vol >= 1.5 ? "hot" : "dim"}"> ${(v / f.avg_vol).toFixed(1)}x</small>` : ""}</span><span class="bpb"><i style="width:${b ?? 50}%"></i><b>${b ?? "–"}%</b></span><span class="r">${tmPct(c, 2)}</span></div>`).join("");
     }
+    if (cr) return h + cxDerivHtml(t, true) + `<p class="fine2">Binance spot ${esc(disp(t))}/USDT, real time. Every Binance trade says which side took liquidity, so buying and selling here are exact, not estimated: buying = trades where the buyer lifted the ask. The day runs from 00:00 UTC (01:00 Italian time). Futures: Binance's ${esc(disp(t))}USDT perpetual (funding every 8 hours). <a href="chart.html#${encodeURIComponent(t)}/1m">Chart with CVD and big trades ›</a> ${esc(tmUpd(F))}.</p>`;
     // dark pools
     const key = t.replace(/[-.]/g, ""), dk = DK?.by ? DK.by[t] || DK.by[key] : null, bl = DK?.b?.stocks?.[t] || DK?.b?.stocks?.[key];
     h += `<p class="sub2" style="margin-top:14px">Dark pools · trades away from the exchanges</p>`;
@@ -9062,25 +9251,27 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   }
 
   function tmOMON(t) {
-    const F = tmLoadFlow(), o = F?.options?.[t], mp = tmLoadMp(t);
+    const cr = isCrypto(), F = tmLoadFlow(), o = F?.options?.[t], mp = tmLoadMp(t);
     let h = "";
+    if (cr && !CX_OPT[t]) return `<p class="empty2">No big options market for ${esc(disp(t))}: Deribit's are on Bitcoin and Ether.</p>`;
     if (!F) h += `<p class="empty2">${F === false ? "Options data isn't built yet." : "Loading…"}</p>`;
     else if (!o) h += `<p class="empty2">No options activity loaded for ${esc(disp(t))} yet.</p>`;
     else {
       const tot = o.call_vol + o.put_vol, cs = tot ? o.call_vol / tot * 100 : 50;
-      h += `<div class="bsw"><div class="bsl"><span class="up"><b>${cs.toFixed(0)}%</b> calls · ${tmBig(o.call_vol)}</span><span class="dim">contracts traded</span><span class="down">${tmBig(o.put_vol)} · puts <b>${(100 - cs).toFixed(0)}%</b></span></div><div class="bsb" aria-hidden="true"><i style="width:${cs}%"></i></div></div>`;
+      h += `<div class="bsw"><div class="bsl"><span class="up"><b>${cs.toFixed(0)}%</b> calls · ${tmBig(o.call_vol)}</span><span class="dim">${cr ? `contracts traded, last 24h · 1 = 1 ${esc(disp(t))}` : "contracts traded"}</span><span class="down">${tmBig(o.put_vol)} · puts <b>${(100 - cs).toFixed(0)}%</b></span></div><div class="bsb" aria-hidden="true"><i style="width:${cs}%"></i></div></div>`;
       const k = (l, v, title = "") => `<div title="${esc(title)}"><small>${l}</small><b>${v}</b></div>`;
       h += `<div class="kpis">${k("Put/call volume", `<span class="${o.pc_vol >= 1.2 ? "down" : o.pc_vol <= .7 ? "up" : ""}">${tmNum(o.pc_vol, 2)}</span>`)}${k("Put/call open int.", tmNum(o.pc_oi, 2))}${k("Call premium", "$" + tmBig(o.call_prem))}${k("Put premium", "$" + tmBig(o.put_prem))}
-        ${k("Volume vs usual", o.vol_vs_usual == null ? `<span class="dim">building</span>` : `<span class="${o.vol_vs_usual >= 1.5 ? "hot" : ""}">${tmNum(o.vol_vs_usual, 1)}x</span>`, "Total contracts vs the median of recent days (needs a few days of history)")}${k("At-the-money IV", o.atm_iv == null ? "–" : o.atm_iv.toFixed(0) + "%")}${k("Move priced in", o.exp_move == null ? "–" : `±${o.exp_move}%<small class="dim"> by ${esc(fmtDate(o.atm_exp, { day: "numeric", month: "short" }))}</small>`, "One standard deviation, from the at-the-money implied volatility")}${k("Open interest", tmBig(o.call_oi + o.put_oi))}</div>`;
+        ${k("Volume vs usual", o.vol_vs_usual == null ? `<span class="dim">building</span>` : `<span class="${o.vol_vs_usual >= 1.5 ? "hot" : ""}">${tmNum(o.vol_vs_usual, 1)}x</span>`, cr ? "Contracts over the last 24 hours vs the median of recent days (this page keeps one reading a day on this device, so it needs 5 days)" : "Total contracts vs the median of recent days (needs a few days of history)")}${k("At-the-money IV", o.atm_iv == null ? "–" : o.atm_iv.toFixed(0) + "%")}${k("Move priced in", o.exp_move == null ? "–" : `±${o.exp_move}%<small class="dim"> by ${esc(fmtDate(o.atm_exp, { day: "numeric", month: "short" }))}</small>`, "One standard deviation, from the at-the-money implied volatility")}${k("Open interest", tmBig(o.call_oi + o.put_oi))}</div>`;
       if (o.by_exp?.length) { const mx = Math.max(...o.by_exp.map(e => Math.max(e[1], e[2]))) || 1;
         h += `<p class="sub2">Volume by expiry</p>${o.by_exp.map(([e, c, p]) => `<div class="tr bx"><span class="dim">${esc(fmtDate(e, { day: "numeric", month: "short" }))}</span><span class="bxb"><i class="c" style="width:${c / mx * 100}%"></i><i class="p" style="width:${p / mx * 100}%"></i></span><span class="r up">${tmBig(c)}</span><span class="r down">${tmBig(p)}</span></div>`).join("")}`; }
       const tbl = (rows, last) => `<div class="tw"><table class="tt"><thead><tr><th>Contract</th><th>Volume</th><th>Open int.</th><th>Price</th><th>Premium</th><th>${last}</th></tr></thead><tbody>${rows.map(r => `<tr><td class="${/C$/.test(r[0]) ? "up" : "down"}"><b>${esc(r[0].replace(/C$/, " call").replace(/P$/, " put"))}</b></td><td>${tmBig(r[1])}</td><td>${tmBig(r[2])}</td><td>${tmNum(r[3])}</td><td>$${tmBig(r[4])}</td><td>${last === "Vol / OI" ? tmNum(r[5], 1) + "x" : r[5] ? r[5] + "%" : "–"}</td></tr>`).join("")}</tbody></table></div>`;
-      h += `<p class="sub2">Unusual · volume well above open interest (likely new positions)</p>` + (o.unusual?.length ? tbl(o.unusual, "Vol / OI") : `<p class="empty2">Nothing unusual today.</p>`);
+      h += `<p class="sub2">Unusual · volume well above open interest (likely new positions)</p>` + (o.unusual?.length ? tbl(o.unusual, "Vol / OI") : `<p class="empty2">Nothing unusual ${cr ? "in the last 24 hours" : "today"}.</p>`);
       if (o.top?.length) h += `<p class="sub2">Busiest contracts</p>` + tbl(o.top, "IV");
       if (o.days?.length > 1) { const mx = Math.max(...o.days.map(d => d[1] + d[2])) || 1;
         h += `<p class="sub2">Contracts per day · <span class="up">calls</span> / <span class="down">puts</span></p><div class="hb">${o.days.map(([d, c, p]) => `<div title="${esc(d)}: ${tmBig(c)} calls, ${tmBig(p)} puts"><span class="col"><i class="b" style="height:${c / mx * 100}%"></i><i class="s" style="height:${p / mx * 100}%"></i></span><small>${d.slice(8)}</small></div>`).join("")}</div>`; }
     }
     if (mp?.expiries?.length) h += `<p class="sub2" style="margin-top:14px">Max pain &amp; walls · open interest ${esc(fmtDate(mp.oi_date, { day: "numeric", month: "short" }))}</p><div class="tw"><table class="tt"><thead><tr><th>Expiry</th><th>Max pain</th><th>vs price</th><th>Call wall</th><th>Put wall</th><th>Put/call OI</th></tr></thead><tbody>${mp.expiries.slice(0, 5).map(e => `<tr><td>${esc(fmtDate(e.expiry, { day: "numeric", month: "short" }))}${e.monthly ? " <small class='dim'>M</small>" : ""}</td><td>${money(e.max_pain)}</td><td>${tmPct(e.dist * 100)}</td><td class="up">${money(e.call_wall)}</td><td class="down">${money(e.put_wall)}</td><td>${tmNum(e.pc, 2)}</td></tr>`).join("")}</tbody></table></div>`;
+    if (cr) return h + `<p class="fine2">Deribit, where most Bitcoin and Ether options trade, refreshed every 2 minutes. Volume and premium are the last 24 hours; open interest is live; 1 contract = 1 ${esc(disp(t))}. Deribit doesn't say whether a contract was bought or sold, so heavy call volume isn't proof of bullish bets. Walls and max pain go on the chart. ${esc(tmUpd(F))}.</p>`;
     return h + `<p class="fine2">Alpaca's real-time options feed (OPRA), expiries up to 45 days. It doesn't say whether a contract was bought or sold, so heavy call volume isn't proof of bullish bets. <a href="options.html#build/${encodeURIComponent(t)}">Option chain &amp; strategy builder ›</a> <a href="maxpain.html#stock/${encodeURIComponent(t)}">Max pain ›</a> ${esc(tmUpd(F))}.</p>`;
   }
 
@@ -9122,9 +9313,12 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     return h + `<div class="secacts" style="margin-top:10px"><a href="#strategylab?s=${encodeURIComponent(t)}"><b>BT</b>Backtest ${esc(disp(t))} in the Lab</a><a href="trendlines.html#${encodeURIComponent(t)}"><b>TL</b>Trendlines</a><a href="#terminal" data-tmpxfor="${esc(t)}"><b>PXA</b>Price alert</a></div>`;
   }
   const TM_X = { FLOW: tmFLOW, OMON: tmOMON, CN: tmCN, SIG: tmSIG };
-  function tmSecTabs(tab) {
+  // the tabs a ticker has: every one on a stock; on a coin the overview, flow, options (Bitcoin, Ether) and news
+  const tmSecList = t => S.market === "stocks" ? TM_SEC : isCrypto() ? TM_SEC.filter(([k]) => k === "DES" || k === "FLOW" || k === "CN" || (k === "OMON" && CX_OPT[t])) : [];
+  function tmSecTabs(tab, SEC = TM_SEC) {
     const b = ([k, l]) => `<button type="button" role="tab" data-tmtab="sec:${k}" aria-selected="${k === tab}"><b>${k}</b> ${l}</button>`;
-    return `<div class="ptabs" role="tablist">${TM_SEC.slice(0, 5).map(b).join("")}</div><div class="ptabs fund" role="tablist"><span>Fundamentals</span>${TM_SEC.slice(5).map(b).join("")}</div>`;
+    const main = SEC.filter(x => TM_SEC.indexOf(x) < 5), fund = SEC.filter(x => TM_SEC.indexOf(x) >= 5);
+    return `<div class="ptabs" role="tablist">${main.map(b).join("")}</div>${fund.length ? `<div class="ptabs fund" role="tablist"><span>Fundamentals</span>${fund.map(b).join("")}</div>` : ""}`;
   }
 
   TM_R.wei = () => {
@@ -9610,15 +9804,15 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     if (a === "LAYOUT" || a === "LP") { S.tmEdit = !S.tmEdit; inp.value = ""; rerender(); return; }
     if (TM_MK[a] && !b) { inp.value = ""; switchMarket(TM_MK[a]); return; }
     if (!b && TM_JUMP[a]) { done(); tmOpen(...TM_JUMP[a]); return; }
-    if (!b && TM_SEC.some(([c]) => c === a) && S.market === "stocks") { done(); setPref("tmTab.sec", a); tmOpen("sec"); tmSecRender(); return; }
+    if (!b && tmSecList(S.tmSel).some(([c]) => c === a)) { done(); setPref("tmTab.sec", a); tmOpen("sec"); tmSecRender(); return; }
     const t = tmFind(b ? a : parts.join(" "));
     if (t && !b) { done(); tmSelect(t, true); return; }
     const AL = { OPT: "OMON", OPTIONS: "OMON", OMON: "OMON", NEWS: "CN", CN: "CN", FLOW: "FLOW", VOLUME: "FLOW", DARK: "FLOW" };
     if (t && b && ["PLAN", "DAY", "BRIEF", "DP"].includes(b)) { done(); tmSelect(t, true); tmOpen("plan"); return; }
-    if (t && b && AL[b] && S.market === "stocks") { done(); setPref("tmTab.sec", AL[b]); if (S.tmSel === t && document.getElementById("tmsec")) { tmSecRender(); tmOpen("sec"); } else tmSelect(t, true); return; }
+    if (t && b && AL[b] && tmSecList(t).some(([c]) => c === AL[b])) { done(); setPref("tmTab.sec", AL[b]); if (S.tmSel === t && document.getElementById("tmsec")) { tmSecRender(); tmOpen("sec"); } else tmSelect(t, true); return; }
     if (!b && TM_WSL.some(([k]) => k.toUpperCase() === a)) { done(); setPref("tmWs", a.toLowerCase()); history.replaceState(null, "", "#terminal"); rerender(); return; }
     if (t && b) {
-      if (TM_SEC.some(([c]) => c === b) && S.market === "stocks") { done(); setPref("tmTab.sec", b); if (!tmSelect(t, true)) tmSecRender(); tmOpen("sec"); return; }
+      if (tmSecList(t).some(([c]) => c === b)) { done(); setPref("tmTab.sec", b); if (!tmSelect(t, true)) tmSecRender(); tmOpen("sec"); return; }
       if (b === "PXA") { done(); S.tmFor = t; tmOpen("pxa"); return; }
       if (b === "GIP") { done(); gipAdd(t); return; }
       const f = tmTickerFn(t).find(([c]) => c === b || (b === "LAB" && c === "BT") || (b === "DES" && c === "GP"));

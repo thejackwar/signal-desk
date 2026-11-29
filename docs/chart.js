@@ -109,13 +109,13 @@ const DEFS = [
     p: [["top", "Show", "20", [["10", "The day's 10 biggest"], ["20", "The day's 20 biggest"], ["50", "The day's 50 biggest"], ["all", "Every trade above the minimum"]]],
       ["min", "Smallest trade ($ thousands)", 500, { min: 100, max: 50000, step: 50 }],
       ["look", "Look", "ring", [["ring", "Rings behind the candles"], ["solid", "Solid bubbles on top"]]], ["scale", "Bubble size", 1, { min: 0.3, max: 3, step: 0.1 }]],
-    info: "The day's biggest single trades (prints at the same moment on several exchanges joined into one), like ATAS's Big Trades: green when a buyer paid the ask, red when a seller hit the bid. Only the biggest few are drawn (20 by default), as rings behind the candles so the candles stay readable; size follows the trade's value and the 5 biggest show their number of shares. Stocks only, from every US exchange (Alpaca SIP)." },
+    info: "The day's biggest single trades (prints at the same moment on several exchanges joined into one), like ATAS's Big Trades: green when a buyer paid the ask, red when a seller hit the bid. Only the biggest few are drawn (20 by default), as rings behind the candles so the candles stay readable; size follows the trade's value and the 5 biggest show their size (shares, or coins). Stocks: every US exchange (Alpaca SIP). Crypto: Binance, where every trade carries its buyer or seller side; on very busy coins the first hours of the day may not all load (the legend then says from when)." },
   { id: "obv", grp: "Volume", name: () => "OBV", kind: "pane", c: COL.teal, p: [], vol: true,
     info: "On-balance volume adds volume on up candles and takes it away on down ones. OBV making new highs before price is a classic sign of buying." },
 
   { id: "cvd", grp: "Volume", name: p => p.mode === "all" ? "CVD (every trade)" : "CVD", kind: "pane", c: COL.teal, flow: true, intra: true,
     p: [["mode", "Count", "at", [["at", "Trades at the bid/ask (like ATAS)"], ["all", "Every trade (inside the spread too)"]]], ["style", "Draw as", "bars", [["bars", "Candles"], ["line", "Line"]]]],
-    info: "Cumulative volume delta, as in ATAS: buying volume (trades at the ask) minus selling volume (trades at the bid), added up from the start of the day. Rising CVD = buyers are the aggressive side. Price making a new high while CVD doesn't is a classic warning. Each trade is compared with the best bid and ask at that moment, on every US exchange. Stocks only." },
+    info: "Cumulative volume delta, as in ATAS: buying volume (trades at the ask) minus selling volume (trades at the bid), added up from the start of the day. Rising CVD = buyers are the aggressive side. Price making a new high while CVD doesn't is a classic warning. Stocks: each trade is compared with the best bid and ask at that moment, on every US exchange (Alpaca SIP). Crypto: Binance marks every trade with the side that hit the order book, so it's exact, in real time and free (on crypto every trade is at the bid or ask, so both counts are the same). The day starts at 00:00 UTC on crypto." },
   { id: "rsi", grp: "Oscillators", name: p => `RSI ${p.n}`, kind: "pane", c: COL.violet, p: [["n", "Length", 14, { min: 2, max: 100 }], ["hi", "Overbought", 70, { min: 50, max: 95 }], ["lo", "Oversold", 30, { min: 5, max: 50 }]],
     info: "Relative strength index, 0 to 100. Above 70 is 'overbought', below 30 'oversold'; above 50 means gains have outweighed losses." },
   { id: "macd", grp: "Oscillators", name: p => `MACD ${p.f}, ${p.s}, ${p.g}`, kind: "pane", c: COL.sky, p: [["f", "Fast", 12, { min: 2, max: 100 }], ["s", "Slow", 26, { min: 3, max: 200 }], ["g", "Signal", 9, { min: 2, max: 50 }]],
@@ -235,9 +235,10 @@ async function getData(sym) {
   if (kind === "crypto") {
     const coin = sym.replace("-USD", "");
     let payload, source;
+    let binance = true;
     try { payload = await binanceCrypto(coin); source = `Binance ${coin}/USDT, volume in ${coin}.`; }
-    catch { payload = await worker(sym); source = `${payload.source || "Exchange"} data via the site's data server.`; }
-    return { sym, kind, frames: L.buildFrames(payload), source };
+    catch { binance = false; payload = await worker(sym); source = `${payload.source || "Exchange"} data via the site's data server.`; }
+    return { sym, kind, frames: L.buildFrames(payload), source, binance };
   }
   try {
     const ext = S.ext, payload = await worker(sym, ext);
@@ -363,7 +364,7 @@ function writeHash() {
 function availability(d, c) {
   if (d.id === "tlv" && (!SIG?.pat || SIG.pat.st || SIG.pat.lv)) return "Only on a pattern trade's chart (open one from Chart Patterns).";
   if (d.intra && STEP[S.tf] >= 86400) return d.flow || d.id === "vprof" || d.id === "dlines" ? "Intraday charts only (1 min to 4 hours)." : "Intraday charts only (VWAP restarts every day).";
-  if (d.flow && DATA && (DATA.kind !== "stock" || DATA.fallback)) return DATA.kind === "stock" ? "Needs the live data server (it didn't answer)." : "Stocks only: it needs every trade and quote from the US exchanges.";
+  if (d.flow && DATA && !flowSource()) return DATA.kind === "stock" ? "Needs the live data server (it didn't answer)." : DATA.kind === "crypto" ? "Needs Binance data, and this coin isn't on Binance." : "Stocks and crypto only: it needs every trade with its buyer or seller side.";
   if (d.vol && c && !L.hasVolume(c)) return DATA?.kind === "commodity" ? "No volume data for commodities yet." : "No volume data for this chart yet.";
   return null;
 }
@@ -1042,14 +1043,16 @@ function render(keepRange) {
           if (k < 5) { ctx.fillStyle = line; ctx.fillText(big(sz), x + r + 3, y); }   // beside the ring, not over the candles
         });
       });
+      const since = () => FLOW?.bigNote ? ` <span class="dim">${esc(FLOW.bigNote)}</span>` : "";
       legend.push(() => { const L0 = today(); if (!FLOW || FLOW.sym !== DATA.sym) return `<b style="color:${COL.gold}">Big trades</b> <span class="dim">${esc(flowStatus())}</span>`;
-        const top = L0.reduce((a, x) => !a || x[1] * x[2] > a[1] * a[2] ? x : a, null);
-        return `<b style="color:${COL.gold}">Big trades</b> ${topN === Infinity ? L0.length : `top ${L0.length}`} · buy ${L0.filter(x => x[3] > 0).length} / sell ${L0.filter(x => x[3] < 0).length}${top ? ` <span class="dim">biggest ${big(top[2])} ${top[3] > 0 ? "bought" : "sold"} @ ${fmt(top[1])}</span>` : ""}`; });
+        const top = L0.reduce((a, x) => !a || x[1] * x[2] > a[1] * a[2] ? x : a, null), st = FLOW.crypto ? flowStatus() : "";
+        return `<b style="color:${COL.gold}">Big trades</b> ${topN === Infinity ? L0.length : `top ${L0.length}`} · buy ${L0.filter(x => x[3] > 0).length} / sell ${L0.filter(x => x[3] < 0).length}${top ? ` <span class="dim">biggest ${big(top[2])} ${top[3] > 0 ? "bought" : "sold"} @ ${fmt(top[1])}</span>` : ""}${st ? ` <span class="dim">${esc(st)}</span>` : since()}`; });
       const L0 = today();
       if (L0.length) {
         const bv = L0.filter(x => x[3] > 0).reduce((a, x) => a + x[1] * x[2], 0), sv = L0.filter(x => x[3] < 0).reduce((a, x) => a + x[1] * x[2], 0);
         const top = L0.reduce((a, x) => !a || x[1] * x[2] > a[1] * a[2] ? x : a, null), hm = new Date(top[0] * 1000).toISOString().slice(11, 16);
-        addRead(d, `${topN === Infinity ? L0.length : `The ${L0.length} biggest`} trades today: $${big(bv)} bought at the ask vs $${big(sv)} sold at the bid. Biggest: ${big(top[2])} shares ${top[3] > 0 ? "bought" : "sold"} at ${fmt(top[1])} (${hm} NY).`,
+        const cr = DATA.kind === "crypto";
+        addRead(d, `${topN === Infinity ? L0.length : `The ${L0.length} biggest`} trades today: $${big(bv)} ${cr ? "bought by buyers hitting the asks" : "bought at the ask"} vs $${big(sv)} ${cr ? "sold by sellers hitting the bids" : "sold at the bid"}. Biggest: ${big(top[2])} ${cr ? label(DATA.sym) : "shares"} ${top[3] > 0 ? "bought" : "sold"} at ${fmt(top[1])} (${hm} ${cr ? "UTC" : "NY"}).${cr && FLOW.bigNote ? ` (${FLOW.bigNote}.)` : ""}`,
           bv > sv * 1.3 ? "bull" : sv > bv * 1.3 ? "bear" : "neu");
       } else addRead(d, FLOW?.sym === DATA.sym && FLOW.done ? "No trade that big yet today." : flowStatus(), "neu");
     } else if (id === "pat") {
@@ -1186,7 +1189,7 @@ function render(keepRange) {
         const seg = c.slice(day0, lastCv + 1), hiP = Math.max(...seg.map(b => b.high)), loP = Math.min(...seg.map(b => b.low));
         const cvs = cv.slice(day0, lastCv + 1).filter(Boolean).map(x => x.close), hiC = Math.max(...cvs), loC = Math.min(...cvs);
         const rngC = hiC - loC, div = rngC > 0 && c[lastCv].high >= hiP && now < hiC - 0.15 * rngC ? "bear" : rngC > 0 && c[lastCv].low <= loP && now > loC + 0.15 * rngC ? "bull" : null;
-        addRead(d, `CVD ${sbig(now)} today (buyers ${big(t[1])} vs sellers ${big(t[0])} shares), ${now > back ? "rising" : now < back ? "falling" : "flat"} over the last 15 candles: ${now > back ? "buyers" : "sellers"} are the aggressive side.` +
+        addRead(d, `CVD ${sbig(now)} today (buyers ${big(t[1])} vs sellers ${big(t[0])} ${DATA.kind === "crypto" ? label(DATA.sym) : "shares"}), ${now > back ? "rising" : now < back ? "falling" : "flat"} over the last 15 candles: ${now > back ? "buyers" : "sellers"} are the aggressive side.` +
           (div === "bear" ? " Price is at the day's high but CVD isn't: a bearish divergence (the push up lacks aggressive buying)." : div === "bull" ? " Price is at the day's low but CVD isn't: a bullish divergence (sellers are running out)." : ""),
           div ? "warn" : now > back ? "bull" : "bear");
       }
@@ -1382,10 +1385,13 @@ function timeToLogical(c, step) {
 // the day is cut into 10-minute stretches loaded in order, eight at a time (each one page by page), then, while the market is open,
 // the new trades every 5 seconds. FLOW.m: {minute: [buyAt, sellAt, buyIn, sellIn, volume]}, FLOW.big: [[t, price, size, side]].
 let FLOW = null;
-const flowWanted = () => DATA && DATA.kind === "stock" && !DATA.fallback && STEP[S.tf] < 86400 && S.on.some(id => DEF[id]?.flow);
+// Stocks: Alpaca SIP trades + quotes through the data server. Crypto: Binance straight from the browser (ensureFlowCrypto).
+const flowSource = () => DATA && ((DATA.kind === "stock" && !DATA.fallback) || (DATA.kind === "crypto" && DATA.binance));
+const flowWanted = () => flowSource() && STEP[S.tf] < 86400 && S.on.some(id => DEF[id]?.flow);
 function flowStatus() {
   if (!FLOW || FLOW.sym !== DATA?.sym) return flowWanted() ? "Loading order flow…" : "";
   if (FLOW.err) return `Order flow: ${FLOW.err}`;
+  if (FLOW.crypto && FLOW.cvdDone && !FLOW.done) return `Loading big trades… ${Math.round(FLOW.prog * 100)}%`;
   if (!FLOW.done) return `Loading order flow… ${Math.round(FLOW.prog * 100)}%${FLOW.upto ? `, CVD up to ${new Date(FLOW.upto * 1000).toISOString().slice(11, 16)}` : ""}`;
   return "";
 }
@@ -1393,14 +1399,15 @@ function flowStatus() {
 // piece count (FLOW.upto, same clock as the candles); otherwise a later piece would start from the wrong total
 function flowMinutes() {
   if (!FLOW || FLOW.sym !== DATA?.sym) return {};
-  if (FLOW.upto === null) return FLOW.m;
+  if (FLOW.upto == null) return FLOW.m;
   const out = {};
   for (const k in FLOW.m) if (+k < FLOW.upto) out[k] = FLOW.m[k];
   return out;
 }
-function flowStop() { if (FLOW) FLOW.dead = true; clearTimeout(FLOW?.timer); }
+function flowStop() { if (FLOW) { FLOW.dead = true; try { FLOW.ws?.close(); } catch {} } clearTimeout(FLOW?.timer); }
 function ensureFlow() {
   if (!flowWanted()) return;
+  if (DATA.kind === "crypto") return ensureFlowCrypto();
   const c = DATA.frames[S.tf], day = Math.floor(c[c.length - 1].time / 86400);
   const key = `${DATA.sym}|${day}|${DATA.ext ? 1 : 0}`;
   if (FLOW && FLOW.key === key && !FLOW.dead) return;
@@ -1466,6 +1473,121 @@ function ensureFlow() {
       if (F.cursor < F.endAll) F.timer = setTimeout(poll, 5000);
     };
     F.timer = setTimeout(poll, 5000);
+  })();
+}
+
+// Crypto order flow, from Binance in the browser (free, real time). Binance marks every trade with the side that took
+// liquidity, so the split is exact (no bid/ask matching needed):
+//   CVD: the day's 1-minute candles (from 00:00 UTC) carry their taker-buy volume -> FLOW.m[minute] = [buy, sell, 0, 0, volume];
+//        live, the 1-minute kline stream replaces the current minute every ~2 seconds.
+//   Big trades: the day's aggregated trades, newest first in blocks of 1,000 (capped, so a very busy coin may not load its
+//        first hours), fills of the same side in the same millisecond joined into one sweep; live, the aggTrade stream.
+const BIN = "https://data-api.binance.vision/api/v3/";
+const BIN_BLOCKS = 600;
+function ensureFlowCrypto() {
+  const c = DATA.frames[S.tf], day = Math.floor(c[c.length - 1].time / 86400);
+  const wantBig = S.on.includes("bigt");                 // the trade-by-trade download only when big trades are on
+  const key = `${DATA.sym}|${day}|crypto|${wantBig ? 1 : 0}`;
+  if (FLOW && FLOW.key === key && !FLOW.dead) return;
+  flowStop();
+  const pair = `${label(DATA.sym)}USDT`, from = day * 86400e3, to = from + 86400e3, BIG = 100000;
+  const F = FLOW = { key, sym: DATA.sym, crypto: true, m: {}, big: [], done: false, cvdDone: false, prog: 0, err: null, dead: false, timer: 0, ws: null, bigNote: "", upto: null };
+  const alive = () => !F.dead && FLOW === F;
+  let painted = 0;
+  const repaint = force => { if (!alive()) return; const t = Date.now(); if (!force && t - painted < 900) return; painted = t; VIEW?.flowUpdate?.(); };
+  const setMin = (t0, v, b) => { const t = Math.floor(t0 / 1000); if (t0 < from || t0 >= to) return; v = +v; b = +b; F.m[t] = [b, v - b, 0, 0, v]; };
+  const sweeps = rows => {
+    const out = []; let r = null;
+    const fl = () => { if (r && r.pv >= BIG) out.push([r.t / 1000, r.pv / r.s, r.s, r.side]); r = null; };
+    for (const x of rows) {
+      if (x.T < from || x.T >= to) continue;
+      const p = +x.p, q = +x.q, side = x.m ? -1 : 1;        // m: the buyer was the maker, so a seller hit the bid
+      if (r && r.side === side && x.T - r.tl <= 1) { r.pv += p * q; r.s += q; r.tl = x.T; }
+      else { fl(); r = { t: x.T, tl: x.T, pv: p * q, s: q, side }; }
+    }
+    fl(); return out;
+  };
+  const get = async u => {
+    for (let tries = 0; ; tries++) {
+      try { return await fetchJson(u); }
+      catch (e) { if (tries >= 2 || !alive()) throw e; await new Promise(ok => setTimeout(ok, 1500 * (tries + 1))); }
+    }
+  };
+  const hm = ms => new Date(ms).toISOString().slice(11, 16);
+  let maxId = -1;
+  const liveWs = () => {
+    if (!alive()) return;
+    const s = pair.toLowerCase();
+    let ws, pend = [], ft = 0, first = true;
+    try { ws = F.ws = new WebSocket(`wss://data-stream.binance.vision/stream?streams=${s}@kline_1m/${s}@aggTrade`); } catch { return; }
+    const flushPend = () => { ft = 0; const out = sweeps(pend.splice(0)); if (out.length) { F.big.push(...out); repaint(true); } };
+    ws.onmessage = async e => {
+      if (!alive()) return;
+      const d = JSON.parse(e.data)?.data; if (!d) return;
+      if (d.e === "kline") { setMin(d.k.t, d.k.v, d.k.V); repaint(); return; }
+      if (d.e !== "aggTrade" || d.a <= maxId) return;
+      if (first && maxId >= 0 && d.a > maxId + 1) {       // trades between the last download and the stream opening
+        first = false;
+        try { const gap = await get(`${BIN}aggTrades?symbol=${pair}&fromId=${maxId + 1}&limit=1000`); pend.push(...gap.filter(x => x.a < d.a)); } catch {}
+      }
+      first = false; maxId = Math.max(maxId, d.a);
+      pend.push(d);
+      if (!ft) ft = setTimeout(flushPend, 300);
+    };
+    ws.onclose = () => { if (alive()) F.timer = setTimeout(liveWs, 3000); };
+  };
+  (async () => {
+    try {
+      // CVD: every 1-minute candle since 00:00 UTC, with its taker-buy volume
+      for (let st = from, g = 0; g < 3 && st < Math.min(to, Date.now()) && alive(); g++) {
+        const js = await get(`${BIN}klines?symbol=${pair}&interval=1m&startTime=${st}&endTime=${to - 1}&limit=1000`);
+        if (!Array.isArray(js) || !js.length) break;
+        for (const k of js) setMin(k[0], k[5], k[9]);
+        st = js[js.length - 1][0] + 60e3;
+        if (js.length < 1000) break;
+      }
+    } catch (e) { if (alive()) { F.err = e.message || String(e); F.done = true; repaint(true); } return; }
+    if (!alive()) return;
+    F.cvdDone = true;
+    if (DATA?.sym === F.sym) render(true);
+    const live = to > Date.now();
+    try {
+      // big trades: the newest block, then older ones (4 at a time) back to 00:00 UTC
+      if (!wantBig) { if (live) liveWs(); F.done = true; F.prog = 1; repaint(true); return; }
+      const latest = await get(`${BIN}aggTrades?symbol=${pair}&limit=1000`);
+      if (!alive()) return;
+      if (latest.length) {
+        const top = latest[0].a; maxId = latest[latest.length - 1].a;
+        F.big.push(...sweeps(latest));
+        let earliest = latest[0].T, next = top - 1000, blocks = 0, reached = earliest <= from || !live;
+        if (live) liveWs();
+        if (!live) reached = true;      // an older day on screen: no live stream, and its trades are too far back to page to
+        const span = Math.max(1, Date.now() - from);
+        const worker = async () => {
+          while (!reached && alive() && blocks < BIN_BLOCKS && next + 1000 > 0) {
+            const id = Math.max(0, next), end = next + 1000; next -= 1000; blocks++;
+            const js = await get(`${BIN}aggTrades?symbol=${pair}&fromId=${id}&limit=1000`);
+            const rows = js.filter(x => x.a < end);
+            if (!rows.length) continue;
+            F.big.push(...sweeps(rows));
+            if (rows[0].T <= from) reached = true;
+            earliest = Math.min(earliest, rows[0].T);
+            F.prog = Math.min(1, (Date.now() - earliest) / span);
+            repaint();
+          }
+        };
+        await Promise.all(Array.from({ length: 4 }, worker));
+        if (!alive()) return;
+        if (live && earliest > from + 5 * 60e3) F.bigNote = `since ${hm(earliest)} UTC`;
+        if (!live) F.bigNote = "not loaded for past days";
+      } else if (live) liveWs();
+    } catch (e) {
+      if (!alive()) return;
+      F.bigNote = "big trades didn't load";
+      if (!F.ws && live) liveWs();
+    }
+    F.done = true; F.prog = 1;
+    if (DATA?.sym === F.sym) render(true);
   })();
 }
 
