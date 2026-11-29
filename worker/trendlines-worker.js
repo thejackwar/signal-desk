@@ -45,6 +45,9 @@
 //   POST /?px=del   {topic, id}                                       ->  {ok}
 // Needs a KV namespace bound as PX and a Cron Trigger (every 5 minutes); see worker/README.md.
 //
+// Live ticker (for the Terminal): GET /?live=NVDA -> price, bid/ask, VWAP, opening ranges, today's buy/sell estimate,
+//   relative volume, options activity and the latest headlines for one stock, refreshed every few seconds (see liveTicker).
+//
 // Order flow (for the chart's CVD, big trades and session buy/sell; needs Algo Trader Plus):
 //   GET /?of=SNDK&from=<ms>&to=<ms>[&pt=<page token>][&lim=4000][&big=100000]
 //   -> { sym, off, n, last, pt, m: { "<minute>": [buyAt, sellAt, buyIn, sellIn, volume] }, big: [[t, price, size, side], ...] }
@@ -281,6 +284,7 @@ export default {
     if (url.searchParams.has("grid")) return gridBars(url.searchParams, env, ctx);
     if (url.searchParams.has("replay")) return replayBars(url.searchParams, env, ctx);
     if (url.searchParams.has("of")) return orderFlow(url.searchParams, env, ctx);
+    if (url.searchParams.has("live")) return liveTicker(url.searchParams.get("live"), env, ctx);
     let sym = (url.searchParams.get("symbol") || "").trim().toUpperCase().replace(/\./g, "-");
     if (["SPX", "^SPX", "^GSPC"].includes(sym)) sym = "SPY";       // index: no Alpaca data
     const coin = isStock(sym) ? null : coinOf(sym);
@@ -903,6 +907,208 @@ async function orderFlow(q, env, ctx) {
     }
     const res = json(out, 200, { "Cache-Control": settled ? "max-age=86400" : "max-age=2" });
     if (cache && settled) ctx?.waitUntil?.(cache.put(key, res.clone()));
+    return res;
+  } catch (e) {
+    return json({ error: String(e.message || e) }, 502);
+  }
+}
+
+// ------------------------------------------------------------------ live ticker (the Terminal, one stock)
+// GET /?live=NVDA  ->  everything the Terminal shows on one stock, as fresh as Alpaca has it (Algo Trader Plus):
+//   { sym, at, session: "pre"|"open"|"after"|"closed", date,
+//     px, prev, chg, bid, ask, bid_size, ask_size, last_t,
+//     day: { open, high, low, vwap, vwap_sd, or5: [hi, lo], or15, or30, pm: [hi, lo, vol] },
+//     flow:    the same fields as docs/data/terminal/flow.json "flow" (vol, avg_vol, rel_vol, buy_pct, buy_vol,
+//              sell_vol, intra_date, buckets, px, chg) plus recent: buying share of the last 15 minutes,
+//     options: the same fields as flow.json "options" (volume, put/call, at-the-money IV, expected move, busiest and
+//              unusual contracts, by expiry), options_at: when they were built,
+//     news:    [{ id, title, link, source, time, summary, tickers }] the latest Alpaca (Benzinga) headlines }
+// Buying share: each 1-minute bar's volume split by where it closed in its range (the same estimate as
+// engine/terminal_flow.py, on 1-minute instead of 5-minute bars). Exact bid/ask flow is the chart's ?of= route.
+// Cached: the whole answer 3 seconds, options 60 seconds (10 minutes when the market is shut), news 30 seconds,
+// daily bars and open interest for the day.
+const LIVE_BAND = 0.25, LIVE_DAYS = 45;
+const TRADING_HOSTS = ["https://api.alpaca.markets", "https://paper-api.alpaca.markets"];
+const r2 = (x, n = 2) => x == null || !isFinite(x) ? null : +(+x).toFixed(n);
+function clvShare(o, h, l, c) {
+  const rng = h - l;
+  if (rng > 0) return Math.min(Math.max((c - l) / rng, 0), 1);
+  return c > o ? 1 : c < o ? 0 : 0.5;
+}
+// cache helper: the value of fn() kept for ttl seconds under name
+async function kept(cache, name, ttl, fn, ctx) {
+  const key = new Request(`https://trendlines.cache/live/${name}`);
+  if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit.json(); }
+  const v = await fn();
+  if (cache) ctx?.waitUntil?.(cache.put(key, new Response(JSON.stringify(v), { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${ttl}` } })));
+  return v;
+}
+async function liveOI(aSym, lo, hi, today, env) {
+  const headers = { "APCA-API-KEY-ID": env.ALPACA_KEY_ID, "APCA-API-SECRET-KEY": env.ALPACA_SECRET_KEY };
+  const until = iso(new Date(Date.parse(today) + LIVE_DAYS * DAY));
+  let last;
+  for (const base of TRADING_HOSTS) {
+    try {
+      const out = {};
+      const params = new URLSearchParams({ underlying_symbols: aSym, status: "active", limit: "10000",
+        expiration_date_gte: today, expiration_date_lte: until, strike_price_gte: lo.toFixed(0), strike_price_lte: hi.toFixed(0) });
+      for (let page = 0; page < 5; page++) {
+        const r = await fetch(`${base}/v2/options/contracts?${params}`, { headers });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const js = await r.json();
+        for (const c of js.option_contracts || []) { const oi = +c.open_interest || 0; if (oi > 0) out[c.symbol] = oi; }
+        if (!js.next_page_token) break;
+        params.set("page_token", js.next_page_token);
+      }
+      return out;
+    } catch (e) { last = e; }
+  }
+  throw new Error(`open interest: ${last?.message || last}`);
+}
+async function liveOptions(aSym, spot, today, env, cache, ctx) {
+  const lo = spot * (1 - LIVE_BAND), hi = spot * (1 + LIVE_BAND);
+  const headers = { "APCA-API-KEY-ID": env.ALPACA_KEY_ID, "APCA-API-SECRET-KEY": env.ALPACA_SECRET_KEY };
+  const oi = await kept(cache, `oi/${aSym}/${today}`, 6 * 3600, () => liveOI(aSym, lo, hi, today, env), ctx).catch(() => ({}));
+  const params = new URLSearchParams({ feed: "opra", limit: "1000", expiration_date_gte: today,
+    expiration_date_lte: iso(new Date(Date.parse(today) + LIVE_DAYS * DAY)), strike_price_gte: lo.toFixed(0), strike_price_lte: hi.toFixed(0) });
+  const rows = [];
+  for (let page = 0; page < 15; page++) {
+    const r = await fetch(`${OPT_SNAP}${encodeURIComponent(aSym)}?${params}`, { headers });
+    if (!r.ok) throw new Error(`Alpaca options: HTTP ${r.status}`);
+    const js = await r.json();
+    for (const [occ, s] of Object.entries(js.snapshots || {})) {
+      const t = occ.slice(-15), bar = s.dailyBar || s.prevDailyBar || {}, q = s.latestQuote || {};
+      const mid = ((+q.bp || 0) + (+q.ap || 0)) / 2;
+      rows.push({ exp: `20${t.slice(0, 2)}-${t.slice(2, 4)}-${t.slice(4, 6)}`, type: t[6], strike: +t.slice(7) / 1000,
+        oi: oi[occ] || 0, vol: +bar.v || 0, px: +(bar.vw || bar.c || mid || 0), iv: s.impliedVolatility ?? null });
+    }
+    if (!js.next_page_token) break;
+    params.set("page_token", js.next_page_token);
+  }
+  return optionStats(rows, spot, today);
+}
+// engine/terminal_flow.py options_stats, in JavaScript (vol_vs_usual is left to the page: it has the past days)
+function optionStats(rows, spot, today) {
+  const sum = (f, t) => rows.reduce((a, c) => a + (c.type === t ? f(c) : 0), 0);
+  const cv = sum(c => c.vol, "C"), pv = sum(c => c.vol, "P"), coi = sum(c => c.oi, "C"), poi = sum(c => c.oi, "P");
+  const out = { call_vol: Math.round(cv), put_vol: Math.round(pv), call_oi: Math.round(coi), put_oi: Math.round(poi),
+    pc_vol: cv ? r2(pv / cv) : null, pc_oi: coi ? r2(poi / coi) : null,
+    call_prem: Math.round(sum(c => c.vol * c.px * 100, "C")), put_prem: Math.round(sum(c => c.vol * c.px * 100, "P")), vol_vs_usual: null };
+  const days = e => Math.round((Date.parse(e) - Date.parse(today)) / DAY);
+  const exps = [...new Set(rows.filter(c => days(c.exp) >= 7).map(c => c.exp))].sort();
+  if (exps.length) {
+    const e = exps[0], near = rows.filter(c => c.exp === e && c.iv && c.iv > 0.01 && c.iv < 5);
+    if (near.length) {
+      const k = [...new Set(near.map(c => c.strike))].reduce((a, b) => Math.abs(b - spot) < Math.abs(a - spot) ? b : a);
+      const ivs = near.filter(c => c.strike === k).map(c => c.iv), m = ivs.reduce((a, b) => a + b, 0) / ivs.length;
+      out.atm_iv = r2(m * 100, 1); out.atm_exp = e;
+      out.exp_move = r2(m * Math.sqrt(Math.max(days(e), 1) / 365) * 100, 1);
+    }
+  }
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const lbl = c => `${c.exp.slice(8, 10)} ${MON[+c.exp.slice(5, 7) - 1]} ${+c.strike}${c.type}`;
+  const live = rows.filter(c => c.vol > 0);
+  out.top = [...live].sort((a, b) => b.vol - a.vol).slice(0, 8)
+    .map(c => [lbl(c), Math.round(c.vol), Math.round(c.oi), r2(c.px), Math.round(c.vol * c.px * 100), r2((c.iv || 0) * 100, 0)]);
+  out.unusual = live.filter(c => c.vol >= 300 && c.vol >= 1.5 * Math.max(c.oi, 1) && c.vol * c.px * 100 >= 50000)
+    .sort((a, b) => b.vol * b.px - a.vol * a.px).slice(0, 8)
+    .map(c => [lbl(c), Math.round(c.vol), Math.round(c.oi), r2(c.px), Math.round(c.vol * c.px * 100), r2(c.vol / Math.max(c.oi, 1), 1)]);
+  const be = {};
+  for (const c of rows) { const x = be[c.exp] || (be[c.exp] = [0, 0]); x[c.type === "C" ? 0 : 1] += Math.round(c.vol); }
+  out.by_exp = Object.keys(be).sort().slice(0, 6).map(e => [e, be[e][0], be[e][1]]);
+  return out;
+}
+async function liveNews(aSym, env) {
+  const headers = { "APCA-API-KEY-ID": env.ALPACA_KEY_ID, "APCA-API-SECRET-KEY": env.ALPACA_SECRET_KEY };
+  const r = await fetch(`https://data.alpaca.markets/v1beta1/news?${new URLSearchParams({ symbols: aSym, limit: "15", sort: "desc" })}`, { headers });
+  if (!r.ok) throw new Error(`Alpaca news: HTTP ${r.status}`);
+  const js = await r.json();
+  return (js.news || []).map(n => ({ id: `alp${n.id}`, title: n.headline || "", link: n.url || "",
+    source: n.source ? n.source[0].toUpperCase() + n.source.slice(1) : "Alpaca",
+    time: (n.created_at || "").slice(0, 16) + "Z", summary: (n.summary || "").slice(0, 400),
+    tickers: (n.symbols || []).map(s => s.replace(/\./g, "-")) })).filter(n => n.title);
+}
+// the live numbers from a snapshot, today's 1-minute bars and the daily bars (pure: tested in tests/worker/test_live.mjs)
+function liveCalc(snap, mins, daily, nowMs) {
+  const nowNy = nyWall(new Date(nowMs).toISOString()), today = new Date(nowNy * 1000).toISOString().slice(0, 10);
+  const wd = new Date(nowNy * 1000).getUTCDay(), mNow = Math.floor((nowNy % 86400) / 60);
+  const session = wd === 0 || wd === 6 ? "closed" : mNow >= 240 && mNow < 570 ? "pre" : mNow >= 570 && mNow < 960 ? "open" : mNow >= 960 && mNow < 1200 ? "after" : "closed";
+  const B = mins.map(b => { const w = nyWall(b.t); return { w, d: new Date(w * 1000).toISOString().slice(0, 10), m: Math.floor((w % 86400) / 60), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, vw: b.vw ?? (b.h + b.l + b.c) / 3 }; });
+  const reg = b => b.m >= 570 && b.m < 960;
+  // the session to read: today once it has opened, otherwise the last one with regular-hours bars
+  const regDates = [...new Set(B.filter(reg).map(b => b.d))].sort();
+  const date = regDates.includes(today) ? today : regDates[regDates.length - 1] || today;
+  const R = B.filter(b => b.d === date && reg(b) && b.v > 0);
+  const P = B.filter(b => b.d === today && b.m >= 240 && b.m < 570 && b.v > 0);
+  const lt = snap?.latestTrade, lq = snap?.latestQuote;
+  const px = lt?.p ?? snap?.minuteBar?.c ?? snap?.dailyBar?.c ?? (R.length ? R[R.length - 1].c : null);
+  const nyDay = t => t ? new Date(nyWall(t) * 1000).toISOString().slice(0, 10) : "";
+  const tLast = lt?.t || snap?.minuteBar?.t;
+  const prev = snap?.dailyBar && tLast && nyDay(tLast) > nyDay(snap.dailyBar.t) ? snap.dailyBar.c : snap?.prevDailyBar?.c ?? null;
+  const out = { at: new Date(nowMs).toISOString(), session, date, px: r2(px, 4), prev: r2(prev, 4), chg: prev && px ? r2((px / prev - 1) * 100) : null,
+    bid: lq?.bp ?? null, ask: lq?.ap ?? null, bid_size: lq?.bs ?? null, ask_size: lq?.as ?? null, last_t: tLast || null };
+  // the day: range, VWAP (and its 1 standard deviation), opening ranges, pre-market
+  const day = {};
+  if (R.length) {
+    const V = R.reduce((a, b) => a + b.v, 0), vw = R.reduce((a, b) => a + b.vw * b.v, 0) / V;
+    day.open = R[0].o; day.high = Math.max(...R.map(b => b.h)); day.low = Math.min(...R.map(b => b.l));
+    day.vwap = r2(vw, 4); day.vwap_sd = r2(Math.sqrt(R.reduce((a, b) => a + b.v * (b.vw - vw) ** 2, 0) / V), 4);
+    for (const n of [5, 15, 30]) { const x = R.filter(b => b.m < 570 + n); if (x.length && (R[R.length - 1].m >= 570 + n - 1 || date < today)) day["or" + n] = [Math.max(...x.map(b => b.h)), Math.min(...x.map(b => b.l))]; }
+  }
+  if (P.length) day.pm = [Math.max(...P.map(b => b.h)), Math.min(...P.map(b => b.l)), P.reduce((a, b) => a + b.v, 0)];
+  out.day = day;
+  // flow: the fields of flow.json, for the session being read
+  const flow = { px: out.px, chg: out.chg };
+  const D = (daily || []).map(b => ({ d: new Date(nyWall(b.t) * 1000).toISOString().slice(0, 10), v: b.v }));
+  const before = D.filter(b => b.d < date).slice(-20);
+  const avg = before.length ? before.reduce((a, b) => a + b.v, 0) / before.length : null;
+  const dBar = D.find(b => b.d === date);
+  const vol = date === today && snap?.dailyBar && nyDay(snap.dailyBar.t) === today ? snap.dailyBar.v : dBar ? dBar.v : R.reduce((a, b) => a + b.v, 0);
+  const progress = session === "open" && date === today ? Math.max((mNow - 570) / 390, 0.05) : 1;
+  flow.vol = Math.round(vol); flow.avg_vol = avg ? Math.round(avg) : null; flow.rel_vol = avg ? r2(vol / (avg * progress)) : null;
+  if (R.length) {
+    let buy = 0, tot = 0; const bk = {};
+    for (const b of R) {
+      const s = clvShare(b.o, b.h, b.l, b.c); buy += s * b.v; tot += b.v;
+      const k = `${String(Math.floor(b.m / 60)).padStart(2, "0")}:${b.m % 60 < 30 ? "00" : "30"}`;
+      const x = bk[k] || (bk[k] = [0, 0]); x[0] += b.v * s; x[1] += b.v * (1 - s);
+    }
+    flow.buy_pct = r2(buy / tot * 100, 1); flow.buy_vol = Math.round(buy); flow.sell_vol = Math.round(tot - buy);
+    flow.intra_date = date;
+    flow.buckets = Object.keys(bk).sort().map(k => [k, Math.round(bk[k][0]), Math.round(bk[k][1])]);
+    const last = R.filter(b => b.m >= R[R.length - 1].m - 14);
+    const lv = last.reduce((a, b) => a + b.v, 0);
+    flow.recent = { mins: 15, buy_pct: lv ? r2(last.reduce((a, b) => a + clvShare(b.o, b.h, b.l, b.c) * b.v, 0) / lv * 100, 1) : null, vol: lv };
+  }
+  out.flow = flow;
+  return out;
+}
+async function liveTicker(raw, env, ctx) {
+  let sym = (raw || "").trim().toUpperCase().replace(/\./g, "-");
+  if (["SPX", "^SPX", "^GSPC"].includes(sym)) sym = "SPY";
+  if (!isStock(sym)) return json({ error: `${sym || "No ticker"}: live data is available for S&P 500 stocks and SPY.` }, 400);
+  if (!env.ALPACA_KEY_ID || !env.ALPACA_SECRET_KEY) return json({ error: "The Alpaca keys are not set on the Worker." }, 500);
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const key = new Request(`https://trendlines.cache/live/all/${sym}`);
+  if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit; }
+  const aSym = sym.replace(/-/g, "."), now = Date.now();
+  try {
+    const nowNy = nyWall(new Date(now).toISOString()), today = new Date(nowNy * 1000).toISOString().slice(0, 10);
+    const [snap, mins, daily] = await Promise.all([
+      alpacaJson(`${encodeURIComponent(aSym)}/snapshot`, { feed: "sip" }, env),
+      fetchSeries(aSym, "1Min", now - 4.5 * DAY, now, env),                       // covers a weekend; one page
+      kept(cache, `daily/${aSym}/${today}`, 3600, () => fetchSeries(aSym, "1Day", now - 45 * DAY, now, env), ctx),
+    ]);
+    const out = { sym, ...liveCalc(snap, mins, daily, now) };
+    const shut = out.session === "closed";
+    const [opt, news] = await Promise.all([
+      out.px ? kept(cache, `opt/${aSym}`, shut ? 600 : 60, async () => ({ at: new Date().toISOString(), o: await liveOptions(aSym, out.px, today, env, cache, ctx) }), ctx).catch(e => ({ err: String(e.message || e) })) : null,
+      kept(cache, `news/${aSym}`, 30, () => liveNews(aSym, env), ctx).catch(() => null),
+    ]);
+    if (opt?.o) { out.options = opt.o; out.options_at = opt.at; } else if (opt?.err) out.options_err = opt.err;
+    out.news = news || [];
+    const res = json(out, 200, { "Cache-Control": "max-age=3" });
+    if (cache) ctx?.waitUntil?.(cache.put(key, res.clone()));
     return res;
   } catch (e) {
     return json({ error: String(e.message || e) }, 502);

@@ -1730,6 +1730,13 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
 .tm .sech .spx { font: 600 20px var(--font-code); }
 .tm .sech .sch { font: 600 15px var(--font-code); }
 .tm .sech .snm { color: var(--muted); font-size: 13px; flex-basis: 100%; }
+/* live line on the selected stock (tlStrip) */
+.tm .tlstrip { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin: 6px 0 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font: 500 12.5px var(--font-code); }
+.tm .tlstrip .tls { font-weight: 700; letter-spacing: .03em; }
+.tm .tlstrip .tls.on { color: #4ade80; }
+.tm .tlstrip .tls small { font-weight: 500; color: var(--faint); letter-spacing: 0; }
+.tm .tlstrip .tli { display: inline-flex; gap: 6px; align-items: baseline; white-space: nowrap; }
+.tm .tlstrip .tli > small { color: var(--faint); font: 600 10.5px var(--font-body); text-transform: uppercase; letter-spacing: .05em; }
 .tm .secbody { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1100px) { .tm .secbody { grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr); } }
 .tm .secbody .chartbox { border-radius: 8px; min-height: 260px; }
@@ -7528,7 +7535,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     const star = wlHas(t);
     return `<div class="sech"><button type="button" class="star" data-tmstar="${esc(t)}" aria-pressed="${star}" aria-label="${star ? "Remove from" : "Add to"} watchlist" title="${star ? "Remove from" : "Add to"} ${esc(wlTarget(wlGet()))}">${star ? "★" : "☆"}</button><span class="stk">${esc(disp(t))}</span><span class="spx" data-lp="${esc(t)}">${money(r.price)}</span><span class="sch" data-lc="${esc(t)}" data-dp="2">${tmPct(r.chg1d, 2)}</span>
       ${m ? `<span class="mood ${moodCls}" title="News mood from the last ${S.sent.window_days || 7} days">News: ${esc(m.mood.replace(/_/g, " "))}</span>` : ""}
-      <span class="snm">${esc(r.name || "")}${r.sector ? " · " + esc(r.sector) : ""}${ne ? ` · <b>Earnings ${esc(fmtDate(ne.date, { day: "numeric", month: "short" }))}</b>${ne.eps_est != null ? `, EPS est. ${ne.eps_est}` : ""}` : ""}</span></div>${tmGlance(t)}`;
+      <span class="snm">${esc(r.name || "")}${r.sector ? " · " + esc(r.sector) : ""}${ne ? ` · <b>Earnings ${esc(fmtDate(ne.date, { day: "numeric", month: "short" }))}</b>${ne.eps_est != null ? `, EPS est. ${ne.eps_est}` : ""}` : ""}</span></div>${tlStrip(t)}${tmGlance(t)}`;
   }
   // one line with the numbers a trader checks first; each opens its tab
   function tmGlance(t) {
@@ -7697,6 +7704,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     if (!S.stockBy[t]) return false;
     S.tmSel = t; setPref("tmSel." + S.market, t);
     setPref("tmTab.out", "tk"); tmRefresh("out");
+    tlLoad(true);
     history[push ? "pushState" : "replaceState"](null, "", "#terminal-" + encodeURIComponent(t));
     const trd = document.querySelector(".tm [data-p='trd']");
     if (trd) { S.tmSig = null; tmRefresh("trd"); }
@@ -7785,7 +7793,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   function tmTickerSide(t) {
     const r = S.stockBy[t] || {}, A = (S.feed?.alerts || []).filter(a => a.ticker === t).slice(0, 8), X = tmXp(t), now = X ? X.price : tmPx(t) ?? r.price;
     const hm = X ? new Date(X.t * 1000).toISOString().slice(11, 16) : "";
-    return `<div class="trdhd"><b>${esc(disp(t))}</b><span>${esc(r.name || "")}</span></div>
+    return `<div class="trdhd"><b>${esc(disp(t))}</b><span>${esc(r.name || "")}</span></div>${tlStrip(t)}
       <div class="kpis"><div><small>${X ? (X.session === "pre" ? "Pre-market" : "After hours") : "Price"}</small><b${X ? "" : ` data-lp="${esc(t)}"`}>${money(now)}</b>${X ? `<small class="dim" style="text-transform:none;letter-spacing:0">${hm} NY · 15 min delay</small>` : ""}</div>${X ? `<div><small>${X.session === "pre" ? "vs last close" : "vs today's close"}</small><b>${tmPct(X.chg, 2)}</b><small class="dim" style="text-transform:none;letter-spacing:0">close ${money(X.ref)}</small></div>` : `<div><small>Today</small><b>${tmPct(r.chg1d, 2)}</b></div>`}<div><small>1 month</small><b>${tmPct(r.chg1m)}</b></div><div><small>vs 200-day</small><b>${tmPct(r.vs200)}</b></div></div>
       ${tmTrdMarket(t)}
       <h4>Signals on ${esc(disp(t))}</h4>${A.length ? A.map(a => { const up = a.side === "bullish"; return `<button type="button" class="tr al${S.tmSig === a.id ? " on" : ""}" data-tmsig="${esc(a.id)}"><span class="dim">${esc(fmtDate(a.date, { day: "numeric", month: "short" }))}</span><span class="tk">${esc(disp(a.ticker).slice(0, 8))}</span><span class="${up ? "side-b" : "side-s"}">${up ? "▲" : "▼"}</span><span>${esc(stratName(a.strategy))}</span><span class="r dim">${esc(a.strength?.label || "")}</span></button>`; }).join("") : `<p class="empty2">No recent signals. Draw your own levels on the chart.</p>`}
@@ -7991,6 +7999,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       if (!d && !first) return;
       const changed = first || d?.generated_at !== S.fl?.generated_at;
       S.fl = d || false;
+      tlMerge(S.tmSel);   // keep the live numbers of the selected stock on top of the 10-minute file
       if (!changed) return;
       ["mood", "focus", "trk", "out"].forEach(tmRefresh); tmPulse(); tmTrdSide();
       if (S.tmSel && document.getElementById("tmsec") && (first || tmTab("sec", "DES") !== "DES")) tmSecRender();
@@ -7998,6 +8007,101 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     });
     return S.fl;
   }
+  // ------------------------------------------------ LIVE: the selected stock, every 5 seconds (Worker ?live=)
+  // Price, bid/ask, VWAP, opening ranges, pre-market, today's buying share, relative volume, options activity and
+  // Alpaca's headlines for the one stock on screen, straight from Alpaca (Algo Trader Plus) through the data Worker
+  // (worker/trendlines-worker.js liveTicker). They are merged into the same data the panels already read (flow.json's
+  // flow / options for that stock, the news list), so the outlook, day plan, security tabs and chart side all follow.
+  S.tl = {};
+  const tlNyMin = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })); return d.getDay() % 6 ? d.getHours() * 60 + d.getMinutes() : -1; };
+  function tlLoad(force) {
+    const t = S.tmSel;
+    if (S.market !== "stocks" || !t || document.hidden || !document.getElementById("tmcmd")) return;
+    const c = S.tl[t], m = tlNyMin(), quiet = m < 240 || m >= 1200;   // overnight / weekend: once a minute is plenty
+    if (!force && c && Date.now() - c.tried < (c.fail ? 6e4 : quiet ? 6e4 : 4500)) return;
+    S.tl[t] = { ...(c || {}), tried: Date.now() };
+    fetch(`${trendApi()}/?live=${encodeURIComponent(t)}`).then(r => r.json()).then(d => {
+      if (!d || d.error || !d.flow) throw new Error(d?.error || "no data");
+      const prev = S.tl[t]?.d;
+      S.tl[t] = { d, tried: Date.now(), got: Date.now(), big: S.tl[t]?.big || 0 };
+      tlApply(t, prev);
+    }).catch(e => { S.tl[t] = { ...(S.tl[t] || {}), fail: true, err: String(e?.message || e), tried: Date.now() }; tlStripUpdate(t); });
+  }
+  // put the live numbers into flow.json's entries for the stock, the quotes and the news list
+  function tlMerge(t) {
+    const d = t && S.tl[t]?.d;
+    if (!d || S.market !== "stocks") return;
+    if (S.fl) {
+      S.fl.flow = S.fl.flow || {}; S.fl.options = S.fl.options || {};
+      const f0 = S.fl.flow[t] || {}, f = { ...f0, ...d.flow, live: true };
+      if (Array.isArray(f0.days) && d.flow.vol != null) {
+        const days = f0.days.map(x => x.slice()), row = [d.date, d.flow.vol, d.flow.buy_pct != null ? Math.round(d.flow.buy_pct) : null, d.chg];
+        if (days.length && days[days.length - 1][0] === d.date) days[days.length - 1] = row; else if (!days.length || days[days.length - 1][0] < d.date) days.push(row);
+        f.days = days.slice(-10);
+      }
+      S.fl.flow[t] = f;
+      if (d.options) {
+        const o0 = S.fl.options[t] || {}, o = { ...o0, ...d.options, live: true };
+        const today = d.options_at ? new Date(new Date(d.options_at).toLocaleString("en-US", { timeZone: "America/New_York" })).toISOString().slice(0, 10) : d.date;
+        const past = (o0.days || []).filter(x => x[0] < today), usual = past.map(x => x[1] + x[2]).sort((a, b) => a - b);
+        o.vol_vs_usual = usual.length >= 5 ? +((d.options.call_vol + d.options.put_vol) / usual[Math.floor(usual.length / 2)]).toFixed(2) : o0.vol_vs_usual ?? null;
+        o.days = [...past, [today, d.options.call_vol, d.options.put_vol]].slice(-10);
+        S.fl.options[t] = o;
+      }
+    }
+    if (d.px != null) {
+      S.lq = S.lq || {}; const L1 = S.lq.stocks || (S.lq.stocks = { q: {}, at: d.at, tried: 0 });
+      L1.q = L1.q || {}; L1.q[t] = [d.px, d.prev, d.chg, d.last_t]; if (!L1.at) L1.at = d.at;
+      if (S.lq.sp500?.q) S.lq.sp500.q[t] = L1.q[t];
+    }
+    if (d.news?.length && S.news) {
+      const items = S.news.items || (S.news.items = []), seen = new Set(items.map(n => n.title.toLowerCase().slice(0, 60)));
+      const add = d.news.filter(n => !seen.has(n.title.toLowerCase().slice(0, 60)));
+      if (add.length) { items.push(...add); items.sort((a, b) => String(b.time).localeCompare(String(a.time))); }
+    }
+  }
+  function tlApply(t, prev) {
+    tlMerge(t);
+    if (S.tmSel !== t) return;
+    const d = S.tl[t].d, now = Date.now();
+    tmLiveApply(); tlStripUpdate(t);
+    const g = document.querySelector("#tmsec .glance"); if (g) g.outerHTML = tmGlance(t);
+    // the bigger panels: when the options or headlines changed, and at least every 30 seconds otherwise
+    const fresh = !prev || prev.sym !== d.sym || prev.options_at !== d.options_at || (prev.news?.[0]?.id !== d.news?.[0]?.id);
+    if (fresh || now - (S.tl[t].big || 0) >= 3e4) {
+      S.tl[t].big = now;
+      tmRefresh("out");                 // the outlook (and the day plan with it)
+      if (!document.querySelector(".tm [data-p='out']")) tmRefresh("plan");
+      tmTrdSide();
+      if (document.getElementById("tmsec") && tmTab("sec", "DES") !== "DES") tmSecRender();
+      if (fresh && d.news?.length) tmRefresh("news");
+    }
+  }
+  // the live line on a stock: status, bid/ask, VWAP, day range, opening range, pre-market, buying in the last 15 minutes
+  function tlStrip(t) {
+    if (S.market !== "stocks" || !t) return "";
+    return `<div class="tlstrip" data-tl="${esc(t)}">${tlStripHtml(t)}</div>`;
+  }
+  function tlStripHtml(t) {
+    const c = S.tl[t], d = c?.d;
+    if (!d) return `<span class="tls dim">${c?.fail ? `Live data unavailable${c.err ? `: ${esc(c.err)}` : ""} · retrying` : "Connecting to live data…"}</span>`;
+    const D = d.day || {}, px = d.px, f = d.flow || {};
+    const lbl = { open: "LIVE", pre: "LIVE · pre-market", after: "LIVE · after-hours", closed: "Market closed" }[d.session] || "";
+    const it = (k, v, cls = "") => v ? `<span class="tli ${cls}"><small>${k}</small><b>${v}</b></span>` : "";
+    const lv = (x, dp = 2) => x == null ? "–" : (+x).toFixed(dp);
+    const vsVw = D.vwap && px ? (px >= D.vwap ? "up" : "down") : "";
+    const sd = D.vwap_sd && px && D.vwap ? (px - D.vwap) / D.vwap_sd : null;
+    const age = Math.max(0, Math.round((Date.now() - (c.got || 0)) / 1000));
+    return `<span class="tls ${d.session === "closed" ? "dim" : "on"}">● ${lbl}<small> ${age < 60 ? `${age}s ago` : esc(tmAgo(d.at))}</small></span>`
+      + it("Bid × Ask", d.bid != null && d.ask != null ? `${lv(d.bid)} × ${lv(d.ask)}${d.bid_size != null ? `<small class="dim"> ${d.bid_size}×${d.ask_size}</small>` : ""}` : "")
+      + it(d.date !== new Date(new Date(d.at).toLocaleString("en-US", { timeZone: "America/New_York" })).toISOString().slice(0, 10) ? "VWAP (last session)" : "VWAP", D.vwap ? `<span class="${vsVw}">${lv(D.vwap)}</span>${sd != null ? `<small class="dim"> ${sd >= 0 ? "+" : "−"}${Math.abs(sd).toFixed(1)}σ</small>` : ""}` : "")
+      + it("Day range", D.low != null ? `${lv(D.low)} – ${lv(D.high)}` : "")
+      + it("Opening range 15m", D.or15 ? `${lv(D.or15[1])} – ${lv(D.or15[0])}` : "")
+      + it("Pre-market", D.pm ? `${lv(D.pm[1])} – ${lv(D.pm[0])}<small class="dim"> ${tmBig(D.pm[2])}</small>` : "")
+      + it("Buying, last 15m", f.recent?.buy_pct != null ? `<span class="${f.recent.buy_pct >= 55 ? "up" : f.recent.buy_pct <= 45 ? "down" : ""}">${Math.round(f.recent.buy_pct)}%</span>` : "")
+      + it("Volume vs usual", f.rel_vol != null ? `<span class="${f.rel_vol >= 1.5 ? "hot" : ""}">${tmNum(f.rel_vol, 1)}x</span>` : "");
+  }
+  function tlStripUpdate(t) { document.querySelectorAll(`.tm .tlstrip[data-tl="${CSS.escape(t)}"]`).forEach(el => { el.innerHTML = tlStripHtml(t); }); }
   function tmLoadDark() {
     if (S.dk !== undefined && Date.now() - (S.dkAt || 0) < 10 * 6e4) return S.dk;
     if (S.dk === undefined) S.dk = null;
@@ -9474,7 +9578,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       clearInterval(S.tmTimer);
       S.tmTimer = setInterval(() => { const c = document.getElementById("tmclock"); if (!c) { clearInterval(S.tmTimer); return; } c.innerHTML = tmClock(); tmLoadFlow(); tmLoadLp(); if (S.tmSel && document.querySelector(".tm [data-p='plan']")) dpLoad(S.tmSel); }, 20000);
       clearInterval(S.tmLiveT);
-      S.tmLiveT = setInterval(() => { if (!document.getElementById("tmclock")) { clearInterval(S.tmLiveT); return; } tmLiveLoad(); }, 5000);   // real-time SIP prices (Algo Trader Plus)
+      S.tmLiveT = setInterval(() => { if (!document.getElementById("tmclock")) { clearInterval(S.tmLiveT); return; } tmLiveLoad(); tlLoad(); if (S.tmSel) tlStripUpdate(S.tmSel); }, 5000);   // real-time SIP prices (Algo Trader Plus); the selected stock in full (tlLoad)
       const sel = document.querySelector(".tm .mon[aria-current='true']");
       if (sel) { const b = sel.closest(".pnb"); b.scrollTop = sel.offsetTop - b.clientHeight / 2; }
       if (WIDE.matches && !S.tmFocused) { S.tmFocused = true; document.getElementById("tmcmd")?.focus({ preventScroll: true }); }
