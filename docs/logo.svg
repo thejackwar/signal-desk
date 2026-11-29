@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <title>Investment Center</title>
-  <rect x="17" y="17" width="66" height="66" rx="16" transform="rotate(45 50 50)" fill="#4D8DFF"/>
+  <rect x="17" y="17" width="66" height="66" rx="16" transform="rotate(45 50 50)" fill="#22C55E"/>
   <path d="M20 54H36L44 34L56 68L64 48H80" fill="none" stroke="#080B12" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
