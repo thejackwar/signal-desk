@@ -10,7 +10,7 @@ on:
     inputs:
       window_from:
         description: "First session of the test window (YYYY-MM-DD)"
-        default: "2026-10-28"
+        default: "2026-05-28"
 
 permissions:
   contents: write
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  WINDOW_FROM: ${{ github.event.inputs.window_from || '2026-10-28' }}
+  WINDOW_FROM: ${{ github.event.inputs.window_from || '2026-05-28' }}
 
 jobs:
   fetch:

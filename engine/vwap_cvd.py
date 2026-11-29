@@ -29,6 +29,9 @@ Exact rules tested here (signals on 5-minute candles built from 1-minute bars):
                 first 15 minutes' range. CVD agrees if CVD over those 15 minutes has the same sign.
   Filters     "all" (every signal), "cvd" (only when CVD agrees), "anti" (only when it disagrees) - the
               last two exist only for the pilot, which is also reported as "all" for a fair comparison.
+    reclaim_cap the reclaim with the stop no more than 1% below the entry (STOP_CAP).
+  Filters     vw = VWAP itself flat or rising over the last 3 candles (falling for the rejection).
+              Top 5 a day = only the 5 signals with the highest first-15-minute relative volume.
   Target      1R, 2R (default) or 3R (R = entry to stop).
   Time exit   12:00 New York (default) or the 15:55 close.
   Exit rules  1-minute bars; stop first if one bar hits both (cautious); a gap through a level fills at the
@@ -82,7 +85,8 @@ SIG_FIRST, SIG_LAST = 585, 690          # 5-minute candle CLOSE times, minutes a
 CVD_END = 690                          # trades and quotes are fetched 09:30-11:30 (last signal)
 EXITS = {"1200": 720, "eod": 955}
 TPS = ["1", "2", "3"]
-SETUPS = ["reclaim", "rejection", "divergence", "drive"]
+SETUPS = ["reclaim", "reclaim_cap", "rejection", "divergence", "drive"]
+STOP_CAP = 0.01                        # reclaim_cap: stop at most 1% from the entry
 DEFAULT = {"tp": "2", "exit": "1200"}
 # W avg price, Z/U/T out of sequence or extended, 4/7/9/C/G/H/P/V special, O/Q/X/5/6/M auction and cross
 # prints (the opening cross is huge and has no buyer/seller side - it swamped CVD before this was excluded)
@@ -256,13 +260,13 @@ def signals(B: list[dict], has_cvd: bool) -> list[dict]:
     """First signal of each setup: {setup, side, entry, stop, at (minute), cvd (True/False/None)}."""
     got: dict[str, dict] = {}
 
-    def add(name, side, entry, stop, at, ok):
+    def add(name, side, entry, stop, at, ok, vw=None):
         if name in got:
             return
         if (side > 0 and stop >= entry) or (side < 0 and stop <= entry) or abs(entry - stop) < entry * 0.0005:
             return
         got[name] = {"setup": name, "side": side, "entry": entry, "stop": stop, "at": at,
-                     "cvd": ok if has_cvd else None}
+                     "cvd": ok if has_cvd else None, "vw": vw}
 
     for i, b in enumerate(B):
         if b["end"] > SIG_LAST:
@@ -281,10 +285,14 @@ def signals(B: list[dict], has_cvd: bool) -> list[dict]:
             slope = b["cvd"] - B[i - 3]["cvd"]
             if (b["c"] > b["vwap"] and B[i - 1]["c"] < B[i - 1]["vwap"]
                     and sum(x["c"] < x["vwap"] for x in prev) >= 3):
-                add("reclaim", 1, b["c"], min(x["l"] for x in B[i - 5:i + 1]) * (1 - TICK), b["end"], slope > 0)
+                st = min(x["l"] for x in B[i - 5:i + 1]) * (1 - TICK)
+                vw_up = b["vwap"] >= B[i - 3]["vwap"]            # VWAP flat or rising over the last 3 candles
+                add("reclaim", 1, b["c"], st, b["end"], slope > 0, vw_up)
+                add("reclaim_cap", 1, b["c"], max(st, b["c"] * (1 - STOP_CAP)), b["end"], slope > 0, vw_up)
             if (b["c"] < b["vwap"] and b["h"] >= b["vwap"] * (1 - 0.0005)
                     and B[i - 1]["c"] < B[i - 1]["vwap"] and B[i - 2]["c"] < B[i - 2]["vwap"]):
-                add("rejection", -1, b["c"], max(x["h"] for x in B[i - 2:i + 1]) * (1 + TICK), b["end"], slope < 0)
+                add("rejection", -1, b["c"], max(x["h"] for x in B[i - 2:i + 1]) * (1 + TICK), b["end"], slope < 0,
+                    b["vwap"] <= B[i - 3]["vwap"])
         if has_cvd and i >= 4:
             hs = [x["h"] for x in B[:i]]
             ls = [x["l"] for x in B[:i]]
@@ -432,7 +440,8 @@ FILTERS = {"all": lambda r: True, "cvd": lambda r: r["cvd"] is True, "anti": lam
            "mkt": lambda r: r["mkt"] is True, "inplay": lambda r: r["inplay"],
            "cvd+mkt": lambda r: r["cvd"] is True and r["mkt"] is True,
            "cvd+inplay": lambda r: r["cvd"] is True and r["inplay"],
-           "mkt+inplay": lambda r: r["mkt"] is True and r["inplay"]}
+           "mkt+inplay": lambda r: r["mkt"] is True and r["inplay"],
+           "vw": lambda r: r.get("vw") is True, "mkt+vw": lambda r: r["mkt"] is True and r.get("vw") is True}
 
 
 def main() -> None:
@@ -513,7 +522,7 @@ def main() -> None:
                 row = {"s": s, "d": d, "setup": sig["setup"], "side": sig["side"], "at": sig["at"],
                        "cvd": sig["cvd"], "inplay": inplay,
                        "mkt": None if up is None else (up if sig["side"] > 0 else not up),
-                       "rvol": round(rvol, 2) if rvol else None, "res": {}}
+                       "rvol": round(rvol, 2) if rvol else None, "vw": sig.get("vw"), "res": {}}
                 for tp in TPS:
                     for ex in EXITS:
                         r = simulate(sig, bb, tp, ex)
@@ -556,10 +565,27 @@ def main() -> None:
               "", "Filters: cvd = CVD agrees (rose over the last 3 candles for a long, fell for a short); anti = it "
               "disagrees; mkt = SPY on the trade's side of its VWAP; inplay = first-15-min volume >= 1.5x its 20-day "
               "average or a gap of 2%+."]
-    res["trades"] = sorted(trades, key=lambda r: (r["d"], r["at"]))
+    # top N a day: only the N signals with the highest first-15-minute relative volume (known at 09:45)
+    lines += ["", f"## Top 5 a day (highest first-15-min relative volume), {dkey}", "",
+              "| Setup | Filter | Trades | Win % | Avg % | Avg R | PF | t |", "|---|---|---|---|---|---|---|---|"]
+    res["top5"] = {}
+    for st in SETUPS:
+        for g in ("all", "mkt", "vw", "mkt+vw", "cvd+mkt"):
+            fn, by = FILTERS[g], defaultdict(list)
+            for r in trades:
+                if r["setup"] == st and r["rvol"] and fn(r):
+                    by[r["d"]].append(r)
+            top = [r for d in by for r in sorted(by[d], key=lambda r: -r["rvol"])[:5]]
+            s0 = stats(pick(top, dkey))
+            res["top5"][f"{st}|{g}"] = s0
+            if s0.get("n"):
+                lines.append(f"| {st} | {g} | {s0['n']} | {s0['win']} | {s0['avg_pct']} | {s0['avg_r']} | "
+                             f"{s0['pf']} | {s0['t']} |")
     out_dir = Path("/tmp/vwapcvd-demo") if a.demo else OUT_DIR / a.universe
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "backtest.json").write_text(json.dumps(res, separators=(",", ":")))
+    (out_dir / "trades.json.gz").write_bytes(gzip.compress(json.dumps(
+        sorted(trades, key=lambda r: (r["d"], r["at"])), separators=(",", ":")).encode()))
     (out_dir / "report.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines), flush=True)
     print(f"done in {time.time() - t0:.0f}s", flush=True)

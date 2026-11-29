@@ -32,8 +32,8 @@ def picks(trades: list[dict]) -> list[dict]:
 
 
 def main() -> None:
-    res = json.loads((V.OUT_DIR / "sp500" / "backtest.json").read_text())
-    chosen = picks(res["trades"])
+    import gzip
+    chosen = picks(json.loads(gzip.decompress((V.OUT_DIR / "sp500" / "trades.json.gz").read_bytes())))
     cache = V.load_cache()
     out = []
     for t in chosen:
