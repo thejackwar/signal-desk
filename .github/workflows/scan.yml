@@ -54,5 +54,5 @@ jobs:
           git add docs/data
           git diff --cached --quiet || git commit -m "Alerts for $(date -u +%F)"
           # other workflows push all the time: retry, or a whole day's scan is lost (27 Nov 2026)
-          for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((i * 10)); done
+          for i in 1 2 3 4 5; do git pull --rebase --autostash && git push && exit 0; sleep $((i * 10)); done
           exit 1

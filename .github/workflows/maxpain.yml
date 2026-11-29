@@ -45,7 +45,7 @@ jobs:
           git add docs/data/maxpain
           git diff --cached --quiet && exit 0
           git commit -m "Max pain $(date -u +%F)"
-          for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((i * 10)); done
+          for i in 1 2 3 4 5; do git pull --rebase --autostash && git push && exit 0; sleep $((i * 10)); done
           exit 1
       - name: The same for the S&P 500
         continue-on-error: true
@@ -63,5 +63,5 @@ jobs:
           git add docs/data/sp500/maxpain 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Max pain S&P 500 $(date -u +%F)"
-          for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((i * 10)); done
+          for i in 1 2 3 4 5; do git pull --rebase --autostash && git push && exit 0; sleep $((i * 10)); done
           exit 1
