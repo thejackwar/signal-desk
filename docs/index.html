@@ -7869,7 +7869,11 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     return h + `<div class="secacts"><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:FLOW"><b>FLOW</b>Full flow</a>${!cr || CX_OPT[t] ? `<a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:OMON"><b>OMON</b>All options</a>` : ""}</div>`;
   }
   // the expiry whose levels go on the chart: the next one at least a day out (0-day expiries are about to vanish)
-  const tmMpExp = mp => (mp?.expiries || []).find(e => e.dte >= 1) || mp?.expiries?.[0] || null;
+  // by date, not the file's "days to expiry": if the max pain file is a few days old, its dte still points at expiries that are over
+  const tmMpExp = mp => {
+    const d = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }), E = (mp?.expiries || []).filter(e => e.expiry >= d);
+    return E.find(e => e.expiry > d) || E[0] || null;
+  };
   // redraw only the side column (the chart frame stays, so its zoom and drawings aren't reloaded)
   function tmTrdSide() {
     const x = document.querySelector(".tm .p-trd .trdx");
@@ -8427,7 +8431,12 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   function tmTkOut(t, O) {
     if (!S.sentAt) S.sentAt = Date.now();   // just loaded with the page
     tmSentFresh();
-    const r = S.stockBy[t] || {}, stk = S.market === "stocks";
+    // the nightly file's price can be days old (a missed scan, a holiday): use the live quote when there is one
+    const r0 = S.stockBy[t] || {}, lq = tmLiveQ(t), r = { ...r0 }, stk = S.market === "stocks";
+    if (lq?.[0] && r0.price) {
+      const ma200 = r0.vs200 != null ? r0.price / (1 + r0.vs200 / 100) : null;
+      r.price = lq[0]; if (lq[2] != null) r.chg1d = lq[2]; if (ma200) r.vs200 = (lq[0] / ma200 - 1) * 100;
+    }
     const F = stk ? tmLoadFlow() : null, f = F?.flow?.[t], o = F?.options?.[t], m = S.sent?.stocks?.[t];
     const g = (F?.focus?.items || []).find(x => x.t === t && (x.score || 0) >= (F.focus.min || 75));
     const dk = stk ? tmLoadDark()?.by?.[t] : null, mp = stk ? tmLoadMp(t) : null;
