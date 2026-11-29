@@ -22,7 +22,7 @@
       ["Smaller Crashes", "#crashes", /^crashes$/], ["VIX seasonality", "#vix", /^vix$/]] },
     { id: "practice", name: "Practice", items: [["Practice portfolio", "#practice", /^practice$/]] },
     { id: "learn", name: "Learn & more", items: [
-      ["Learn", "#learn", /^learn/], ["Brokers", "#brokers", /^brokers/], ["About us", "#about", /^about$/]] },
+      ["Learn", "#learn", /^learn/], ["Brokers", "#brokers", /^brokers/]] },
   ];
 
   const page = () => (location.pathname.split("/").pop() || "index.html").toLowerCase();

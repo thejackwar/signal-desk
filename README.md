@@ -1,10 +1,10 @@
 # Investment Center Signals
 
-A phone-friendly web app that explains about thirty trading strategies, backtests
+My personal trading desk: a phone-friendly web app that explains about thirty trading strategies, backtests
 them in the Strategy Lab and shows their alerts on the S&P 100, crypto and commodities.
 Stock strategies carry an **evidence grade** from the research engine (`research/quant/`):
 how well each did against simply holding the same stocks, on a point-in-time universe, after
-costs, out of sample. The line-up is `docs/data/lineup.json`; notes in `research/core-strategies.md`. You pick the strategies you want to follow;
+costs, out of sample. The line-up is `docs/data/lineup.json`; notes in `research/core-strategies.md`. I pick the strategies I want to follow;
 each one has a plain-English explanation, its exact rules, and worked chart
 examples. **Information only: it doesn't trade and it isn't investment advice.**
 
@@ -48,7 +48,7 @@ docs/                    the website (served by GitHub Pages)
                          lab.js; test: tests/lab/test_vix.mjs). Written by engine/vix_season.py after each daily scan
                          (or the VIX Seasonality workflow); ntfy topic <NTFY_PREFIX>-vix when the seasonal rule switches
   data/topdown/          Top-Down alerts (written by engine/topdown.py)
-  data/brokers.json      Brokers page: facts and links (edit by hand; affiliate links go here)
+  data/brokers.json      Brokers page: facts and links (edit by hand), a personal reference
   data/ucits.json        EU-buyable versions of SPY/QQQ and an ETC per commodity (edit by hand)
   data/history.json      every alert ever sent, graded 5/20/60 sessions later (written by engine/scan.py;
                          the Track record page). Crypto and commodities keep their own in their folders.
@@ -281,11 +281,8 @@ Tests: `python tests/topdown/test_rules.py` (same lines as the Trendlines page, 
 
 All rights reserved: the code is public to read, but not to reuse. See [LICENSE](LICENSE).
 
-## Link previews and visitor stats
+## Personal use
 
-`docs/og-image.png` is the picture shown when the site's link is shared (WhatsApp, LinkedIn,
-Reddit…); the tags at the top of `docs/index.html` and `docs/trendlines.html` point to it with
-the full site address, so update those if the site moves to its own domain.
-Visitor stats: in Cloudflare open *Analytics & Logs → Web Analytics → Add a site*, enter the
-site's address, choose the JavaScript snippet and copy only its token into
-`CF_ANALYTICS_TOKEN` near the top of both pages. Free, no cookies, no banner needed.
+The site is for my own use only: no link previews, no visitor stats, no affiliate links, no About page,
+and every page carries `noindex` (plus `docs/robots.txt`) so search engines leave it out. The Brokers
+page is kept as a plain reference for choosing where to trade.

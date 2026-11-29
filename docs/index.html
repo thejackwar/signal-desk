@@ -2,33 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
 <script src="account.js?v=3"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Investment Center Signals</title>
 <meta name="description" content="Learn how 9 trading strategies work, follow their daily alerts on the S&amp;P 100, crypto and commodities, and see how each did over 15 years. Free, information only.">
-<!-- Link previews (WhatsApp, LinkedIn, Reddit, X…). Absolute addresses: update SITE if the site moves to its own domain. -->
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Investment Center Signals">
-<meta property="og:title" content="Investment Center Signals: trading strategies, explained and backtested">
-<meta property="og:description" content="Learn how 9 trading strategies work, follow their daily alerts on the S&amp;P 100, crypto and commodities, and see how each did over 15 years. Free, information only.">
-<meta property="og:url" content="https://thejackwar.github.io/signal-desk/">
-<meta property="og:image" content="https://thejackwar.github.io/signal-desk/og-image.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Investment Center Signals: trading strategies, explained and backtested">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://thejackwar.github.io/signal-desk/">
-<!-- Cloudflare Web Analytics (free, no cookies): paste the token from Cloudflare → Analytics &amp; Logs → Web Analytics → Add a site. Empty = off. -->
-<script>
-(() => {
-  const CF_ANALYTICS_TOKEN = "a2d6810a28f64b999832485d1635915a";
-  if (!CF_ANALYTICS_TOKEN || location.hostname === "localhost") return;
-  const s = document.createElement("script");
-  s.defer = true; s.src = "https://static.cloudflareinsights.com/beacon.min.js";
-  s.dataset.cfBeacon = JSON.stringify({ token: CF_ANALYTICS_TOKEN });
-  document.head.appendChild(s);
-})();
-</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1598,8 +1576,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
 .hxtr > span:first-child { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hxtr > span:nth-child(2) { color: var(--hx-m); font-size: 13px; } .hxtr > span:last-child { text-align: right; font-family: var(--font-mono); }
 .hxg { display: inline-block; min-width: 22px; text-align: center; font: 500 12px/20px var(--font-mono); color: var(--hx-t); border: 1px solid var(--hx-l2); border-radius: 6px; margin-right: 4px; }
-.hxmk-wrap, .hxall, .hxplans { padding-top: 40px; margin-top: 30px; border-top: 1px solid var(--hx-l); }
-@media (min-width: 900px) { .hxmk-wrap, .hxall, .hxplans { padding-top: 56px; margin-top: 44px; } }
+.hxmk-wrap, .hxall, @media (min-width: 900px) { .hxmk-wrap, .hxall, .hxplans { padding-top: 56px; margin-top: 44px; } }
 .hxmk { display: grid; gap: 10px; margin-top: 20px; }
 @media (min-width: 600px) { .hxmk { grid-template-columns: 1fr 1fr; } } @media (min-width: 1000px) { .hxmk { grid-template-columns: repeat(4, 1fr); } }
 .hxm { display: grid; gap: 6px; align-content: start; text-align: left; font: inherit; cursor: pointer; background: var(--hx-s); border: 1px solid var(--hx-l); border-top: 3px solid var(--hx-a); border-radius: 16px; padding: 18px 20px; }
@@ -1612,45 +1589,13 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
 .hxdir .hic { width: 22px; height: 22px; color: var(--hx-a); flex: none; } .hxdir .hic svg { width: 22px; height: 22px; }
 .hxdir .htx { display: grid; gap: 2px; flex: 1; min-width: 0; } .hxdir b { font: 600 15px var(--font-display); } .hxdir small { font-size: 13px; line-height: 1.4; color: var(--hx-m); }
 .hxdir .hgo { color: var(--hx-m); font-size: 20px; }
-.hxplans > p { margin: 12px 0 0; max-width: 620px; font-size: 15.5px; line-height: 1.55; color: var(--hx-t2); }
 .hxpl { display: grid; gap: 12px; margin-top: 22px; } @media (min-width: 760px) { .hxpl { grid-template-columns: 1fr 1fr; } }
-.hxplan { display: flex; flex-direction: column; background: var(--hx-s); border: 1px solid var(--hx-l); border-radius: 18px; padding: 22px; }
-.hxplan.pro { border-color: #5b4a16; }
-.hxplan h3 { display: flex; justify-content: space-between; align-items: center; margin: 0; font: 700 21px var(--font-display); }
-.hxplan ul { flex: 1; list-style: none; margin: 16px 0 20px; padding: 0; display: grid; gap: 9px; font-size: 14.5px; color: var(--hx-t2); }
-.hxplan li::before { content: "✓ "; color: var(--hx-a2); font-weight: 700; }
 .hxend { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; margin-top: 44px; padding: 26px 24px; background: var(--hx-s); border: 1px solid var(--hx-l); border-radius: 20px; }
 .hxend h2 { font-size: 24px !important; } .hxend p { margin: 6px 0 0; color: var(--hx-t2); font-size: 15px; }
 .hxdisc { margin: 26px 2px 0; font-size: 12.5px; line-height: 1.5; color: var(--hx-m); }
 .hxdisc a { color: var(--hx-t2) !important; text-decoration: underline !important; }
 .hx :focus-visible { outline: 2px solid var(--hx-a); outline-offset: 2px; }
 /* about us */
-.about { max-width: 760px; }
-.about .ahero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 28px; align-items: center; margin: 8px 0 26px; }
-.about .kick { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
-.about .ahero h2 { font-size: clamp(30px, 6vw, 44px); line-height: 1.05; letter-spacing: -.02em; margin: 0 0 14px; background: var(--title-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.about .ahero p { margin: 0 0 10px; font-size: 16px; line-height: 1.55; }
-.about figure { margin: 0; position: relative; }
-.about figure img { display: block; width: 100%; height: auto; border-radius: 22px; box-shadow: 0 18px 50px rgba(0,0,0,.28); transform: rotate(1.6deg); transition: transform .35s ease; }
-.about figure:hover img { transform: rotate(0deg) scale(1.015); }
-.about figcaption { position: absolute; left: -10px; bottom: 18px; background: var(--surface); color: inherit; font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.18); transform: rotate(-3deg); max-width: 80%; }
-.about .afacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 22px; }
-.about .afacts div { background: var(--surface); border-radius: 14px; padding: 14px; }
-.about .afacts b { display: block; font-size: 24px; letter-spacing: -.01em; }
-.about .afacts small { color: var(--muted); font-size: 13px; }
-.about .aduo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
-.about .aduo .card { margin: 0; }
-.about .aduo h3 { margin: 0 0 6px; font-size: 18px; }
-.about .aduo p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.about .arules { margin: 0 0 22px; padding-left: 20px; line-height: 1.6; }
-.about .arules li { margin-bottom: 6px; }
-@media (max-width: 640px) {
-  .about .ahero { grid-template-columns: 1fr; gap: 20px; }
-  .about figure { order: -1; }
-  .about figcaption { left: 10px; }
-  .about .aduo { grid-template-columns: 1fr; }
-}
-@media (prefers-reduced-motion: reduce) { .about figure img { transform: none; transition: none; } }
 
 /* ================= sidebar groups ================= */
 @media (min-width: 1000px) {
@@ -2223,10 +2168,8 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     <a class="nav" href="#practice" data-tab="practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="18" height="13" rx="2"/><path d="M8.5 6.5V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v1.5"/><path d="M3 12h18"/><path d="M11 12v2h2v-2"/></svg>Practice</a>
     <a class="nav" href="#learn" data-tab="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5V20"/></svg>Learn</a>
     <a class="nav" href="#brokers" data-tab="brokers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M4.5 10v8"/><path d="M9.5 10v8"/><path d="M14.5 10v8"/><path d="M19.5 10v8"/><path d="M3 20.5h18"/></svg>Brokers</a>
-    <a class="nav" href="#about" data-tab="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.9-.3 5 1.6 5 4.8"/></svg>About us</a>
   </details>
   <div class="foot" id="sidefoot"></div>
-  <div class="disc"><a href="#brokers-about">Affiliate disclosure</a></div>
 </aside>
 
 <canvas id="bgfx" aria-hidden="true"></canvas>
@@ -2258,7 +2201,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       <a href="#practice" data-sec="practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="18" height="13" rx="2"/><path d="M8.5 6.5V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v1.5"/><path d="M3 12h18"/><path d="M11 12v2h2v-2"/></svg><span>Practice</span></a>
       <a href="#learn" data-sec="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5V20"/></svg><span>Learn &amp; more</span></a>
     </nav>
-    <div class="mfoot"><a href="#brokers-about">Affiliate disclosure</a><button type="button" data-close>Close</button></div>
+    <div class="mfoot"><button type="button" data-close>Close</button></div>
   </div>
 </div>
 
@@ -2986,10 +2929,6 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   // ------------------------------------------------------------------ home
   // Start page for everyone, dark: the four main features (Strategy Lab, alerts, live track
   // record, markets) with live numbers, then every part of the site.
-  // Launch switches: sign-up and Pro stay off until accounts and paid plans are ready.
-  // signup: shows "Create a free account" buttons and the Free/Pro plans section.
-  // pro: shows the "Pro · free in beta" tags on the features that will be paid later.
-  const LAUNCH = { signup: false, pro: false };
 
   // backtest equity curve of one strategy against holding the index, log scale
   function hxCurve(id) {
@@ -3016,7 +2955,6 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     const yr = v => v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1) + "%";
     const num = v => v == null ? "–" : (+v).toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) < 10 ? 4 : 2 });
     const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
-    const pro = LAUNCH.pro ? ` <span class="hxpro">Pro · free in beta</span>` : "";
     const MK_NAME = { stocks: "Stocks", crypto: "Crypto", commodities: "Commodities" };
     const eye = n => `<p class="hxeye">${n}</p>`;
 
@@ -3025,12 +2963,9 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       <div class="hxhero">
         <div class="hbrand"><img src="logo.svg?v=2" alt=""><span>Investment Center <em>Signals</em></span></div>
         ${eye("Stocks · Crypto · Commodities · Options")}
-        <h1>Build a strategy. Backtest it. <span>Get the alert when it fires.</span></h1>
-        <p class="hxlead">${nStrat} strategies, each tested on up to 15 years of prices, sending alerts and trading live on paper, so you can see what really works. Information only, nothing here is investment advice.</p>
-        <div class="hxbtns">${LAUNCH.signup
-          ? `<a class="hxb" href="#signup">Create a free account</a><a class="hxb ghost" href="#hx-lab">See what's inside</a>`
-          : `<a class="hxb" href="#strategylab">Open Strategy Lab</a><a class="hxb ghost" href="#alerts">See today's alerts</a>`}</div>
-        ${LAUNCH.signup ? `<p class="hxfine">Everything is free during the beta · no card needed</p>` : ""}
+        <h1>My trading desk. <span>Build, backtest, follow.</span></h1>
+        <p class="hxlead">${nStrat} strategies, each tested on up to 15 years of prices, sending alerts and trading live on paper.</p>
+        <div class="hxbtns"><a class="hxb" href="#strategylab">Open Strategy Lab</a><a class="hxb" style="margin-left:0" href="#terminal">Open Terminal</a><a class="hxb ghost" href="#alerts">See today's alerts</a></div>
       </div>
       <nav class="hxsteps" aria-label="How it works">${[
         ["#strategylab", "01", "Build", "Pick indicators, volume, patterns and exits"],
@@ -3055,9 +2990,9 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     h += `<section class="hxfeat" id="hx-lab"><div class="hxtxt">${eye("01 · Strategy Lab")}
         <h2>Test anything a trader would want to test.</h2>
         <ul><li>${nStrat} ready-made strategies, each explained with a real chart</li>
-          <li>Your own rules: indicators, volume and chart patterns${pro}</li>
+          <li>Your own rules: indicators, volume and chart patterns</li>
           <li>Many take profit and stop loss options</li>
-          <li>€100k against buy &amp; hold, after costs and Italian tax${pro}</li></ul>
+          <li>€100k against buy &amp; hold, after costs and Italian tax</li></ul>
         <a class="hxb" href="#strategylab">Build a strategy</a></div>${panel}</section>`;
 
     // 02 · Alerts, the strongest ones from the last scan
@@ -3080,8 +3015,8 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
         <h2>Know when a strategy fires, and when it's wrong.</h2>
         <ul><li>${S.feed ? `${today.length} alert${today.length === 1 ? "" : "s"} on the last close${today.length ? `: ${bu} buy, ${today.length - bu} sell` : ""}` : "Today's alerts from every strategy"}</li>
           <li>A “wrong if” level and a strength rating on every alert</li>
-          <li>Scans through the trading day, crypto around the clock${pro}</li>
-          <li>iPhone notifications for the strategies you follow${pro}</li></ul>
+          <li>Scans through the trading day, crypto around the clock</li>
+          <li>iPhone notifications for the strategies you follow</li></ul>
         <a class="hxb ghost" href="#notify">Set up my alerts</a></div><div class="hxals-list">${alerts}</div></section>`;
 
     // 03 · Live track record: honest numbers, losers included, plus the graded line-up
@@ -3110,7 +3045,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     h += `<section class="hxmk-wrap">${eye("04 · Markets")}<h2>One method, four markets.</h2><div class="hxmk">${mk.map(([m, t, d]) => S.market === m
         ? `<a class="hxm m-${m}" href="${here[m]}"><b>${t}</b><small>${d}</small><span>You're here · open ›</span></a>`
         : `<button class="hxm m-${m}" data-market="${m}"><b>${t}</b><small>${d}</small><span>Switch to ${t.toLowerCase()} ›</span></button>`).join("")}
-      <a class="hxm m-options" href="options.html"><b>Options</b><small>How option strategies pay off, a live chain builder and paper trading${pro}</small><span>Open ›</span></a></div></section>`;
+      <a class="hxm m-options" href="options.html"><b>Options</b><small>How option strategies pay off, a live chain builder and paper trading</small><span>Open ›</span></a></div></section>`;
 
     // every part of the site, grouped
     const ic = (href, alt) => document.querySelector(`.side a[href="${href}"] svg`)?.outerHTML || document.querySelector(`.side a[href="${alt}"] svg`)?.outerHTML || "";
@@ -3166,15 +3101,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     h += `<section class="hxall"><h2>Everything on the site</h2>${GROUPS.map(([g, items]) => `<h3>${g}</h3><div class="hxdir">${items.map(([href, t, d, alt]) =>
       `<a href="${href}"><span class="hic" aria-hidden="true">${ic(href, alt)}</span><span class="htx"><b>${t}</b><small>${d}</small></span><span class="hgo" aria-hidden="true">›</span></a>`).join("")}</div>`).join("")}</section>`;
 
-    // Free / Pro, only once sign-up is open
-    if (LAUNCH.signup) h += `<section class="hxplans">${eye("Plans")}<h2>Free now. Pro is free during the beta.</h2>
-        <p>Sign up and use every feature while we're in beta. Pro features will be paid later: join the waitlist to hear first.</p>
-        <div class="hxpl"><div class="hxplan"><h3>Free</h3><ul>${["Full track record and strategy grades", "Ready-made strategies in the Strategy Lab", "Daily alert digest", "Best trades and calendar", "Learn pages and market dashboards", "Practice portfolio"].map(x => `<li>${x}</li>`).join("")}</ul><a class="hxb" href="#signup">Create a free account</a></div>
-        <div class="hxplan pro"><h3>Pro <span class="hxpro solid">Free during beta</span></h3><ul>${["Real-time alerts, crypto around the clock", "Build your own strategies", "Unlimited backtests from any year", "Results after Italian tax and fees", "Top-Down Analysis and intraday ratings", "Options chain, gamma levels, news mood"].map(x => `<li>${x}</li>`).join("")}</ul><a class="hxb gold" href="#waitlist">Join the Pro waitlist</a></div></div></section>`;
-
-    h += `<section class="hxend"><div><h2>Start with one strategy.</h2><p>Test it, follow it, see how it does live.</p></div><a class="hxb" href="${LAUNCH.signup ? "#signup" : "#strategylab"}">${LAUNCH.signup ? "Sign up free" : "Open Strategy Lab"}</a></section>
-      <p class="hxdisc">Investment Center Signals describes price patterns and how they behaved in the past. It doesn't know your situation and doesn't tell you what to buy or sell. <a href="#brokers-about">Affiliate disclosure</a> · <a href="#about">Made by Giacomo &amp; Andrea</a></p>
-    </section>`;
+    h += `</section>`;
     return h;
   }
 
@@ -3643,7 +3570,6 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     h += tr.html;
     h += `<h2>Why it can work</h2><div class="prose"><p>${esc(s.why)}</p></div>`;
     h += `<h2>Watch out for</h2><ul class="watch">${s.watch_out.map(w => `<li>${esc(w)}</li>`).join("")}</ul>`;
-    if (!isComm()) h += `<a class="labcta" href="#brokers-${isCrypto() ? "crypto" : "stocks"}" style="margin-top:22px"><span><b>Want to try this strategy yourself?</b><small>${isCrypto() ? "Compare crypto exchanges licensed in the EU" : "Compare brokers for stocks and ETFs from Italy"}</small></span><span aria-hidden="true">›</span></a>`;
     h += `<p class="hint" style="margin-top:14px">New to this? <a href="#learn-${slug(id)}">See it next to the other strategies</a> or read <a href="#learn-basics">the basics</a>.</p>`;
     h += `<h2>Settings used</h2><div class="settings">${esc(s.settings)}</div>`;
     if (recent.length) h += `<h2>Latest alerts</h2><div class="rows">` + recent.map(a => alertRow(a)).join("") + `</div>`;
@@ -3670,7 +3596,6 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     h += `<a class="labcta" href="trendlines.html" style="margin-top:18px"><span><b>See the lines</b><small>The Trendlines page draws all seven timeframes for any S&amp;P 100 stock or coin</small></span><span aria-hidden="true">›</span></a>`;
     h += `<h2>Why it can work</h2><div class="prose"><p>${esc(s.why)}</p></div>`;
     h += `<h2>Watch out for</h2><ul class="watch">${s.watch_out.map(w => `<li>${esc(w)}</li>`).join("")}</ul>`;
-    h += `<a class="labcta" href="#brokers-${isCrypto() ? "crypto" : "stocks"}" style="margin-top:22px"><span><b>Want to try this strategy yourself?</b><small>${isCrypto() ? "Compare crypto exchanges licensed in the EU" : "Compare brokers for stocks and ETFs from Italy"}</small></span><span aria-hidden="true">›</span></a>`;
     h += `<h2>Settings used</h2><div class="settings">${esc(s.settings)}</div>`;
     if (recent.length) h += `<h2>Latest alerts</h2><div class="rows">` + recent.map(a => alertRow(a)).join("") + `</div>`;
     else if (forMarket(s)) h += `<h2>Latest alerts</h2><p class="tag" style="font-size:14px">No line breaks on your picked timeframes yet. The scan runs every 30 minutes ${isCrypto() ? "around the clock, weekends included" : "while the US market is open"}.</p>`;
@@ -6955,11 +6880,8 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   }
 
   // -------------------------------------------------------------- brokers
-  // Facts and links live in data/brokers.json. When GO_BASE is set (the address of the
-  // worker/go-worker.js Cloudflare Worker), "Visit site" goes through it so clicks are counted;
-  // otherwise it links straight to the broker.
-  const GO_BASE = "";
-  const brokerHref = b => GO_BASE ? `${GO_BASE.replace(/\/+$/, "")}/${encodeURIComponent(b.id)}` : b.url;
+  // Facts and links live in data/brokers.json (personal reference: fees, tax regime, regulator).
+  const brokerHref = b => b.url;
   const TAX = { amministrato: ["Amministrato", "amm"], dichiarativo: ["Dichiarativo", ""], both: ["Your choice", "amm"], check: ["Ask", ""] };
   const SECTION_ICON = { stocks: "📈", crypto: "🪙" };
   const FEE_LABEL = { stocks: "Fees on stocks &amp; ETFs", crypto: "Trading fees" };
@@ -6968,8 +6890,8 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
 
   function brokerCard(b, sec) {
     const [taxLbl, taxCls] = TAX[b.tax] || [b.tax, ""];
-    return `<article class="broker"><div class="bhead"><h3>${esc(b.name)}</h3>${b.affiliate ? `<span class="aff">Affiliate</span>` : ""}
-      <a class="btn ghost" href="${esc(brokerHref(b))}" target="_blank" rel="${b.affiliate ? "sponsored noopener" : "noopener"}">Visit site ↗</a></div>
+    return `<article class="broker"><div class="bhead"><h3>${esc(b.name)}</h3>
+      <a class="btn ghost" href="${esc(brokerHref(b))}" target="_blank" rel="noopener">Visit site ↗</a></div>
       <dl><dt>${FEE_LABEL[sec] || "Fees"}</dt><dd>${esc(b.fees)}</dd>
       <dt>Taxes in Italy</dt><dd><span class="taxk ${taxCls}">${esc(taxLbl)}</span>${esc(b.tax_text)}</dd>
       <dt>Supervised by</dt><dd>${esc(b.regulator)}</dd>
@@ -7008,8 +6930,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   function viewBrokers() {
     const B = S.brokers;
     let h = header("Brokers");
-    h += `<p class="tag" style="margin-top:2px;font-size:15px">Where you can invest from Italy. The strategies in this app describe price patterns; a broker or exchange is where you would actually buy.</p>`;
-    h += `<div class="disclose">Some links on this page may be affiliate links, marked <span class="aff">Affiliate</span>. If you open an account through one, Investment Center Signals may receive a commission at no cost to you. Each list is in alphabetical order, and payments don't change what's written about them. <a href="#brokers-about" style="color:var(--muted)">More</a></div>`;
+    h += `<p class="tag" style="margin-top:2px;font-size:15px">Brokers and exchanges available from Italy: fees, tax regime and regulator, for choosing where to trade.</p>`;
     if (B === undefined) return h + `<p class="tag">Loading…</p>`;
     let secs = brokerSections(B).filter(x => x.brokers?.length);
     if (!secs.length) return h + `<div class="card"><p style="margin:0">The broker list couldn't be loaded. Try again later.</p></div>`;
@@ -7028,10 +6949,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     h += `<h2>What isn't here</h2><div class="prose">
       <p>No CFDs, futures, margin or other leveraged products. Most retail CFD accounts lose money, and leverage doesn't fit the longer-term strategies in this app, so this page only links to stock and ETF accounts and to buying crypto itself.</p>
       <p>No crypto platforms without an EU MiCA licence. Since 1 July 2026 they can't offer their services in Italy, and MiCA protections only apply to the licensed company, not to other companies using the same brand.</p></div>`;
-    h += `<h2 id="brokers-about">About these links</h2><div class="prose">
-      <p>Investment Center Signals is free. Some links may pay a commission when someone opens and funds an account; those links carry the <span class="aff">Affiliate</span> tag. You pay nothing extra, each list is alphabetical, and the facts above are the same whether a broker pays or not.</p>
-      <p>Clicks on “Visit site” may be counted (just a number per broker, no personal data) to see which links people use.</p></div>`;
-    h += `<p class="fine">Facts checked on ${esc(fmtDate(B.checked, { day: "numeric", month: "long", year: "numeric" }))}. Fees and conditions change, so check the platform's own price list before opening an account. Investment Center Signals isn't a broker and this isn't investment advice. When you invest, your capital is at risk; crypto prices can swing very sharply.</p>`;
+    h += `<p class="fine">Facts checked on ${esc(fmtDate(B.checked, { day: "numeric", month: "long", year: "numeric" }))}. Fees and conditions change, so check the platform's own price list before opening an account. Crypto prices can swing very sharply.</p>`;
     const target = location.hash.slice(1);
     return { html: h, after: () => { if (target !== "brokers") setTimeout(() => document.getElementById(target)?.scrollIntoView(), 0); } };
   }
@@ -7395,50 +7313,6 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     return h;
   }
 
-  // ---------------------------------------------------------------- about
-  function viewAbout() {
-    S.firstSel = null;
-    const nStrat = S.strategies.length;
-    let h = header("About us");
-    h += `<section class="about">
-      <div class="ahero">
-        <div>
-          <p class="kick">Made in Milan</p>
-          <h2>Two friends, one suit each, too many charts.</h2>
-          <p>Investment Center Signals is built by <strong>Giacomo</strong> and <strong>Andrea</strong>. It started as a simple question over a drink: <em>do these trading strategies everyone talks about actually work?</em></p>
-          <p>Instead of arguing about it, we built a machine to find out. A few thousand lines of code later, here we are.</p>
-        </div>
-        <figure>
-          <img src="team.jpg" width="900" height="1200" alt="Giacomo and Andrea in dark suits and sunglasses on a Milan street at night" loading="lazy">
-          <figcaption>Dress code for every backtest.</figcaption>
-        </figure>
-      </div>
-
-      <div class="afacts">
-        <div><b>${nStrat}</b><small>strategies built and tested</small></div>
-        <div><b>15 yrs</b><small>of prices in the backtests</small></div>
-        <div><b>2</b><small>founders</small></div>
-        <div><b>∞</b><small>espressos</small></div>
-      </div>
-
-      <div class="aduo">
-        <div class="card"><h3>Giacomo</h3><p>Writes the strategies, breaks them, fixes them, then asks “but what if we add one more indicator?”</p></div>
-        <div class="card"><h3>Andrea</h3><p>Runs the crypto side: the crypto dashboard, Bitcoin strategies and 24/7 alerts. Checks the charts at 3am so you don't have to.</p></div>
-      </div>
-
-      <h2>What we believe</h2>
-      <ol class="arules">
-        <li><strong>Test before you trust.</strong> Every strategy here shows its backtest, its live record and its losing trades too.</li>
-        <li><strong>No black boxes.</strong> Each signal comes with an explanation and a “wrong if” level.</li>
-        <li><strong>Free to use.</strong> Some broker links pay us a small fee, and we say so on the <a href="#brokers-about">disclosure</a>.</li>
-        <li><strong>We're not financial advisors.</strong> We do own suits, though.</li>
-      </ol>
-
-      <div class="hbtns"><a class="btn" href="#strategylab">Try the Strategy Lab</a><a class="btn ghost" href="#home">Back to home</a></div>
-      <p class="fine">Investment Center Signals shows information about price patterns. It doesn't trade and isn't investment advice.</p>
-    </section>`;
-    return h;
-  }
 
   // --------------------------------------------------------------- router
   function detailFor(r) {
@@ -7465,7 +7339,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     ["CAL", "#calendar", "Calendar"], ["ERN", "#earnings", "After earnings"], ["CHRT", "chart.html", "Chart (technical analysis)"], ["TL", "trendlines.html", "Trendlines"], ["OPT", "options.html", "Options"],
     ["VP", "volumeprofile.html", "Volume profile"], ["MXP", "maxpain.html", "Max pain"], ["PAIR", "pairs.html", "Pairs trading"], ["DARK", "darkpool.html", "Dark pools"],
     ["CORR", "correlation.html", "Implied correlation"], ["CRYP", "#crypto", "Crypto dashboard"], ["VIX", "#vix", "VIX seasonality"], ["CRSH", "#crashes", "Smaller Crashes"],
-    ["PRAC", "#practice", "Practice portfolio"], ["NTFY", "#notify", "Phone alerts"], ["LRN", "#learn", "Learn"], ["BRKR", "#brokers", "Brokers"], ["HOME", "#home", "Home"], ["ABOUT", "#about", "About us"],
+    ["PRAC", "#practice", "Practice portfolio"], ["NTFY", "#notify", "Phone alerts"], ["LRN", "#learn", "Learn"], ["BRKR", "#brokers", "Brokers"], ["HOME", "#home", "Home"],
   ];
   // panels of the Terminal: id -> [code, title]
   const TM_P = {
@@ -9321,13 +9195,13 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   function route() {
     if (!location.hash) history.replaceState(null, "", "#terminal");
     const r = (location.hash || "#terminal").slice(1);
-    const tab = r.startsWith("terminal") ? "terminal" : r === "news" || r === "buzz" || r === "mood" || r === "earnings" || r.startsWith("earnings-") ? "news" : r.startsWith("calendar") ? "calendar" : r === "crypto" || r.startsWith("crypto-") ? "cryptohub" : r.startsWith("strategylab") ? "lab" : r.startsWith("strateg") ? "strategies" : r.startsWith("stock") || r === "heatmap" ? "stocks" : r === "notify" ? "notify" : r.startsWith("brokers") ? "brokers" : r.startsWith("learn") ? "learn" : r === "practice" ? "practice" : r === "crashes" ? "crashes" : r === "vix" ? "vix" : r === "home" ? "home" : r === "about" ? "about" : "alerts";
+    const tab = r.startsWith("terminal") ? "terminal" : r === "news" || r === "buzz" || r === "mood" || r === "earnings" || r.startsWith("earnings-") ? "news" : r.startsWith("calendar") ? "calendar" : r === "crypto" || r.startsWith("crypto-") ? "cryptohub" : r.startsWith("strategylab") ? "lab" : r.startsWith("strateg") ? "strategies" : r.startsWith("stock") || r === "heatmap" ? "stocks" : r === "notify" ? "notify" : r.startsWith("brokers") ? "brokers" : r.startsWith("learn") ? "learn" : r === "practice" ? "practice" : r === "crashes" ? "crashes" : r === "vix" ? "vix" : r === "home" ? "home" : r === "about" ? "home" : "alerts";
     if (r === "winners" || r === "record" || r === "trades") S.alView = r; else if (tab === "alerts" && !r.startsWith("alert-")) S.alView = "alerts";
-    const list = { alerts: S.alView === "winners" ? viewWinners : S.alView === "record" ? viewRecord : S.alView === "trades" ? viewTrades : viewAlerts, stocks: viewStocks, home: viewHome, strategies: viewStrategies, notify: viewNotify, brokers: viewBrokers, learn: viewLearn, practice: viewPractice, crashes: viewCrashes, vix: viewVix, about: viewAbout, terminal: () => viewTerminal(r.slice(8)), lab: () => viewLab(r.slice(11)), cryptohub: () => viewCrypto(r), news: r === "buzz" ? viewBuzz : r === "mood" ? viewMood : r === "earnings" || r.startsWith("earnings-") ? () => viewEarnings(r.slice(9)) : viewNews, calendar: () => viewCalendar(r.slice(9)) }[tab];
+    const list = { alerts: S.alView === "winners" ? viewWinners : S.alView === "record" ? viewRecord : S.alView === "trades" ? viewTrades : viewAlerts, stocks: viewStocks, home: viewHome, strategies: viewStrategies, notify: viewNotify, brokers: viewBrokers, learn: viewLearn, practice: viewPractice, crashes: viewCrashes, vix: viewVix, terminal: () => viewTerminal(r.slice(8)), lab: () => viewLab(r.slice(11)), cryptohub: () => viewCrypto(r), news: r === "buzz" ? viewBuzz : r === "mood" ? viewMood : r === "earnings" || r.startsWith("earnings-") ? () => viewEarnings(r.slice(9)) : viewNews, calendar: () => viewCalendar(r.slice(9)) }[tab];
     let detail = detailFor(r), sel = detail ? r : null;
     charts.length = 0;
 
-    if (WIDE.matches && tab !== "terminal" && tab !== "home" && tab !== "about" && tab !== "notify" && tab !== "brokers" && tab !== "learn" && tab !== "news" && tab !== "calendar" && tab !== "practice" && tab !== "crashes" && tab !== "vix" && tab !== "lab" && tab !== "cryptohub" && r !== "record" && r !== "trades") {
+    if (WIDE.matches && tab !== "terminal" && tab !== "home" && tab !== "notify" && tab !== "brokers" && tab !== "learn" && tab !== "news" && tab !== "calendar" && tab !== "practice" && tab !== "crashes" && tab !== "vix" && tab !== "lab" && tab !== "cryptohub" && r !== "record" && r !== "trades") {
       const lp = app.querySelector(".pane.list"), dp = app.querySelector(".pane.detail");
       const listTop = lp?.scrollTop || 0, detTop = dp?.scrollTop || 0;
       const L = norm(list());
