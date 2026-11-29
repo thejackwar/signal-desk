@@ -106,8 +106,10 @@ const DEFS = [
       ["rows", "Rows", 70, { min: 20, max: 200 }], ["w", "Width (% of the chart)", 22, { min: 8, max: 60 }], ["va", "Value area (%)", 70, { min: 50, max: 90 }]],
     info: "How much traded at each price during the day, drawn from the day's first candle. The grey line is the point of control (the busiest price), the dashed ones the value area (where 70% of the volume traded). Price tends to come back to the busy areas and move quickly through the thin ones." },
   { id: "bigt", grp: "Volume", name: p => `Big trades ≥ $${p.min >= 1000 ? `${+(p.min / 1000).toFixed(1)}M` : `${p.min}K`}`, kind: "overlay", c: COL.gold, flow: true, intra: true,
-    p: [["min", "Smallest trade ($ thousands)", 500, { min: 100, max: 50000, step: 50 }], ["scale", "Bubble size", 1, { min: 0.3, max: 3, step: 0.1 }]],
-    info: "Single large trades (prints at the same moment on several exchanges joined into one), like ATAS's Big Trades: green when a buyer paid the ask, red when a seller hit the bid. Bubble size follows the trade's value; the biggest are labelled with the number of shares. Stocks only, from every US exchange (Alpaca SIP)." },
+    p: [["top", "Show", "20", [["10", "The day's 10 biggest"], ["20", "The day's 20 biggest"], ["50", "The day's 50 biggest"], ["all", "Every trade above the minimum"]]],
+      ["min", "Smallest trade ($ thousands)", 500, { min: 100, max: 50000, step: 50 }],
+      ["look", "Look", "ring", [["ring", "Rings behind the candles"], ["solid", "Solid bubbles on top"]]], ["scale", "Bubble size", 1, { min: 0.3, max: 3, step: 0.1 }]],
+    info: "The day's biggest single trades (prints at the same moment on several exchanges joined into one), like ATAS's Big Trades: green when a buyer paid the ask, red when a seller hit the bid. Only the biggest few are drawn (20 by default), as rings behind the candles so the candles stay readable; size follows the trade's value and the 5 biggest show their number of shares. Stocks only, from every US exchange (Alpaca SIP)." },
   { id: "obv", grp: "Volume", name: () => "OBV", kind: "pane", c: COL.teal, p: [], vol: true,
     info: "On-balance volume adds volume on up candles and takes it away on down ones. OBV making new highs before price is a classic sign of buying." },
 
@@ -1020,32 +1022,34 @@ function render(keepRange) {
           close > pf.vah ? "bull" : close < pf.val ? "bear" : "neu");
       }
     } else if (id === "bigt") {
-      const minV = p.min * 1000;
-      const pos = timeToLogical(c, step);
-      frontDraw.push(g => {
-        if (!FLOW || FLOW.sym !== DATA.sym) return;
-        const list = FLOW.big.filter(x => x[1] * x[2] >= minV).sort((a, b) => a[1] * a[2] - b[1] * b[2]);
-        const ctx = g.ctx;
-        ctx.font = `600 10px ${getComputedStyle(document.documentElement).getPropertyValue("--font")}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        for (const [t, px, sz, side] of list) {
-          const li = pos(t); if (li === null || li < g.from - 2 || li > g.to + 2) continue;
-          const x = g.X(li), y = g.Y(px); if (x === null || y === null || x < 0 || x > g.W) continue;
-          const r = Math.max(3, Math.min(36, 4.5 * Math.sqrt(px * sz / minV)) * p.scale);
+      const minV = p.min * 1000, topN = p.top === "all" ? Infinity : +p.top || 20, ring = p.look !== "solid";
+      const pos = timeToLogical(c, step), val = x => x[1] * x[2];
+      // the day's biggest topN above the minimum (a busy stock has thousands of $500K prints: all of them would hide the candles)
+      const today = () => FLOW && FLOW.sym === DATA.sym ? FLOW.big.filter(x => val(x) >= minV).sort((a, b) => val(b) - val(a)).slice(0, topN) : [];
+      (ring ? backDraw : frontDraw).push(g => {
+        const list = today();
+        if (!list.length) return;
+        const vmax = val(list[0]), ctx = g.ctx;
+        ctx.font = `600 10px ${getComputedStyle(document.documentElement).getPropertyValue("--font")}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        list.forEach(([t, px, sz, side], k) => {
+          const li = pos(t); if (li === null || li < g.from - 2 || li > g.to + 2) return;
+          const x = g.X(li), y = g.Y(px); if (x === null || y === null || x < 0 || x > g.W) return;
+          const r = (4 + 14 * Math.sqrt(px * sz / vmax)) * p.scale;
+          const up = side > 0, line = up ? "#22d3a6" : "#ff5a67";
           ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fillStyle = side > 0 ? "rgba(8,153,129,.42)" : "rgba(242,54,69,.42)"; ctx.fill();
-          ctx.lineWidth = 1.2; ctx.strokeStyle = side > 0 ? "#22d3a6" : "#ff5a67"; ctx.stroke();
-          if (r >= 11) { ctx.fillStyle = "#e6edf3"; ctx.fillText(big(sz), x, y); }
-        }
+          ctx.fillStyle = ring ? (up ? "rgba(8,153,129,.12)" : "rgba(242,54,69,.12)") : (up ? "rgba(8,153,129,.42)" : "rgba(242,54,69,.42)"); ctx.fill();
+          ctx.lineWidth = ring ? 1.6 : 1.2; ctx.strokeStyle = line; ctx.stroke();
+          if (k < 5) { ctx.fillStyle = line; ctx.fillText(big(sz), x + r + 3, y); }   // beside the ring, not over the candles
+        });
       });
-      const today = () => FLOW && FLOW.sym === DATA.sym ? FLOW.big.filter(x => x[1] * x[2] >= minV) : [];
       legend.push(() => { const L0 = today(); if (!FLOW || FLOW.sym !== DATA.sym) return `<b style="color:${COL.gold}">Big trades</b> <span class="dim">${esc(flowStatus())}</span>`;
         const top = L0.reduce((a, x) => !a || x[1] * x[2] > a[1] * a[2] ? x : a, null);
-        return `<b style="color:${COL.gold}">Big trades</b> ${L0.length} · buy ${L0.filter(x => x[3] > 0).length} / sell ${L0.filter(x => x[3] < 0).length}${top ? ` <span class="dim">biggest ${big(top[2])} ${top[3] > 0 ? "bought" : "sold"} @ ${fmt(top[1])}</span>` : ""}`; });
+        return `<b style="color:${COL.gold}">Big trades</b> ${topN === Infinity ? L0.length : `top ${L0.length}`} · buy ${L0.filter(x => x[3] > 0).length} / sell ${L0.filter(x => x[3] < 0).length}${top ? ` <span class="dim">biggest ${big(top[2])} ${top[3] > 0 ? "bought" : "sold"} @ ${fmt(top[1])}</span>` : ""}`; });
       const L0 = today();
       if (L0.length) {
         const bv = L0.filter(x => x[3] > 0).reduce((a, x) => a + x[1] * x[2], 0), sv = L0.filter(x => x[3] < 0).reduce((a, x) => a + x[1] * x[2], 0);
         const top = L0.reduce((a, x) => !a || x[1] * x[2] > a[1] * a[2] ? x : a, null), hm = new Date(top[0] * 1000).toISOString().slice(11, 16);
-        addRead(d, `${L0.length} big trades today: $${big(bv)} bought at the ask vs $${big(sv)} sold at the bid. Biggest: ${big(top[2])} shares ${top[3] > 0 ? "bought" : "sold"} at ${fmt(top[1])} (${hm} NY).`,
+        addRead(d, `${topN === Infinity ? L0.length : `The ${L0.length} biggest`} trades today: $${big(bv)} bought at the ask vs $${big(sv)} sold at the bid. Biggest: ${big(top[2])} shares ${top[3] > 0 ? "bought" : "sold"} at ${fmt(top[1])} (${hm} NY).`,
           bv > sv * 1.3 ? "bull" : sv > bv * 1.3 ? "bear" : "neu");
       } else addRead(d, FLOW?.sym === DATA.sym && FLOW.done ? "No trade that big yet today." : flowStatus(), "neu");
     } else if (id === "pat") {
