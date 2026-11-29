@@ -5,27 +5,27 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="account.js?v=3"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0f14">
+<meta name="theme-color" content="#09090F">
 <title>Strategy Trades</title>
 <meta name="description" content="Every strategy in the Strategy Lab, backtested with its default settings on the S&P 100 or S&P 500, crypto and commodities: tap a strategy to see each of its trades on a mini chart, then tap a trade for the full chart. Free, information only.">
 <script src="sections.js?v=3" defer></script>
-<link rel="icon" href="favicon.ico?v=2" sizes="any">
-<link rel="icon" type="image/svg+xml" href="logo.svg?v=2">
-<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<link rel="icon" href="favicon.ico?v=3" sizes="any">
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=3">
+<link rel="apple-touch-icon" href="icon-180.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
 /* Same dark look as the other stand-alone pages: frosted bar, big gradient title, cards on a deep blue-black canvas.
    Overview = rules + one table of strategies; a strategy = its stats + a grid of mini charts, one per trade (trades.js). */
 :root {
-  --bg: #0b0f14; --card: #121820; --fill: #1a222c; --hair: #2b3644; --hair-2: #1f2833;
-  --fg: #e6edf3; --muted: #a5b1bd; --faint: #7d8a97; --accent: #38bdf8; --accent2: #4ade80; --link: #7dd3fc; --on-accent: #04121a;
-  --bar: rgba(11,15,20,.86); --up: #4ade80; --down: #f87171; --amber: #f5b942;
-  --c-bg: #0f151c; --c-grid: #1c2530; --c-txt: #7d8a97; --c-up: #4ade80; --c-dn: #f87171;
-  --grad: linear-gradient(95deg, #38bdf8 0%, #34d399 60%, #4ade80 100%);
-  --title-grad: linear-gradient(95deg, #e6edf3 0%, #e6edf3 40%, #7dd3fc 65%, #86efac 100%);
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --bg: #09090F; --card: #12121C; --fill: #1B1B2C; --hair: #2E2E4A; --hair-2: #23233A;
+  --fg: #ECEBFF; --muted: #A09FC0; --faint: #8584A6; --accent: #8B7CFF; --accent2: #22D3EE; --link: #A89CFF; --on-accent: #09090F;
+  --bar: rgba(9,9,15,.86); --up: #34D399; --down: #FB7185; --amber: #f5b942;
+  --c-bg: #141418; --c-grid: #24232A; --c-txt: #8584A6; --c-up: #34D399; --c-dn: #FB7185;
+  --grad: linear-gradient(95deg, #8B7CFF 0%, #A78BFA 55%, #22D3EE 100%);
+  --title-grad: linear-gradient(95deg, #ECEBFF 0%, #ECEBFF 40%, #C4B5FD 70%, #67E8F9 100%);
+  --font: Sora, -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -77,7 +77,7 @@ td .nm { color: var(--fg); font-weight: 600; }
 td .fam { display: block; font-size: 12px; color: var(--faint); }
 td.rule { color: var(--muted); font-size: 13px; max-width: 220px; }
 .pill { display: inline-block; border-radius: 980px; padding: 3px 10px; font-size: 12px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
-.pill.L { background: rgba(74,222,128,.14); color: var(--up); } .pill.S { background: rgba(248,113,113,.15); color: var(--down); }
+.pill.L { background: rgba(52,211,153,.14); color: var(--up); } .pill.S { background: rgba(251,113,133,.15); color: var(--down); }
 .few { font: 600 10px var(--mono); color: var(--amber); margin-left: 6px; text-transform: uppercase; }
 .go { color: var(--link); font-size: 13px; white-space: nowrap; }
 .bar2 { display: inline-block; width: 46px; height: 5px; border-radius: 3px; background: var(--hair); margin-left: 8px; vertical-align: middle; overflow: hidden; position: relative; }

@@ -5,19 +5,19 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="account.js?v=3"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0f14">
+<meta name="theme-color" content="#09090F">
 <title>Bar Replay</title>
 <meta name="description" content="Bar replay for SPY and every S&amp;P 500 stock: start the chart on any past date, draw your trade, then step forward candle by candle to see whether it would have worked. Free, information only.">
 <script src="sections.js?v=3" defer></script>
-<link rel="icon" href="favicon.ico?v=2" sizes="any">
-<link rel="icon" type="image/svg+xml" href="logo.svg?v=2">
-<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<link rel="icon" href="favicon.ico?v=3" sizes="any">
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=3">
+<link rel="apple-touch-icon" href="icon-180.png?v=3">
 <style>
 /* Layout: slim load bar, then a chart card as tall as the screen (tool row, style row, canvas with indicator panes, replay row), then the trade ledger. Full screen pins the card to the viewport. */
 :root{
-  --bg:#0b0f14; --panel:#121820; --ink:#e6edf3; --muted:#a5b1bd; --line:#2b3644; --grid:#1a222c;
-  --accent:#38bdf8; --accent-ink:#04121a; --up:#4ade80; --down:#f87171; --future:rgba(56,189,248,.045); --ext:rgba(245,158,11,.085);
-  --bar:rgba(11,15,20,.86);
+  --bg:#09090F; --panel:#12121C; --ink:#ECEBFF; --muted:#A09FC0; --line:#2E2E4A; --grid:#1B1B2C;
+  --accent:#8B7CFF; --accent-ink:#09090F; --up:#34D399; --down:#FB7185; --future:rgba(139,124,255,.045); --ext:rgba(245,158,11,.085);
+  --bar:rgba(9,9,15,.86);
   --font-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --font-num:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   color-scheme:dark;
@@ -463,10 +463,10 @@ function draw(){
   for(let i=i0;i<=iE;i++){const b=B[i],x=Math.round(xOf(i));const col=b.c>=b.o?C.up:C.down;
     ctx.strokeStyle=col;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x+.5,yOf(b.h));ctx.lineTo(x+.5,yOf(b.l));ctx.stroke();
     const yo=yOf(b.o),yc=yOf(b.c);ctx.fillRect(x-(bw>>1),Math.min(yo,yc),bw,Math.max(1,Math.abs(yc-yo)));}
-  if(K.bb){series(K.bb.u,'#94a3b8',1,yOf,i0,iE);series(K.bb.l,'#94a3b8',1,yOf,i0,iE);series(K.bb.m,'#94a3b8',1,yOf,i0,iE,{dash:[4,3]});}
+  if(K.bb){series(K.bb.u,'#9D99B9',1,yOf,i0,iE);series(K.bb.l,'#9D99B9',1,yOf,i0,iE);series(K.bb.m,'#9D99B9',1,yOf,i0,iE,{dash:[4,3]});}
   (K.ma||[]).forEach((a,n)=>a&&series(a,S.ind.ma[n].color,1.6,yOf,i0,iE));
   if(K.vwap)series(K.vwap,'#facc15',1.8,yOf,i0,iE);
-  if(K.pd){series(K.pd.h,'#4ade80',1,yOf,i0,iE,{step:1,dash:[2,3]});series(K.pd.l,'#f87171',1,yOf,i0,iE,{step:1,dash:[2,3]});series(K.pd.c,'#a5b1bd',1,yOf,i0,iE,{step:1,dash:[2,3]});}
+  if(K.pd){series(K.pd.h,'#34D399',1,yOf,i0,iE,{step:1,dash:[2,3]});series(K.pd.l,'#FB7185',1,yOf,i0,iE,{step:1,dash:[2,3]});series(K.pd.c,'#A09FC0',1,yOf,i0,iE,{step:1,dash:[2,3]});}
   S.drawings.forEach(d=>{if(visibleD(d))drawShape(d,C,d===S.sel);});
   if(S.draft)drawShape(S.draft,C,true);
   ctx.restore();
@@ -485,7 +485,7 @@ function draw(){
       series(K.rsi,'#a78bfa',1.5,ym,i0,iE);}
     else if(K.macd){const z=ym(0);ctx.strokeStyle=C.grid;ctx.beginPath();ctx.moveTo(0,Math.round(z)+.5);ctx.lineTo(pw,Math.round(z)+.5);ctx.stroke();
       for(let i=i0;i<=iE;i++){const v=K.macd.h[i];if(v==null)continue;ctx.fillStyle=alpha(v>=0?C.up:C.down,.45);const y=ym(v);ctx.fillRect(Math.round(xOf(i))-(bw>>1),Math.min(y,z),bw,Math.abs(z-y)||1);}
-      series(K.macd.m,'#38bdf8',1.4,ym,i0,iE);series(K.macd.s,'#f59e0b',1.4,ym,i0,iE);}
+      series(K.macd.m,'#8B7CFF',1.4,ym,i0,iE);series(K.macd.s,'#f59e0b',1.4,ym,i0,iE);}
     ctx.restore();
     ctx.fillStyle=C.muted;ctx.textAlign='left';
     if(pn.k==='rsi'){[30,70].forEach(v=>ctx.fillText(String(v),pw+8,ym(v)));}
@@ -555,7 +555,7 @@ function updateReadouts(){
   const lg=[];
   S.ind.ma.forEach((m,n)=>{if(m.on&&K.ma&&K.ma[n])lg.push(`<span style="color:${m.color}">${m.type} ${m.len} ${K.ma[n][i]!=null?fp(K.ma[n][i]):'–'}</span>`);});
   if(K.vwap)lg.push(`<span style="color:#facc15">VWAP ${K.vwap[i]!=null?fp(K.vwap[i]):'–'}</span>`);
-  if(K.bb)lg.push(`<span style="color:#94a3b8">BB ${S.ind.bb.len} ${K.bb.u[i]!=null?fp(K.bb.u[i])+' / '+fp(K.bb.l[i]):'–'}</span>`);
+  if(K.bb)lg.push(`<span style="color:#9D99B9">BB ${S.ind.bb.len} ${K.bb.u[i]!=null?fp(K.bb.u[i])+' / '+fp(K.bb.l[i]):'–'}</span>`);
   if(K.pd)lg.push(`<span>Prev day H/L/C ${K.pd.h[i]!=null?fp(K.pd.h[i])+' / '+fp(K.pd.l[i])+' / '+fp(K.pd.c[i]):'–'}</span>`);
   if(S.ind.vol.on)lg.push(`<span>Vol ${fmtVol(b.v)}</span>`);
   if(S.hasExt&&b.x)lg.push(`<span style="color:#f59e0b">${nyMin(b.t)<570?'Pre-market':'After-hours'}</span>`);
@@ -587,7 +587,7 @@ $('#trades').addEventListener('click',e=>{const li=e.target.closest('li[data-id]
 function refresh(){draw();renderTrades();}
 
 /* ---------- style row for the selected drawing ---------- */
-const SW=['#38bdf8','#f59e0b','#a78bfa','#4ade80','#f87171','#e6edf3'];
+const SW=['#8B7CFF','#f59e0b','#a78bfa','#34D399','#FB7185','#ECEBFF'];
 function renderStyle(){
   const r=$('#stylerow'),d=S.sel;
   if(!d){r.innerHTML='<span class="hint">Select a drawing to change its colour, width or style. Drag the price scale to stretch it; double-click it to reset.</span>';return;}
@@ -625,12 +625,12 @@ function renderInd(){
   I.ma.forEach((m,k)=>{h+=`<div class="ir"><input type="checkbox" id="ma${k}" ${m.on?'checked':''}><label for="ma${k}"><span class="dot" style="background:${m.color}"></span>Average ${k+1}</label><span class="cfg"><select id="mat${k}"><option${m.type==='EMA'?' selected':''}>EMA</option><option${m.type==='SMA'?' selected':''}>SMA</option></select>${n('mal'+k,m.len,1,500)}</span></div>`;});
   h+='<h3>On the price</h3>';
   h+=`<div class="ir"><input type="checkbox" id="vwap" ${I.vwap.on?'checked':''}><label for="vwap"><span class="dot" style="background:#facc15"></span>VWAP ${S.intraday?'':'<span class="na">intraday only</span>'}</label><span></span></div>`;
-  h+=`<div class="ir"><input type="checkbox" id="bb" ${I.bb.on?'checked':''}><label for="bb"><span class="dot" style="background:#94a3b8"></span>Bollinger Bands</label><span class="cfg">${n('bbl',I.bb.len,2,200)}${n('bbm',I.bb.mult,.5,5)}</span></div>`;
-  h+=`<div class="ir"><input type="checkbox" id="pd" ${I.pd.on?'checked':''}><label for="pd"><span class="dot" style="background:#4ade80"></span>Previous day high / low / close ${S.intraday?'':'<span class="na">intraday only</span>'}</label><span></span></div>`;
-  h+=`<div class="ir"><input type="checkbox" id="vol" ${I.vol.on?'checked':''}><label for="vol"><span class="dot" style="background:#a5b1bd"></span>Volume</label><span></span></div>`;
+  h+=`<div class="ir"><input type="checkbox" id="bb" ${I.bb.on?'checked':''}><label for="bb"><span class="dot" style="background:#9D99B9"></span>Bollinger Bands</label><span class="cfg">${n('bbl',I.bb.len,2,200)}${n('bbm',I.bb.mult,.5,5)}</span></div>`;
+  h+=`<div class="ir"><input type="checkbox" id="pd" ${I.pd.on?'checked':''}><label for="pd"><span class="dot" style="background:#34D399"></span>Previous day high / low / close ${S.intraday?'':'<span class="na">intraday only</span>'}</label><span></span></div>`;
+  h+=`<div class="ir"><input type="checkbox" id="vol" ${I.vol.on?'checked':''}><label for="vol"><span class="dot" style="background:#A09FC0"></span>Volume</label><span></span></div>`;
   h+='<h3>Below the chart</h3>';
   h+=`<div class="ir"><input type="checkbox" id="rsi" ${I.rsi.on?'checked':''}><label for="rsi"><span class="dot" style="background:#a78bfa"></span>RSI</label><span class="cfg">${n('rsil',I.rsi.len,2,100)}</span></div>`;
-  h+=`<div class="ir"><input type="checkbox" id="macd" ${I.macd.on?'checked':''}><label for="macd"><span class="dot" style="background:#38bdf8"></span>MACD</label><span class="cfg">${n('mf',I.macd.f,1,100)}${n('ms',I.macd.s,2,200)}${n('mg',I.macd.sig,1,100)}</span></div>`;
+  h+=`<div class="ir"><input type="checkbox" id="macd" ${I.macd.on?'checked':''}><label for="macd"><span class="dot" style="background:#8B7CFF"></span>MACD</label><span class="cfg">${n('mf',I.macd.f,1,100)}${n('ms',I.macd.s,2,200)}${n('mg',I.macd.sig,1,100)}</span></div>`;
   h+=`<button type="button" id="indreset" class="tool" style="align-self:flex-start;border-color:var(--line)">Reset to defaults</button>`;
   pop.innerHTML=h;
 }

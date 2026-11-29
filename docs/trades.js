@@ -181,7 +181,7 @@ async function renderOne(mk, ind) {
 
   V.innerHTML = `<p class="crumb"><a href="#m=${mk}" data-back>‹ All strategies</a></p>
     <div class="ph"><div><h1>${esc(I.name)}</h1>
-      <div class="sub"><span class="pill ${longOnly ? "L" : "S"}" style="${longOnly ? "" : "background:rgba(56,189,248,.14);color:var(--accent)"}">${longOnly ? "▲ Long only" : "▲▼ Long & short"}</span><span>${esc(I.group)} · ${esc(mkName(mk))} · daily candles · since ${fmtD(d.dates[s0.from])}${s0.why ? ` (${esc(s0.why)})` : ""}</span></div></div>
+      <div class="sub"><span class="pill ${longOnly ? "L" : "S"}" style="${longOnly ? "" : "background:rgba(139,124,255,.14);color:var(--accent)"}">${longOnly ? "▲ Long only" : "▲▼ Long & short"}</span><span>${esc(I.group)} · ${esc(mkName(mk))} · daily candles · since ${fmtD(d.dates[s0.from])}${s0.why ? ` (${esc(s0.why)})` : ""}</span></div></div>
       <div class="ctrls" style="margin:0">${ctrls(mk, { market: false, side: !I.buysOnly })}</div></div>
     <div class="tiles">
       <div class="panel tile"><small>Trades</small><b>${S.n.toLocaleString("en-US")}</b><span>${whys.length ? whys.map(w => `${all.filter(x => x.why === w).length} ${WHY[w].replace(" hit", "").toLowerCase()}`).join(" · ") : `${all.filter(x => x.why === "rule").length} closed by the strategy's exit`}${S.open ? ` · ${S.open} open` : ""}</span></div>
@@ -235,7 +235,7 @@ function card(x, k) {
 // ------------------------------------------------------------------ mini charts
 // the strategy's own lines, drawn on its mini charts: [{ name, col, f: closes/highs/lows -> values }]
 function ovl(ind, cfg) {
-  const p = cfg.p, A = "#f5b942", B = "#a78bfa", Cc = "#38bdf8";
+  const p = cfg.p, A = "#f5b942", B = "#a78bfa", Cc = "#8B7CFF";
   if (ind === "ma") return [{ name: `${p.n}-day average`, col: A, f: T => sma(T.c, p.n) }];
   if (ind === "cross") return [{ name: `${p.fast}-day`, col: Cc, f: T => sma(T.c, p.fast) }, { name: `${p.slow}-day`, col: A, f: T => sma(T.c, p.slow) }];
   if (ind === "pullback") return [...(p.ma ? [{ name: `${p.ma}-day average`, col: A, f: T => sma(T.c, p.ma) }] : []), { name: `${p.xma}-day average`, col: Cc, f: T => sma(T.c, p.xma) }];

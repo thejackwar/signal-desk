@@ -98,29 +98,29 @@
 
   // ------------------------------------------------------------------ the UI
   const css = `
-.icsa-btn{display:inline-flex;align-items:center;gap:7px;appearance:none;border:1px solid var(--line,var(--hair,#2b3644));background:transparent;color:var(--fg,#e6edf3);border-radius:980px;padding:6px 12px;font:600 13px/1 var(--font,inherit);cursor:pointer;white-space:nowrap}
-.icsa-btn:hover{border-color:var(--accent,#38bdf8)}
-.icsa-btn i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#38bdf8,#4ade80);color:#04121a;font:700 11px/1 var(--font,inherit);font-style:normal}
+.icsa-btn{display:inline-flex;align-items:center;gap:7px;appearance:none;border:1px solid var(--line,var(--hair,#2E2E4A));background:transparent;color:var(--fg,#ECEBFF);border-radius:980px;padding:6px 12px;font:600 13px/1 var(--font,inherit);cursor:pointer;white-space:nowrap}
+.icsa-btn:hover{border-color:var(--accent,#8B7CFF)}
+.icsa-btn i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#8B7CFF,#34D399);color:#09090F;font:700 11px/1 var(--font,inherit);font-style:normal}
 .icsa-side{margin:0 0 10px}
 .icsa-fixed{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:60;background:rgba(18,24,32,.94);box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .icsa-scrim{position:fixed;inset:0;z-index:1000;background:rgba(4,8,12,.6);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
-.icsa-box{width:min(380px,100%);background:#121820;border:1px solid #2b3644;border-radius:18px;padding:22px;color:#e6edf3;font:15px/1.45 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.icsa-box{width:min(380px,100%);background:#12121C;border:1px solid #2E2E4A;border-radius:18px;padding:22px;color:#ECEBFF;font:15px/1.45 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .icsa-box h2{margin:0 0 4px;font-size:21px;letter-spacing:-.02em}
-.icsa-box p{margin:0 0 14px;color:#a5b1bd;font-size:14px}
-.icsa-box label{display:block;font-size:12px;color:#a5b1bd;margin:10px 0 4px}
-.icsa-box input{width:100%;box-sizing:border-box;height:42px;border-radius:10px;border:1px solid #2b3644;background:#0b0f14;color:#e6edf3;padding:0 12px;font:500 15px inherit}
-.icsa-box input:focus{outline:none;border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.2)}
-.icsa-go{margin-top:16px;width:100%;height:44px;border:0;border-radius:980px;background:linear-gradient(95deg,#38bdf8,#34d399 60%,#4ade80);color:#04121a;font:700 15px inherit;cursor:pointer}
+.icsa-box p{margin:0 0 14px;color:#A09FC0;font-size:14px}
+.icsa-box label{display:block;font-size:12px;color:#A09FC0;margin:10px 0 4px}
+.icsa-box input{width:100%;box-sizing:border-box;height:42px;border-radius:10px;border:1px solid #2E2E4A;background:#09090F;color:#ECEBFF;padding:0 12px;font:500 15px inherit}
+.icsa-box input:focus{outline:none;border-color:#8B7CFF;box-shadow:0 0 0 3px rgba(139,124,255,.2)}
+.icsa-go{margin-top:16px;width:100%;height:44px;border:0;border-radius:980px;background:linear-gradient(95deg,#8B7CFF,#34d399 60%,#34D399);color:#09090F;font:700 15px inherit;cursor:pointer}
 .icsa-go:disabled{opacity:.6;cursor:default}
 .icsa-row{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:13px}
-.icsa-row button{appearance:none;border:0;background:none;color:#7dd3fc;cursor:pointer;font:inherit;padding:0}
-.icsa-msg{min-height:1.3em;margin-top:10px;font-size:13px;color:#a5b1bd}
-.icsa-msg.err{color:#f87171}
-.icsa-who{background:#0b0f14;border-radius:12px;padding:12px;margin:6px 0 4px;font-size:14px;word-break:break-all}
-.icsa-who small{display:block;color:#7d8a97;font-size:12px;margin-top:4px}
-.icsa-out{margin-top:12px;width:100%;height:40px;border-radius:980px;border:1px solid #2b3644;background:none;color:#f87171;font:600 14px inherit;cursor:pointer}
-.icsa-banner{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:999;background:#121820;border:1px solid #38bdf8;color:#e6edf3;border-radius:12px;padding:10px 14px;font:14px -apple-system,Inter,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
-.icsa-banner button{appearance:none;border:0;border-radius:980px;padding:6px 12px;background:#38bdf8;color:#04121a;font:700 13px inherit;cursor:pointer}`;
+.icsa-row button{appearance:none;border:0;background:none;color:#A89CFF;cursor:pointer;font:inherit;padding:0}
+.icsa-msg{min-height:1.3em;margin-top:10px;font-size:13px;color:#A09FC0}
+.icsa-msg.err{color:#FB7185}
+.icsa-who{background:#09090F;border-radius:12px;padding:12px;margin:6px 0 4px;font-size:14px;word-break:break-all}
+.icsa-who small{display:block;color:#8584A6;font-size:12px;margin-top:4px}
+.icsa-out{margin-top:12px;width:100%;height:40px;border-radius:980px;border:1px solid #2E2E4A;background:none;color:#FB7185;font:600 14px inherit;cursor:pointer}
+.icsa-banner{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:999;background:#12121C;border:1px solid #8B7CFF;color:#ECEBFF;border-radius:12px;padding:10px 14px;font:14px -apple-system,Inter,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.icsa-banner button{appearance:none;border:0;border-radius:980px;padding:6px 12px;background:#8B7CFF;color:#09090F;font:700 13px inherit;cursor:pointer}`;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

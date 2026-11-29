@@ -94,7 +94,7 @@ function heatBg(v) {
   const f = Math.max(0, Math.min(1, v / 0.8));
   return `color-mix(in srgb, var(--heat) ${Math.round(8 + f * 82)}%, var(--card))`;
 }
-const heatFg = v => (v / 0.8 > 0.55 ? "#04121a" : "var(--fg)");
+const heatFg = v => (v / 0.8 > 0.55 ? "#09090F" : "var(--fg)");
 
 // ------------------------------------------------------------------ views
 function viewToday() {
