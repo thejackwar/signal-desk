@@ -54,7 +54,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import defaultdict
+from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -65,7 +65,7 @@ OUT_DIR = ROOT / "docs" / "data" / "vwapcvd"
 NY = ZoneInfo("America/New_York")
 API = "https://data.alpaca.markets/v2/stocks/"
 FROM = "2021-01-04"
-CVD_FROM = "2026-06-01"
+CVD_FROM = os.environ.get("CVD_FROM", "2025-06-01")
 PILOT = ["AAPL", "MSFT", "NVDA", "AMZN", "META", "TSLA", "GOOGL", "AMD", "AVGO", "NFLX"]
 COST = 0.0003
 TICK = 0.0005
@@ -328,8 +328,23 @@ def demo_cvd(bars):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--demo", action="store_true")
+    ap.add_argument("--check", action="store_true", help="check the keys get recent SIP data and the rate limit")
     a = ap.parse_args()
     t0 = time.time()
+    if a.check:
+        key, sec = os.environ["ALPACA_KEY_ID"], os.environ["ALPACA_SECRET_KEY"]
+        now = datetime.now(timezone.utc)
+        q = {"symbols": "AAPL", "timeframe": "1Min", "start": (now - timedelta(days=4)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+             "end": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "limit": "5", "feed": "sip", "sort": "desc"}
+        req = urllib.request.Request(API + "bars?" + urllib.parse.urlencode(q),
+                                     headers={"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": sec})
+        try:
+            r = urllib.request.urlopen(req, timeout=30)
+            print("recent SIP data: OK - paid plan active; rate limit", r.headers.get("X-RateLimit-Limit"), "/min")
+            print(" latest bar", json.loads(r.read())["bars"]["AAPL"][0])
+        except urllib.error.HTTPError as e:
+            print("recent SIP data: REFUSED", e.code, e.read()[:200], "limit", e.headers.get("X-RateLimit-Limit"))
+        return
     syms = load_sp100()
     if a.demo:
         syms = syms[:12]
@@ -345,19 +360,20 @@ def main() -> None:
     print(f"{len(syms)} stocks, {len(days)} sessions, CVD pilot {pilot} from {cvd_from}", flush=True)
 
     trades: list[dict] = []
-    pool = ThreadPoolExecutor(max_workers=6)
-    budget = float(os.environ.get("MAX_SECONDS", "19800"))      # stop early (newest days go first) before the
-    done_from = days[-1] if days else FROM                       # GitHub job limit, and publish what is done
-    for k, d in enumerate(reversed(days)):
+    pool = ThreadPoolExecutor(max_workers=int(os.environ.get("CVD_THREADS", "6")))
+    budget = float(os.environ.get("MAX_SECONDS", "19800"))      # stop before the GitHub job limit and publish
+    done_from = days[0] if days else FROM                        # what is done (days run oldest first: the
+    hist15: dict[str, deque] = defaultdict(lambda: deque(maxlen=20))   # relative-volume filter needs history)
+    prev_close: dict[str, float] = {}
+    for k, d in enumerate(days):
         if time.time() - t0 > budget:
-            print(f"  time budget reached - results cover {d} onwards only", flush=True)
+            print(f"  time budget reached - results stop before {d}", flush=True)
             break
-        done_from = d
         try:
             bars = demo_bars(syms, d) if a.demo else {}
             if not a.demo:
                 for j in range(0, len(syms), 100):
-                    bars.update(day_bars(syms[j:j + 100], d))
+                    bars.update(day_bars(syms[j:j + 100] + ([] if j else ["SPY"]), d))
             cvds = {}
             if d >= cvd_from:
                 if a.demo:
@@ -368,14 +384,27 @@ def main() -> None:
         except Exception as e:
             print(f"  {d}: skipped ({e})", flush=True)
             continue
+        spy = bars.pop("SPY", None) or (bars.get(syms[0]) if a.demo else None)
+        spy_up = {b["end"]: b["c"] > b["vwap"] for b in five_min(spy, None)} if spy else {}
         for s, bb in bars.items():
             if len(bb) < 60 or bb[0][0] != 570:
                 continue
+            v15 = sum(b[5] for b in bb if b[0] < 585)
+            h = hist15[s]
+            rvol = v15 / (sum(h) / len(h)) if len(h) >= 10 and sum(h) else None
+            gap = bb[0][1] / prev_close[s] - 1 if s in prev_close else None
+            inplay = (rvol is not None and rvol >= 1.5) or (gap is not None and abs(gap) >= 0.02)
+            h.append(v15)
+            if bb[-1][0] >= 950:
+                prev_close[s] = bb[-1][4]
             has = s in cvds
             B = five_min(bb, cvds.get(s))
             for sig in signals(B, has):
+                up = spy_up.get(sig["at"])
                 row = {"s": s, "d": d, "setup": sig["setup"], "side": sig["side"], "at": sig["at"],
-                       "pilot": has, "cvd": sig["cvd"], "res": {}}
+                       "pilot": has, "cvd": sig["cvd"], "inplay": inplay,
+                       "mkt": None if up is None else (up if sig["side"] > 0 else not up),
+                       "rvol": round(rvol, 2) if rvol else None, "res": {}}
                 for tp in TPS:
                     for ex in EXITS:
                         r = simulate(sig, bb, tp, ex)
@@ -395,18 +424,25 @@ def main() -> None:
            "costs_pct_a_side": COST * 100,
            "rules": __doc__.split("Exact rules tested here")[1].split("Data:")[0].strip(), "setups": {}}
     lines = [f"# VWAP + CVD morning setups - backtest ({res['generated']})", "",
-             f"S&P 100 from {done_from}; CVD pilot {', '.join(pilot)} from {cvd_from}. "
+             f"S&P 100 from {done_from} to {d}; CVD pilot {', '.join(pilot)} from {cvd_from}. "
              f"Default: {DEFAULT['tp']}R target, exit {DEFAULT['exit']} NY. Costs 0.03% a side.", "",
              "| Setup | Scope | Filter | Trades | Win % | Avg % | Avg R | PF | t |", "|---|---|---|---|---|---|---|---|---|"]
     dkey = f"{DEFAULT['tp']}|{DEFAULT['exit']}"
     for st in SETUPS:
         rows = [r for r in trades if r["setup"] == st]
-        groups = {"full|all": rows,
-                  "pilot|all": [r for r in rows if r["pilot"]],
-                  "pilot|cvd": [r for r in rows if r["pilot"] and r["cvd"] is True],
-                  "pilot|anti": [r for r in rows if r["pilot"] and r["cvd"] is False]}
-        if st == "divergence":
-            groups = {"pilot|all": groups["pilot|all"]}
+        F = {"all": lambda r: True, "mkt": lambda r: r["mkt"] is True, "inplay": lambda r: r["inplay"],
+             "mkt+inplay": lambda r: r["mkt"] is True and r["inplay"]}
+        groups = {}
+        if st != "divergence":
+            for f, fn in F.items():
+                groups[f"full|{f}"] = [r for r in rows if fn(r)]
+        pil = [r for r in rows if r["pilot"]]
+        for f, fn in F.items():
+            groups[f"pilot|{f}"] = [r for r in pil if fn(r)]
+            if st != "divergence":
+                groups[f"pilot|cvd+{f}" if f != "all" else "pilot|cvd"] = [r for r in pil if fn(r) and r["cvd"] is True]
+        if st != "divergence":
+            groups["pilot|anti"] = [r for r in pil if r["cvd"] is False]
         res["setups"][st] = {}
         for g, rr in groups.items():
             res["setups"][st][g] = {key: stats(pick(rr, key)) for key in (f"{tp}|{ex}" for tp in TPS for ex in EXITS)}
@@ -418,6 +454,8 @@ def main() -> None:
                 lines.append(f"| {st} | {scope} | {flt} | {s0['n']} | {s0['win']} | {s0['avg_pct']} | "
                              f"{s0['avg_r']} | {s0['pf']} | {s0['t']} |")
     lines += ["", "Full grids (every target/exit) and per-year results are in backtest.json."]
+    lines += ["", "Filters: mkt = SPY on the trade's side of its VWAP; inplay = first-15-min volume >= 1.5x its 20-day "
+              "average or a gap of 2%+; cvd = CVD agrees; anti = CVD disagrees."]
     res["recent"] = sorted(trades, key=lambda r: (r["d"], r["at"]))[-300:]
     out_dir = Path("/tmp") if a.demo else OUT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)

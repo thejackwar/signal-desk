@@ -11,10 +11,10 @@ on:
     inputs:
       mode:
         description: "vwap (VWAP setups only, from 2021) or both (adds the CVD pilot - slow on the free plan)"
-        default: vwap
+        default: both
       rpm:
-        description: "Alpaca requests per minute (190 free plan, up to ~9000 on Algo Trader Plus)"
-        default: "190"
+        description: "Alpaca requests per minute (Algo Trader Plus allows 10,000; free plan 200)"
+        default: "5000"
 
 permissions:
   contents: write
@@ -37,9 +37,12 @@ jobs:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           MAX_SECONDS: "19500"
-          MODE: ${{ github.event.inputs.mode || 'vwap' }}
-          ALPACA_RPM: ${{ github.event.inputs.rpm || '190' }}
-        run: python -u engine/vwap_cvd.py
+          MODE: ${{ github.event.inputs.mode || 'both' }}
+          ALPACA_RPM: ${{ github.event.inputs.rpm || '5000' }}
+          CVD_THREADS: "16"
+        run: |
+          python -u engine/vwap_cvd.py --check
+          python -u engine/vwap_cvd.py
       - name: Publish
         run: |
           git config user.name "signal-desk-bot"
