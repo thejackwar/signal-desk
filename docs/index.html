@@ -1869,6 +1869,23 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
 .tm .olrec i { width: 12px; height: 12px; border-radius: 3px; background: var(--surface-2); }
 .tm .olrec i.ok { background: var(--bull); } .tm .olrec i.no { background: var(--bear); }
 
+/* day plan */
+.tm .dpgame li { margin: 5px 0; }
+.tm .dpw { margin-top: 12px; }
+.tm .dppj { grid-template-columns: minmax(118px, 1.1fr) 62px minmax(110px, 1.2fr) 62px 62px 62px; font-size: 12px; }
+.tm .dplv { grid-template-columns: minmax(0, 1fr) 70px 58px 44px; font-size: 12.5px; }
+.tm .dplv.strong > span:first-child::before { content: "★ "; color: var(--amber); }
+.tm .dplv.now { background: var(--surface-2); font-weight: 700; }
+.tm .dptf { grid-template-columns: 34px 66px 34px 72px 78px minmax(0, 1fr); font-size: 12px; }
+.tm .dptf a { color: inherit; text-decoration: none; }
+.tm .dptf .rt { font-size: 11px; font-weight: 600; }
+.tm .dplp { width: 100%; text-align: left; font: inherit; color: inherit; background: none; border-left: 0; border-right: 0; border-top: 0; cursor: pointer; grid-template-columns: 34px minmax(0, 1fr) 70px; font-size: 12.5px; }
+.tm .dptd { grid-template-columns: 86px minmax(0, 1fr) 36px 92px; font-size: 11.5px; padding: 2px 4px; }
+.tm .dptd .bar { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.tm .dptd .bar i { display: block; height: 100%; background: var(--accent, var(--bull)); opacity: .7; }
+.tm .dptl.past { opacity: .5; }
+.tm .dptl.ev b:first-of-type + b, .tm .dptl.ev > b:nth-of-type(2) { color: var(--amber); }
+
 /* mood panel */
 .tm .mgw { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); padding-top: 6px; }
 @media (min-width: 900px) { .tm .mgw { grid-template-columns: minmax(240px, .8fr) minmax(0, 1.4fr); } }
@@ -7320,6 +7337,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   ];
   // panels of the Terminal: id -> [code, title]
   const TM_P = {
+    plan: ["PLAN", "Day plan"],
     out: ["OUT", "Today&rsquo;s outlook"],
     trd: ["TRD", "Chart &amp; trade"],
     mood: ["MOOD", "Market mood &amp; flow"],
@@ -7329,19 +7347,19 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     pxa: ["PXA", "Price alerts"], pat: ["PAT", "BTC chart patterns"], lpat: ["LPAT", "Live chart patterns"],
     vols: ["VOLS", "Volume screener"],
   };
-  const TM_ORDER = Object.keys(TM_P), TM_WIDE = ["out", "trd", "eqs", "gip", "mood", "pat", "lpat", "vols"];
+  const TM_ORDER = Object.keys(TM_P), TM_WIDE = ["plan", "out", "trd", "eqs", "gip", "mood", "pat", "lpat", "vols"];
   // workspaces: the Terminal shows one group of panels at a time, so things are easy to find
   // Desk: the one-screen view (chart you can draw on + the signal explained, mood, signals, news, world markets)
-  const TM_WS = { desk: ["out", "trd", "mood", "news", "wei", "cal", "pxa"], market: ["out", "mood", "brd", "news", "cal", "wei", "gc", "ctm"], ticker: ["out", "trd", "mon", "sec"],
+  const TM_WS = { desk: ["out", "plan", "trd", "mood", "news", "wei", "cal", "pxa"], market: ["out", "mood", "brd", "news", "cal", "wei", "gc", "ctm"], ticker: ["plan", "out", "trd", "mon", "sec"],
     tools: ["eqs", "most", "gip", "pxa"], patterns: ["trd", "pat"], scanner: ["trd", "lpat"], volume: ["vols", "trd"] };
-  const TM_WSL = [["desk", "Desk", "Chart, mood, news and world markets on one screen"], ["market", "Market", "Today's outlook, mood, flow, breadth, news"], ["ticker", "Ticker", "Everything on one stock"], ["scanner", "Live patterns", "Chart patterns forming now on every stock"], ["volume", "Volume", "The most-traded stocks as a grid of charts"], ["tools", "Tools", "Screener, most active, multi-chart, price alerts"], ["patterns", "Patterns", "Every BTC chart pattern since 2021, on the chart"], ["all", "All", "Every panel"]];
+  const TM_WSL = [["desk", "Desk", "Chart, mood, news and world markets on one screen"], ["market", "Market", "Today's outlook, mood, flow, breadth, news"], ["ticker", "Ticker", "Day plan and everything on one stock"], ["scanner", "Live patterns", "Chart patterns forming now on every stock"], ["volume", "Volume", "The most-traded stocks as a grid of charts"], ["tools", "Tools", "Screener, most active, multi-chart, price alerts"], ["patterns", "Patterns", "Every BTC chart pattern since 2021, on the chart"], ["all", "All", "Every panel"]];
   const tmWs = () => {
     if (!pref("tmWsV3", 0)) { setPref("tmWsV3", 1); setPref("tmWs", "desk"); }   // the Desk is the new start, once for everyone
     const w = pref("tmWs", "desk"); return w === "all" || TM_WS[w] ? w : "desk";
   };
   const tmWsOf = id => Object.keys(TM_WS).find(k => TM_WS[k].includes(id)) || "all";
   // codes that open a panel (and the tab inside it)
-  const TM_JUMP = { OUT: ["out"], TODAY: ["out"], OUTLOOK: ["out"], TRD: ["trd"], CHART: ["trd"], DESK: ["trd"], MON: ["mon"], WL: ["mon"], WEI: ["wei", "idx"], FUT: ["wei", "fut"], FX: ["wei", "fx"], VOL: ["wei", "vol"], GC: ["gc", "curve"], WIRP: ["gc", "fed"],
+  const TM_JUMP = { PLAN: ["plan"], DAY: ["plan"], BRIEF: ["plan"], DP: ["plan"], OUT: ["out"], TODAY: ["out"], OUTLOOK: ["out"], TRD: ["trd"], CHART: ["trd"], DESK: ["trd"], MON: ["mon"], WL: ["mon"], WEI: ["wei", "idx"], FUT: ["wei", "fut"], FX: ["wei", "fx"], VOL: ["wei", "vol"], GC: ["gc", "curve"], WIRP: ["gc", "fed"],
     ECB: ["gc", "fed"], EU: ["gc", "eu"], CTM: ["ctm", "curve"], COT: ["ctm", "cot"], MOST: ["most"], EQS: ["eqs"], GIP: ["gip"], PXA: ["pxa"], BRD: ["brd"], MOOD: ["mood"], PAT: ["pat"], PATTERNS: ["pat"], LPAT: ["lpat"], SCAN: ["lpat"], LIVEPAT: ["lpat"], VOLS: ["vols"], VOLUME: ["vols"], HVOL: ["vols"] };
   // tabs of the security panel (company data: stocks only)
   const TM_SEC = [["DES", "Overview"], ["FLOW", "Buy / sell flow"], ["OMON", "Options"], ["CN", "News"], ["FA", "Financials"], ["ANR", "Analysts"], ["EE", "Estimates"], ["RV", "Comparables"], ["HDS", "Holders"], ["DVD", "Dividends"]];
@@ -7386,9 +7404,10 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     if (L0.wide && !L0.v5) wide = [...new Set([...wide, "lpat"])];
     if (L0.wide && !L0.v6) wide = [...new Set([...wide, "vols"])];
     if (L0.wide && !L0.v7) wide = [...new Set([...wide, "out"])];
+    if (L0.wide && !L0.v8) wide = [...new Set([...wide, "plan"])];
     return { order, hidden: (L0.hidden || []).filter(id => TM_P[id]), wide };
   }
-  const tmSetLayout = L0 => setPref("tmLayout", { ...L0, v2: true, v3: true, v4: true, v5: true, v6: true, v7: true });
+  const tmSetLayout = L0 => setPref("tmLayout", { ...L0, v2: true, v3: true, v4: true, v5: true, v6: true, v7: true, v8: true });
   const tmPanel = (cls, code, title, go, body, extra = "") => {
     const id = cls.replace(/^p-/, ""), L0 = tmLayout(), ed = S.tmEdit;
     const ctl = ed ? `<span class="pctl"><button type="button" data-tmmove="${id}:-1" aria-label="Move earlier">◀</button><button type="button" data-tmmove="${id}:1" aria-label="Move later">▶</button><button type="button" data-tmwide="${id}" aria-pressed="${L0.wide.includes(id)}" aria-label="Full width">⤢</button><button type="button" data-tmhide="${id}" aria-label="Hide">✕</button></span>` : "";
@@ -7404,6 +7423,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     const n = document.querySelector(`.tm [data-p="${id}"] .pnb`); if (n) n.scrollTop = top;
     if (id === "gip") tmGipDraw();
     if (id === "vols") vsAfter();
+    if (id === "out") tmRefresh("plan");   // the plan reads the same data (flow, options, news, max pain)
   }
   function tmOpen(id, tab) {
     const L0 = tmLayout(), ws = tmWs();
@@ -7682,7 +7702,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     if (trd) { S.tmSig = null; tmRefresh("trd"); }
     if (trd && !document.getElementById("tmsec")) {   // the Desk: the chart panel follows the ticker, no need to switch section
       document.querySelectorAll(".tm .mon[data-tmsel]").forEach(b => b.setAttribute("aria-current", b.dataset.tmsel === t));
-      document.querySelector(".tm [data-p='trd']")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      (document.querySelector(".tm [data-p='plan']") || document.querySelector(".tm [data-p='trd']"))?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
       return true;
     }
     if (document.querySelector(".tm") && !document.getElementById("tmsec")) {
@@ -8198,8 +8218,428 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       + LV.map(([n, v, why]) => `<div class="tr ollv" title="${esc(why)}"><span>${esc(n)}</span><span class="r">${money(v)}</span><span class="r">${px ? tmPct((v / px - 1) * 100, 1) : ""}</span></div>`).join("");
     right += `<div class="secacts" style="margin-top:10px"><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:FLOW"><b>FLOW</b>Buying / selling</a>${stk ? `<a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:OMON"><b>OMON</b>Options</a>` : ""}<a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:CN"><b>CN</b>News</a></div>`;
     const body = `<div class="olw"><div>${left}</div><div>${right}</div></div><p class="fine2">A rule-based read of the site's numbers on ${esc(disp(t))}, not a forecast and not advice. ${stk ? "Flow and options are from the last update of the Terminal flow (every ~10 minutes in US hours)." : "Flow and options data are for stocks only."}</p>`;
-    return { body, upd: tmUpd(F) };
+    return { body, upd: tmUpd(F), lean, head, wild, NW, N24, hot, bull24, bear24, cut, D };
   }
+
+  // ------------------------------------------------ PLAN: the day plan for one ticker (type NVDA, or NVDA PLAN)
+  // A bulleted brief of the session ahead, for day trading. Built in the browser from
+  //  - the Worker: 1-minute bars with volume of the last 5 sessions incl. extended hours (?vp=T&range=5&hours=all):
+  //    pre-market high/low/volume, last session's high/low/close/VWAP/volume profile, today's opening range and VWAP;
+  //    candles W, D, 4H, 1H, 30m, 15m, 5m (gipFrames): trend, indicators, chart patterns and S/R on every timeframe
+  //  - docs/data/dayplan/<T>.json (engine/dayplan.py, every night): two years of this stock's sessions, for
+  //    "on days like today" (gap fills, first 15/30 minutes, opening range breaks, time-of-day ranges, when the high/low is made)
+  //  - what the Terminal already has: news + FinBERT, flow, options (IV, walls, max pain), gamma, dark pools, live chart
+  //    patterns, Focus setups, earnings and economic calendar, the market outlook (tmTkOut)
+  // Every line shows its number. Past behaviour and indicator readings, not a forecast and not advice.
+  const DP_CK = [["945", "9:45", 585], ["1000", "10:00", 600], ["1030", "10:30", 630], ["1130", "11:30", 690], ["1300", "13:00", 780], ["close", "16:00", 960]];
+  const DP_BK = { bigdown: "big gap down", down: "gap down", flat: "flat open", up: "gap up", bigup: "big gap up" };
+  const DP_TF = [["5m", "5 min"], ["15m", "15 min"], ["1H", "1 hour"], ["4H", "4 hours"], ["D", "Daily"], ["W", "Weekly"]];
+  const dpHm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+  function dpNy() {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" }).formatToParts(new Date()).map(x => [x.type, x.value]));
+    return { d: `${p.year}-${p.month}-${p.day}`, m: +p.hour * 60 + +p.minute, wd: p.weekday };
+  }
+  const dpNextWd = d => { const x = new Date(d + "T12:00:00Z"); do x.setUTCDate(x.getUTCDate() + 1); while ([0, 6].includes(x.getUTCDay())); return x.toISOString().slice(0, 10); };
+  // a New York clock time on a given date, shown with the Italian time next to it
+  function dpIt(d, m) {
+    const base = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), Math.floor(m / 60), m % 60);
+    const off = tz => { const x = new Date(base); return Date.parse(x.toLocaleString("en-US", { timeZone: tz })) - Date.parse(x.toLocaleString("en-US", { timeZone: "UTC" })); };
+    return new Date(base - off("America/New_York") + off("Europe/Rome")).toISOString().slice(11, 16);
+  }
+  const dpWhen = (d, m) => `<b>${dpHm(m)}</b> NY <span class="dim">· ${dpIt(d, m)} IT</span>`;
+  const dpPx = v => v == null || !isFinite(v) ? "–" : money(v);
+
+  function dpLoad(t) {
+    S.dp = S.dp || {};
+    const c = S.dp[t], N = dpNy(), hot = /^(Mon|Tue|Wed|Thu|Fri)$/.test(N.wd) && N.m >= 240 && N.m < 1200;
+    if (c && (c.busy || Date.now() - c.at < (hot ? 6e4 : 10 * 6e4))) return c;
+    const prev = c || {}, stk = S.market === "stocks";
+    S.dp[t] = { ...prev, busy: true, at: Date.now() };
+    const get = u => fetch(u).then(r => r.json().then(j => r.ok && !j.error ? j : null)).catch(() => null);
+    if (S.gipF?.[t] && hot) S.gipF[t].at = Math.min(S.gipF[t].at, Date.now() - 4 * 6e4);   // candles at most ~1-2 min old while trading
+    Promise.all([
+      gipFrames(t).catch(() => null),
+      stk ? get(`${trendApi()}/?vp=${encodeURIComponent(t)}&range=5&hours=all`) : null,
+      stk && prev.st === undefined ? opt(`data/dayplan/${encodeURIComponent(t)}.json`) : prev.st,
+      stk && ["SPY", "QQQ", "IWM"].includes(t) && !S.dpGex ? opt("data/gex/latest.json").then(g => (S.dpGex = g || false)) : null,
+      import("./rating.js"), import("./chart-patterns.js"), import("./vp-lib.js"),
+    ]).then(([fr, vp, st, , Rm, Cp, Vp]) => {
+      S.dp[t] = { fr: fr || prev.fr, vp: vp || prev.vp, st: st || null, Rm, Cp, Vp, at: Date.now(), busy: false, ok: true };
+      if (S.tmSel === t) tmRefresh("plan");
+    }).catch(e => { S.dp[t] = { ...prev, busy: false, at: Date.now(), err: String(e?.message || e) }; if (S.tmSel === t) tmRefresh("plan"); });
+    return S.dp[t];
+  }
+
+  // all the numbers of the plan (no HTML)
+  function dpCalc(t, c, O) {
+    const N = dpNy(), wd = /^(Mon|Tue|Wed|Thu|Fri)$/.test(N.wd), crypto = isCrypto();
+    const phase = crypto ? "24h" : !wd ? "closed" : N.m < 570 ? "pre" : N.m < 960 ? "live" : "post";
+    const day = crypto || phase === "pre" || phase === "live" ? N.d : dpNextWd(N.d);
+    const r = S.stockBy[t] || {}, st = c.st, fr = c.fr || {}, Rm = c.Rm, Cp = c.Cp;
+    const A = { t, phase, day, N, st, lv: [], warn: [] };
+    const iso = s => new Date(s * 1000).toISOString().slice(0, 10);
+    // 1-minute bars (New York wall clock), grouped by date
+    const B = (c.vp?.bars || []).map(b => ({ d: iso(b[0]), m: Math.floor((b[0] % 86400) / 60), o: b[1], h: b[2], l: b[3], c: b[4], v: b[5] || 0 }));
+    const rth = x => x.m >= 570 && x.m < 960;
+    const dates = [...new Set(B.map(x => x.d))];
+    const hiOf = xs => Math.max(...xs.map(x => x.h)), loOf = xs => Math.min(...xs.map(x => x.l));
+    const vwapOf = xs => { let pv = 0, vv = 0; xs.forEach(x => { pv += (x.h + x.l + x.c) / 3 * x.v; vv += x.v; }); return vv ? pv / vv : null; };
+    // daily candles before the session
+    const D = (fr.D || []).filter(b => crypto || iso(b.time) < day), Dc = D.map(b => b.close);
+    const tr = D.map((b, i) => i ? Math.max(b.high - b.low, Math.abs(b.high - D[i - 1].close), Math.abs(b.low - D[i - 1].close)) : b.high - b.low);
+    A.atr = tr.length >= 15 ? tr.slice(-14).reduce((a, b) => a + b, 0) / 14 : st?.atr ?? null;
+    // last session
+    const prevD = [...dates].reverse().find(d => d < day && B.some(x => x.d === d && rth(x)));
+    const P = B.filter(x => x.d === prevD && rth(x));
+    if (P.length >= 30) {
+      A.prev = { d: prevD, o: P[0].o, h: hiOf(P), l: loOf(P), c: P[P.length - 1].c, vwap: vwapOf(P), vol: P.reduce((s, x) => s + x.v, 0) };
+      const pf = c.Vp?.buildProfile(P.map(x => [0, x.o, x.h, x.l, x.c, x.v]), { rows: 80 });
+      if (pf) Object.assign(A.prev, { poc: pf.poc, vah: pf.vah, val: pf.val });
+    } else if (D.length) {
+      const b = D[D.length - 1]; A.prev = { d: iso(b.time), o: b.open, h: b.high, l: b.low, c: b.close };
+    }
+    const pc = A.prev?.c ?? r.price;
+    // extended hours: after-hours of the last session, then today's pre-market
+    const AH = B.filter(x => x.d === prevD && x.m >= 960), PM = B.filter(x => x.d === day && x.m < 570);
+    if (AH.length) A.ah = { h: hiOf(AH), l: loOf(AH), last: AH[AH.length - 1].c, vol: AH.reduce((s, x) => s + x.v, 0) };
+    if (PM.length) {
+      const cut = phase === "pre" ? N.m : 570, vol = PM.filter(x => x.m < cut).reduce((s, x) => s + x.v, 0);
+      const others = dates.filter(d => d < day).map(d => B.filter(x => x.d === d && x.m >= 240 && x.m < Math.min(cut, 570)).reduce((s, x) => s + x.v, 0)).filter(v => v > 0);
+      A.pm = { h: hiOf(PM), l: loOf(PM), last: PM[PM.length - 1].c, vol, rel: others.length ? vol / (others.reduce((a, b) => a + b, 0) / others.length) : null, n: others.length };
+    }
+    // today's session so far
+    const T = B.filter(x => x.d === day && rth(x));
+    if (T.length && !crypto) {
+      const o = T[0].o, upto = k => T.filter(x => x.m < 570 + k), or = k => { const s = upto(k); return s.length ? { h: hiOf(s), l: loOf(s), c: s[s.length - 1].c, done: T[T.length - 1].m >= 569 + k } : null; };
+      A.today = { o, h: hiOf(T), l: loOf(T), c: T[T.length - 1].c, vwap: vwapOf(T), vwap10: vwapOf(T.filter(x => x.m < 600)), or5: or(5), or15: or(15), or30: or(30), vol: T.reduce((s, x) => s + x.v, 0) };
+      const o30 = A.today.or30;
+      if (o30?.done) { const b = T.find(x => x.m >= 600 && (x.h > o30.h || x.l < o30.l)); A.today.brk = b ? (b.h > o30.h && (b.l >= o30.l || b.c >= b.o) ? "up" : "down") : null; A.today.brkAt = b?.m; }
+      A.today.ck = Object.fromEntries(DP_CK.map(([k, , m]) => { const s = T.filter(x => x.m + 1 <= m); return [k, s.length && T[T.length - 1].m + 1 >= m ? s[s.length - 1].c : null]; }));
+    }
+    A.px = tmLiveQ(t)?.[0] ?? (B.length ? B[B.length - 1].c : null) ?? r.price;
+    A.pc = pc;
+    A.atrp = A.atr && pc ? A.atr / pc : null;
+    // the gap: real once the session opened, else where it would open now
+    if (!crypto && pc) {
+      const open = A.today?.o ?? A.px;
+      A.gap = { pct: (open / pc - 1) * 100, real: !!A.today, open };
+      if (A.atrp) { const gu = (open / pc - 1) / A.atrp; A.gap.atr = gu; A.gap.bk = gu <= -0.5 ? "bigdown" : gu <= -0.15 ? "down" : gu < 0.15 ? "flat" : gu < 0.5 ? "up" : "bigup"; }
+    }
+    // daily read: moving averages, 52 weeks, last candle, squeeze
+    if (Dc.length >= 30 && Rm) {
+      const last = a => a[a.length - 1];
+      A.daily = { s20: last(Rm.sma(Dc, 20)), s50: Dc.length >= 50 ? last(Rm.sma(Dc, 50)) : null, s200: Dc.length >= 200 ? last(Rm.sma(Dc, 200)) : null, e9: last(Rm.ema(Dc, 9)),
+        hi52: Math.max(...D.slice(-252).map(b => b.high)), lo52: Math.min(...D.slice(-252).map(b => b.low)), rsi: last(Rm.rsi(Dc)) };
+      const b1 = D[D.length - 1], b0 = D[D.length - 2], rng = x => x.high - x.low, body = x => Math.abs(x.close - x.open);
+      const cn = [];
+      if (b0 && b1.high <= b0.high && b1.low >= b0.low) cn.push(["Inside day", "The last day stayed inside the one before: a coiled spring, a break of its high or low often starts the next move."]);
+      if (D.length >= 7 && rng(b1) <= Math.min(...D.slice(-7).map(rng))) cn.push(["NR7", "Narrowest daily range of the last 7 days: quiet days are often followed by bigger ones."]);
+      if (b0 && b1.close > b1.open && b0.close < b0.open && b1.close >= b0.open && b1.open <= b0.close) cn.push(["Bullish engulfing", "Yesterday's green candle swallowed the red one before it."]);
+      if (b0 && b1.close < b1.open && b0.close > b0.open && b1.close <= b0.open && b1.open >= b0.close) cn.push(["Bearish engulfing", "Yesterday's red candle swallowed the green one before it."]);
+      if (rng(b1) > 0 && body(b1) <= rng(b1) * .1) cn.push(["Doji", "Open and close almost equal: buyers and sellers were even."]);
+      else if (rng(b1) > 0 && Math.min(b1.open, b1.close) - b1.low >= 2 * body(b1) && b1.high - Math.max(b1.open, b1.close) <= body(b1)) cn.push(["Hammer", "A long lower wick: sellers pushed it down and buyers took it back."]);
+      else if (rng(b1) > 0 && b1.high - Math.max(b1.open, b1.close) >= 2 * body(b1) && Math.min(b1.open, b1.close) - b1.low <= body(b1)) cn.push(["Shooting star", "A long upper wick: buyers pushed it up and sellers took it back."]);
+      if (Dc.length >= 140) {
+        const bw = Dc.map((_, i) => { if (i < 19) return null; const w = Dc.slice(i - 19, i + 1), m = w.reduce((a, b) => a + b, 0) / 20, sd = Math.sqrt(w.reduce((a, b) => a + (b - m) ** 2, 0) / 20); return 4 * sd / m; }).slice(-120).filter(x => x != null);
+        const now = bw[bw.length - 1], rank = bw.filter(x => x <= now).length / bw.length;
+        A.daily.bbRank = rank;
+        if (rank <= .1) cn.push(["Bollinger squeeze", `Daily Bollinger Bands are the tightest they've been in ${Math.round(rank * 100) || 1}% of the last 120 days: a big move often follows.`]);
+      }
+      A.daily.candles = cn;
+      // a run of up or down days
+      let k = 0; for (let i = D.length - 1; i > 0 && Math.sign(D[i].close - D[i - 1].close) === Math.sign(b1.close - (b0?.close ?? b1.close)); i--) k++;
+      A.daily.streak = b0 ? k * Math.sign(b1.close - b0.close) : 0;
+    }
+    // every timeframe: trend, RSI, MACD, rating, chart pattern forming
+    A.tf = [];
+    if (Rm) for (const [k, label] of DP_TF) {
+      const cc = fr[k]; if (!cc || cc.length < 35) continue;
+      const cl = cc.map(x => x.close), e21 = Rm.ema(cl, 21), e50 = Rm.ema(cl, 50), m = Rm.macd(cl), rs = Rm.rsi(cl);
+      const n = cl.length - 1, px = cl[n], a = e21[n], b = e50[n];
+      const trend = a != null && b != null ? (px > a && a > b ? 1 : px < a && a < b ? -1 : 0) : 0;
+      const h1 = m.line[n] - m.signal[n], h0 = m.line[n - 1] - m.signal[n - 1];
+      let pat = null;
+      try { pat = (Cp?.chartPatterns(cc) || []).filter(p => !p.dead)[0] || null; } catch {}
+      A.tf.push({ k, label, trend, rsi: rs[n], macd: isFinite(h1) ? (h1 > 0 ? 1 : -1) * (Math.abs(h1) >= Math.abs(h0) ? 2 : 1) : 0, rating: (() => { try { return Rm.rate(cc).label; } catch { return null; } })(), e21: a, pat });
+    }
+    const core = A.tf.filter(x => ["15m", "1H", "4H", "D"].includes(x.k));
+    A.align = { up: core.filter(x => x.trend > 0).length, down: core.filter(x => x.trend < 0).length, n: core.length };
+    // key levels
+    const add = (name, v, kind, w, why) => { if (v != null && isFinite(v) && v > 0) A.lv.push({ name, v, kind, w, why }); };
+    if (A.pm) { add("Pre-market high", A.pm.h, "pm", 3, "Top of today's pre-market: the first level the open is judged against."); add("Pre-market low", A.pm.l, "pm", 3, "Bottom of today's pre-market."); }
+    if (A.prev) {
+      const p = A.prev, lbl = phase === "live" ? "Yesterday's" : "Last session's";
+      add(`${lbl} high`, p.h, "prev", 3, "The previous session's high: a classic day-trading level."); add(`${lbl} low`, p.l, "prev", 3, "The previous session's low.");
+      add(`${lbl} close`, p.c, "prev", 2, "Where it closed: the gap fills when price trades back here.");
+      if (p.vwap) add(`${lbl} VWAP`, p.vwap, "vwap", 1.5, "The average price paid in the last session, weighted by volume.");
+      if (p.poc) add(`${lbl} POC`, p.poc, "vp", 2, "Point of control: the price with the most volume in the last session (a magnet).");
+      if (p.vah) add(`${lbl} value high`, p.vah, "vp", 1.5, "Top of the area where 70% of the last session's volume traded.");
+      if (p.val) add(`${lbl} value low`, p.val, "vp", 1.5, "Bottom of the area where 70% of the last session's volume traded.");
+      const P0 = (p.h + p.l + p.c) / 3, R = p.h - p.l;
+      add("Pivot P", P0, "pivot", 1, "Classic floor pivot from the last session's high, low and close.");
+      add("Pivot R1", 2 * P0 - p.l, "pivot", 1, "First pivot resistance."); add("Pivot S1", 2 * P0 - p.h, "pivot", 1, "First pivot support.");
+      add("Pivot R2", P0 + R, "pivot", .7, "Second pivot resistance."); add("Pivot S2", P0 - R, "pivot", .7, "Second pivot support.");
+    }
+    if (A.ah && phase !== "live") { add("After-hours high", A.ah.h, "pm", 1, "High after the last close."); add("After-hours low", A.ah.l, "pm", 1, "Low after the last close."); }
+    if (A.today) {
+      const td = A.today;
+      add("Today's VWAP", td.vwap, "vwap", 3, "Live VWAP: above it buyers are in control for the day, below it sellers."); add("Today's open", td.o, "or", 2, "The opening price.");
+      if (td.or15) { add(`15-min range high${td.or15.done ? "" : " (forming)"}`, td.or15.h, "or", 2, "High of the first 15 minutes."); add(`15-min range low${td.or15.done ? "" : " (forming)"}`, td.or15.l, "or", 2, "Low of the first 15 minutes."); }
+      if (td.or30?.done) { add("30-min range high", td.or30.h, "or", 2.5, "High of the first 30 minutes: a break above is the classic opening-range breakout."); add("30-min range low", td.or30.l, "or", 2.5, "Low of the first 30 minutes."); }
+      add("High of day", td.h, "or", 2, ""); add("Low of day", td.l, "or", 2, "");
+    }
+    const W = (fr.W || []).filter(b => iso(b.time) < (crypto ? "9999" : day));
+    if (W.length >= 2) {
+      const mon = new Date(day + "T12:00:00Z"); mon.setUTCDate(mon.getUTCDate() - ((mon.getUTCDay() + 6) % 7));
+      const pw = [...W].reverse().find(b => iso(b.time) < mon.toISOString().slice(0, 10));
+      if (pw) { add("Last week's high", pw.high, "prev", 2, "Previous week's high."); add("Last week's low", pw.low, "prev", 2, "Previous week's low."); }
+    }
+    if (A.daily) {
+      add("20-day average", A.daily.s20, "ma", 1, "Short-term trend line on the daily chart."); add("50-day average", A.daily.s50, "ma", 1.5, "Medium-term trend line.");
+      add("200-day average", A.daily.s200, "ma", 2, "The long-term trend line, watched by everyone."); add("52-week high", A.daily.hi52, "52w", 2, "Above it there are no sellers from the past year.");
+      add("52-week low", A.daily.lo52, "52w", 2, "");
+    }
+    try {
+      const ML = Cp?.majorLevels(fr, fr["15m"]?.length > 30 ? "15m" : "D", { k: 3 });
+      for (const l of [...(ML?.resistance || []), ...(ML?.support || [])]) add(`S/R ${l.tfs.join("+")}`, l.price, "sr", 1 + .5 * l.tfs.length, `Horizontal level touched ${l.touches} times on the ${l.tfs.join(", ")} chart${l.tfs.length > 1 ? "s" : ""}.`);
+    } catch {}
+    const F = S.market === "stocks" ? tmLoadFlow() : null, o = F?.options?.[t], mp = S.market === "stocks" ? tmLoadMp(t) : null;
+    A.opt = o || null; A.flow = F?.flow?.[t] || null;
+    const E0 = mp?.expiries?.find(e => e.expiry >= day);
+    if (E0) {
+      const dd = fmtDate(E0.expiry, { day: "numeric", month: "short" });
+      add(`Call wall ${dd}`, E0.call_wall, "opt", 2, "Biggest call open interest of the nearest expiry: often a ceiling."); add(`Put wall ${dd}`, E0.put_wall, "opt", 2, "Biggest put open interest: often a floor.");
+      add(`Max pain ${dd}`, E0.max_pain, "opt", 1.5, "Where the most options expire worthless: a pull near expiry."); A.maxpain = { v: E0.max_pain, exp: E0.expiry };
+    }
+    const G = S.dpGex?.underlyings?.[t];
+    if (G) { add("Gamma flip", G.flip, "opt", 2.5, `Above it dealers dampen moves, below it they amplify them (gamma is ${G.regime} now).`); add("Gamma call wall", G.call_wall, "opt", 2, "Largest call gamma."); add("Gamma put wall", G.put_wall, "opt", 2, "Largest put gamma."); A.gex = G; }
+    if (A.px) {   // round numbers near the price
+      const px = A.px, step = px >= 1000 ? 50 : px >= 300 ? 10 : px >= 100 ? 5 : px >= 20 ? 1 : .5;
+      for (const v of [Math.floor(px / step) * step, Math.ceil(px / step) * step]) if (Math.abs(v - px) > px * .001) add(`Round number ${money(v)}`, v, "round", .5, "Round prices attract orders.");
+    }
+    // merge levels that sit together (confluence)
+    const zone = Math.max((A.atr || A.px * .02) * .08, A.px * .0012);
+    const far = (A.atr || A.px * .03) * 4;   // levels more than ~4 ATR away don't matter today
+    const L = A.lv.filter(l => Math.abs(l.v - A.px) <= far).sort((a, b) => a.v - b.v), M = [];
+    for (const l of L) { const g = M[M.length - 1]; if (g && l.v - g.hi <= zone) { g.items.push(l); g.hi = l.v; } else M.push({ items: [l], hi: l.v }); }
+    A.levels = M.map(({ items }) => { const w = items.reduce((s, x) => s + x.w, 0); return { v: items.reduce((s, x) => s + x.v * x.w, 0) / w, w, names: items.map(x => x.name), kinds: [...new Set(items.map(x => x.kind))], why: items.map(x => x.why).filter(Boolean)[0] || "" }; });
+    A.above = A.levels.filter(l => l.v > A.px * 1.0005).slice(0, 7);
+    A.below = A.levels.filter(l => l.v < A.px * .9995).reverse().slice(0, 7);
+    A.at = A.levels.find(l => Math.abs(l.v / A.px - 1) <= .0005) || null;
+    const big = l => l.w >= 3 || l.kinds.length >= 2;
+    A.res = A.above.find(big) || A.above[0] || null; A.sup = A.below.find(big) || A.below[0] || null;
+    A.res2 = A.res ? A.above.filter(l => l.v > A.res.v).find(big) || A.above.find(l => l.v > A.res.v) || null : null;
+    A.sup2 = A.sup ? A.below.filter(l => l.v < A.sup.v).find(big) || A.below.find(l => l.v < A.sup.v) || null : null;
+    // history: days like today (same gap bucket) and the time-of-day profile
+    if (st && A.gap?.bk) {
+      const g = st.by_gap?.[A.gap.bk];
+      A.like = g && g.n >= 25 ? { ...g, bk: A.gap.bk } : { ...st.all, bk: "all" };
+      const anchor = A.today?.o ?? A.gap.open, ap = A.atrp ?? st.atr_pct / 100;
+      A.proj = DP_CK.map(([k, lbl, m]) => { const q = A.like.mv?.[k]; return q ? { k, lbl, m, lo: anchor * (1 + q[0] * ap), q1: anchor * (1 + q[1] * ap), mid: anchor * (1 + q[2] * ap), q3: anchor * (1 + q[3] * ap), hi: anchor * (1 + q[4] * ap), act: A.today?.ck?.[k] ?? null } : null; }).filter(Boolean);
+      if (A.like.hi30 && A.like.lo30) A.push30 = { up: anchor * (1 + A.like.hi30[1] * ap), dn: anchor * (1 + A.like.lo30[1] * ap) };
+    }
+    // options-implied move for the day
+    if (o?.atm_iv != null && A.px) { const iv = o.atm_iv / Math.sqrt(252); A.iv = { pct: iv, lo: A.px * (1 - iv / 100), hi: A.px * (1 + iv / 100) }; }
+    // timeline
+    const TL = [];
+    if (!crypto) {
+      const isToday = phase === "pre" || phase === "live";
+      (S.cal?.economy || []).filter(e => e.date === day && e.time).forEach(e => { const [h, mi] = e.time.split(":").map(Number); TL.push([h * 60 + mi, `<b>${esc(e.kind || e.name)}</b>${e.last != null ? ` <span class="dim">(previous ${esc(String(e.last))})</span>` : ""}: ${esc(e.why || "")} Expect a jump in every stock at the release.`, "ev"]); });
+      const ern = (S.cal?.earnings || []).find(e => e.ticker === t && (e.date === day || (e.date === prevD && e.time === "amc")));
+      if (ern) A.ern = ern;
+      if (ern?.date === day && ern.time === "bmo") TL.push([480, `<b>${esc(disp(t))} earnings before the open</b>${ern.eps_est != null ? ` (EPS est. ${esc(String(ern.eps_est))})` : ""}: the report decides the day.`, "ev"]);
+      if (ern?.date === day && ern.time === "amc") TL.push([965, `<b>${esc(disp(t))} earnings after the close</b>${ern.eps_est != null ? ` (EPS est. ${esc(String(ern.eps_est))})` : ""}: traders often lighten up into the close.`, "ev"]);
+      TL.push([570, "<b>US open.</b> The first minutes are the most violent: spreads are wide and fake moves are common.", "mk"]);
+      TL.push([585, `<b>First 15 minutes done</b>: the 15-minute opening range is set${st?.all?.r15 ? ` (usually ${tmNum(st.all.r15, 2)}% tall on ${esc(disp(t))})` : ""}.`, "mk"]);
+      TL.push([600, `<b>First 30 minutes done</b>: the 30-minute opening range is set${st?.all?.r30 ? ` (usually ${tmNum(st.all.r30, 2)}%)` : ""}; breakouts from it are watched from here.`, "mk"]);
+      if (st?.vol_share) {
+        const vs = st.vol_share.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]).sort((a, b) => a - b);
+        A.busy = vs;
+        const hod = st.hod.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0])[0], lod = st.lod.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0])[0];
+        A.hodlod = { hod, lod };
+        const mid = st.vol_share.slice(4, 9).reduce((a, b) => a + b, 0);
+        TL.push([660, `<b>Midday</b>: 11:30–14:00 holds only ${Math.round(mid * 100)}% of ${esc(disp(t))}'s usual intraday movement: chop is common, breakouts fail more.`, "mk"]);
+      }
+      TL.push([890, "<b>Last 90 minutes</b>: volume comes back; trends of the day often resume or reverse into the close.", "mk"]);
+      TL.push([950, "<b>Closing auction imbalances</b> are published (15:50): big buy/sell imbalances can move the last minutes.", "mk"]);
+      TL.push([960, "<b>US close.</b>", "mk"]);
+      const dt = new Date(day + "T12:00:00Z");
+      if (dt.getUTCDay() === 5) TL.push([955, dt.getUTCDate() >= 15 && dt.getUTCDate() <= 21 ? "<b>Monthly options expiry</b> (third Friday): big strikes and max pain can pin the price, then moves come off it." : "<b>Weekly options expire</b> today: prices are often pulled toward the biggest strikes into the close.", "ev"]);
+      TL.sort((a, b) => a[0] - b[0]);
+      A.timeline = TL; A.tlToday = isToday;
+    }
+    A.out = (() => { try { return tmTkOut(t, O); } catch { return null; } })();
+    A.lp = S.market === "stocks" ? (tmLoadLp(), [...new Map(tmLpAll().filter(x => x.t === t).map(x => [`${x.tf}|${x.name}|${x.dir}|${x.stage}`, x])).values()]) : [];
+    const g = (F?.focus?.items || []).find(x => x.t === t && (x.score || 0) >= (F.focus.min || 75));
+    A.focus = g || null;
+    return A;
+  }
+
+  // the game plan: the few bullets that matter most, from the numbers above
+  function dpGame(A) {
+    const t = disp(A.t), out = [], L = A.like, bkN = A.gap?.bk ? DP_BK[A.gap.bk] : null, open = A.phase === "live";
+    const lvName = l => esc(l.names.slice(0, 2).join(" + ")) + (l.names.length > 2 ? ` +${l.names.length - 2}` : "");
+    // 1. the open / where it stands
+    if (A.gap && !A.gap.real && A.phase !== "24h") out.push(`${A.pm || A.ah ? `${A.pm ? "Pre-market" : "After-hours"} at ${dpPx(A.px)}` : `Last at ${dpPx(A.px)}`}: it would open ${A.gap.pct >= 0 ? "up" : "down"} <b>${Math.abs(A.gap.pct).toFixed(2)}%</b>${A.gap.atr != null ? ` (${Math.abs(A.gap.atr).toFixed(2)} ATR, a ${bkN})` : ""} vs the ${dpPx(A.pc)} close.${A.pm?.rel != null ? ` Pre-market volume is <b class="${A.pm.rel >= 2 ? "hot" : ""}">${tmNum(A.pm.rel, 1)}x</b> its usual by this time${A.pm.rel >= 2 ? ": real interest, the gap is more likely to hold" : A.pm.rel < .7 ? ": thin, the gap can easily fade" : ""}.` : ""}`);
+    if (open && A.today) {
+      const td = A.today, aboveV = td.vwap && A.px > td.vwap;
+      out.push(`Opened ${td.o >= A.pc ? "up" : "down"} ${Math.abs((td.o / A.pc - 1) * 100).toFixed(2)}% at ${dpPx(td.o)}, now ${dpPx(A.px)} (${tmPct((A.px / td.o - 1) * 100, 2)} from the open), <b class="${aboveV ? "up" : "down"}">${aboveV ? "above" : "below"} VWAP</b> ${dpPx(td.vwap)}${td.brk ? `; broke the 30-minute range <b class="${td.brk === "up" ? "up" : "down"}">${td.brk === "up" ? "up" : "down"}</b> at ${dpHm(td.brkAt)}` : td.or30?.done ? "; still inside its 30-minute range" : ""}.`);
+    }
+    // 2. bias
+    const lean = A.out?.lean || "flat", al = A.align;
+    const bias = [];
+    if (al?.n) bias.push(al.up >= 3 ? `trend up on ${al.up} of ${al.n} timeframes` : al.down >= 3 ? `trend down on ${al.down} of ${al.n} timeframes` : "timeframes mixed");
+    if (L && L.n && A.gap?.bk && L.bk !== "all" && A.gap.bk !== "flat") bias.push(`after a ${bkN} it closed ${A.gap.pct > 0 ? "above" : "below"} the prior close on ${Math.round(L.keep)}% of ${L.n} days and filled the gap on ${Math.round(L.fill)}%`);
+    out.push(`<b>Bias: ${lean === "up" ? `<span class="up">leaning long</span>` : lean === "down" ? `<span class="down">leaning short</span>` : "no clear edge"}</b>${bias.length ? " · " + bias.join("; ") : ""}${A.out?.wild ? " · expect big swings" : ""}.`);
+    // 3. the lines in the sand
+    if (A.res || A.sup) out.push([A.res ? `Above <b>${dpPx(A.res.v)}</b> (${lvName(A.res)}) opens room to ${A.res2 ? `${dpPx(A.res2.v)} (${lvName(A.res2)})` : "new highs for the day"}` : "", A.sup ? `below <b>${dpPx(A.sup.v)}</b> (${lvName(A.sup)}) targets ${A.sup2 ? `${dpPx(A.sup2.v)} (${lvName(A.sup2)})` : "new lows for the day"}` : ""].filter(Boolean).join("; ") + ".");
+    // 4. the first 15 / 30 minutes
+    if (L && A.proj?.length && (!open || A.N.m < 600)) {
+      const p15 = A.proj.find(p => p.k === "945"), p30 = A.proj.find(p => p.k === "1000");
+      out.push(`First 15 minutes: on ${L.bk === "all" ? "a typical day" : `days like this (${bkN}, ${L.n} days)`} it ended 9:45 between ${dpPx(p15?.q1)} and ${dpPx(p15?.q3)} half the time, green on ${Math.round(L.g15)}%. By 10:00: ${dpPx(p30?.q1)}–${dpPx(p30?.q3)}${A.push30 ? `, with a usual push to ${dpPx(A.push30.up)} and a dip to ${dpPx(A.push30.dn)} along the way` : ""}.`);
+    }
+    if (A.st?.orb && L) out.push(`After 10:00 the 30-minute range broke ${L.brk_up >= L.brk_dn ? `up first on ${Math.round(L.brk_up)}%` : `down first on ${Math.round(L.brk_dn)}%`} of these days; an upside break held into the close ${Math.round(A.st.orb.up_hold)}% of the time, a downside break ${Math.round(A.st.orb.dn_hold)}%. The first 30 minutes' direction carried on to the close on ${Math.round(L.cont30)}%.`);
+    // 5. range for the day
+    const rr = [];
+    if (A.atr) rr.push(`ATR ${dpPx(A.atr)} (${tmNum(A.atrp * 100, 2)}%)`);
+    if (A.iv) rr.push(`options price ±${A.iv.pct.toFixed(2)}% (${dpPx(A.iv.lo)}–${dpPx(A.iv.hi)})`);
+    const pc = A.proj?.find(p => p.k === "close");
+    if (pc) rr.push(`closes landed ${dpPx(pc.q1)}–${dpPx(pc.q3)} on half of similar days, ${dpPx(pc.lo)}–${dpPx(pc.hi)} on 8 in 10`);
+    if (rr.length) out.push(`Range: ${rr.join(" · ")}.`);
+    // 6. timing
+    if (A.hodlod) { const hh = i => `${dpHm(570 + 30 * i)}–${dpHm(600 + 30 * i)}`; out.push(`Timing: the high of the day is most often made ${hh(A.hodlod.hod[1])} (${Math.round(A.hodlod.hod[0])}% of days), the low ${hh(A.hodlod.lod[1])} (${Math.round(A.hodlod.lod[0])}%). Busiest half hours: ${A.busy.map(hh).join(", ")}.`); }
+    // 7. catalysts
+    const cat = [];
+    if (A.ern) cat.push(A.ern.date === A.day ? `<b class="hot">earnings ${A.ern.time === "bmo" ? "before the open" : A.ern.time === "amc" ? "after the close" : "today"}</b>` : "<b class=\"hot\">reported earnings last night</b>");
+    const ev = (A.timeline || []).filter(x => x[2] === "ev" && !/earnings/.test(x[1])).length;
+    if (ev) cat.push(`${ev} calendar event${ev > 1 ? "s" : ""} today`);
+    if (A.out?.hot) cat.push(`<b class="hot">${A.out.N24.length} headlines in 24h</b> (${A.out.bull24}▲ ${A.out.bear24}▼)`);
+    if (A.focus) cat.push(`a Focus setup ${A.focus.side > 0 ? "long" : "short"} (score ${A.focus.score})`);
+    if (A.lp?.length) cat.push(`${A.lp.length} live chart pattern${A.lp.length > 1 ? "s" : ""}`);
+    if (cat.length) out.push(`Watch: ${cat.join(", ")}.`);
+    return out;
+  }
+
+  TM_R.plan = () => {
+    const t = S.tmSel && S.stockBy[S.tmSel] ? S.tmSel : null;
+    const head = (sm, body) => tmPanel("p-plan", "PLAN", "Day plan", t ? [`#stock-${encodeURIComponent(t)}`, "Stock page"] : null, body, sm);
+    if (isComm()) return head("", `<p class="empty2">The day plan is for stocks and crypto. Switch with STOCKS or CRYPTO.</p>`);
+    if (!t) return head("", `<p class="empty2">Type a ticker in the command line (e.g. <b>NVDA</b>) for its plan for the day: gap, pre-market, key levels, the first 15/30 minutes, time-of-day ranges, every timeframe, patterns, news and options.</p>`);
+    const c = dpLoad(t);
+    if (!c.ok) return head(`<small>${esc(disp(t))}</small>`, `<p class="empty2">${c.err ? `Couldn't load the data on ${esc(disp(t))}: ${esc(c.err)}` : `Building the plan for ${esc(disp(t))}…`}</p>`);
+    const O = tmLoadOut();
+    let A;
+    try { A = dpCalc(t, c, O || null); } catch (e) { console.error(e); return head(`<small>${esc(disp(t))}</small>`, `<p class="empty2">Couldn't build the plan: ${esc(e.message)}</p>`); }
+    const PH = { pre: "before the open", live: "market open", post: "after the close", closed: "market closed", "24h": "24h market" };
+    const dayL = fmtDate(A.day, { weekday: "long", day: "numeric", month: "short" });
+    const leanC = A.out?.lean || "flat";
+    // game plan box
+    const chips = [`<span>Session <b>${esc(dayL)}</b></span>`, `<span>Now <b>${esc(PH[A.phase])}</b></span>`];
+    if (A.gap?.bk && A.phase !== "24h") chips.push(`<span>${A.gap.real ? "Gap" : "Gap if it opened now"} <b class="${A.gap.pct >= 0 ? "up" : "down"}">${A.gap.pct >= 0 ? "+" : "−"}${Math.abs(A.gap.pct).toFixed(2)}%</b></span>`);
+    if (A.atr) chips.push(`<span>ATR <b>${tmNum(A.atrp * 100, 2)}%</b></span>`);
+    if (A.iv) chips.push(`<span>Options move <b>±${A.iv.pct.toFixed(1)}%</b></span>`);
+    if (A.align?.n) chips.push(`<span>Trend <b class="${A.align.up >= 3 ? "up" : A.align.down >= 3 ? "down" : ""}">${A.align.up}▲ ${A.align.down}▼</b> <small>of ${A.align.n} TFs</small></span>`);
+    const gm = dpGame(A);
+    let top = `<div class="olh l-${esc(leanC)}"><h3>${esc(disp(t))}${S.stockBy[t]?.name ? ` <small class="dim" style="font-weight:500">${esc(S.stockBy[t].name)}</small>` : ""} · ${esc(A.out?.head || "Day plan")}</h3><div class="olchips">${chips.join("")}</div><ul class="oltxt dpgame">${gm.map(x => `<li>${x}</li>`).join("")}</ul></div>`;
+    // LEFT column
+    let left = "";
+    // prices & gap
+    const pr = [];
+    if (A.prev) pr.push(`Last session (${esc(fmtDate(A.prev.d, { weekday: "short", day: "numeric", month: "short" }))}): open ${dpPx(A.prev.o)}, high ${dpPx(A.prev.h)}, low ${dpPx(A.prev.l)}, close <b>${dpPx(A.prev.c)}</b>${A.prev.vwap ? `, VWAP ${dpPx(A.prev.vwap)} (closed ${A.prev.c >= A.prev.vwap ? "above" : "below"} it)` : ""}${A.prev.h > A.prev.l ? `; it closed in the ${A.prev.c - A.prev.l >= (A.prev.h - A.prev.l) * 2 / 3 ? "top" : A.prev.c - A.prev.l <= (A.prev.h - A.prev.l) / 3 ? "bottom" : "middle"} third of its range` : ""}.`);
+    if (A.prev?.poc) pr.push(`Last session's volume profile: point of control ${dpPx(A.prev.poc)}, value area ${dpPx(A.prev.val)}–${dpPx(A.prev.vah)}. ${A.px > A.prev.vah ? "Opening above value: if it holds above " + dpPx(A.prev.vah) + ", buyers are in charge." : A.px < A.prev.val ? "Opening below value: if it stays below " + dpPx(A.prev.val) + ", sellers are in charge." : "Opening inside value: a range day around the POC is the usual outcome."}`);
+    if (A.ah) pr.push(`After-hours: ${dpPx(A.ah.l)}–${dpPx(A.ah.h)}, last ${dpPx(A.ah.last)} (${tmPct((A.ah.last / A.prev?.c - 1) * 100, 2)}).`);
+    if (A.pm) pr.push(`Pre-market: high <b>${dpPx(A.pm.h)}</b>, low <b>${dpPx(A.pm.l)}</b>, last ${dpPx(A.pm.last)} (${tmPct((A.pm.last / A.pc - 1) * 100, 2)}), ${tmBig(A.pm.vol)} shares${A.pm.rel != null ? ` (<span class="${A.pm.rel >= 2 ? "hot" : ""}">${tmNum(A.pm.rel, 1)}x</span> the last ${A.pm.n} days by this time)` : ""}.`);
+    else if (A.phase === "pre") pr.push("No pre-market trades yet.");
+    if (A.daily?.streak && Math.abs(A.daily.streak) >= 3) pr.push(`${Math.abs(A.daily.streak)} ${A.daily.streak > 0 ? "up" : "down"} days in a row: stretched runs often pause.`);
+    if (pr.length) left += `<p class="sub2">Prices &amp; gap</p><ul class="oltxt">${pr.map(x => `<li>${x}</li>`).join("")}</ul>`;
+    // live: the session so far
+    if (A.today && A.phase === "live") {
+      const td = A.today, lv = [];
+      if (td.or5) lv.push(`First 5 minutes: ${dpPx(td.or5.l)}–${dpPx(td.or5.h)}, closed ${td.or5.c >= td.o ? `<span class="up">green</span>` : `<span class="down">red</span>`}.`);
+      if (td.or15) lv.push(`15-minute range: ${dpPx(td.or15.l)}–${dpPx(td.or15.h)} (${tmNum((td.or15.h / td.or15.l - 1) * 100, 2)}%${A.st?.all?.r15 ? `, usual ${tmNum(A.st.all.r15, 2)}%` : ""})${td.or15.done ? "" : " · still forming"}.`);
+      if (td.or30) lv.push(`30-minute range: ${dpPx(td.or30.l)}–${dpPx(td.or30.h)} (${tmNum((td.or30.h / td.or30.l - 1) * 100, 2)}%${A.st?.all?.r30 ? `, usual ${tmNum(A.st.all.r30, 2)}%` : ""})${td.or30.done ? "" : " · still forming"}.`);
+      lv.push(`High ${dpPx(td.h)}, low ${dpPx(td.l)}: ${A.atr ? `${Math.round((td.h - td.l) / A.atr * 100)}% of a normal day's range (ATR) used` : ""}${A.atr && (td.h - td.l) >= A.atr ? ": the usual range is done, chasing gets riskier" : ""}.`);
+      if (A.st?.vwap && td.vwap && A.N.m >= 600) { const ab = A.today.ck?.["1000"] != null && A.today.ck["1000"] > td.vwap10; lv.push(`It was ${ab ? "above" : "below"} VWAP at 10:00; on past days like that it closed ${ab ? "above" : "below"} VWAP ${Math.round(ab ? A.st.vwap.above10_close_above : A.st.vwap.below10_close_below)}% of the time.`); }
+      if (A.gap?.real && A.like && A.gap.bk !== "flat") { const filled = A.gap.pct > 0 ? td.l <= A.pc : td.h >= A.pc; lv.push(filled ? `The gap is filled (traded back to ${dpPx(A.pc)}).` : `The gap is still open: it filled later in the day on ${Math.round(A.like.fill)}% of similar days.`); }
+      left += `<p class="sub2">The session so far</p><ul class="oltxt">${lv.map(x => `<li>${x}</li>`).join("")}</ul>`;
+    }
+    // projections by time
+    if (A.proj?.length) {
+      const L = A.like;
+      left += `<p class="sub2">Where it usually is by… · ${L.bk === "all" ? `all ${L.n} days` : `${L.n} days with a ${DP_BK[L.bk]}`} · from the ${A.today ? "open" : "expected open"} ${dpPx(A.today?.o ?? A.gap.open)}</p>
+        <div class="tr dppj th"><span>Time</span><span class="r">Low 10%</span><span class="r">Half of days</span><span class="r">Middle</span><span class="r">High 90%</span><span class="r">Actual</span></div>`
+        + A.proj.map(p => `<div class="tr dppj"><span>${dpWhen(A.day, p.m)}</span><span class="r dim">${dpPx(p.lo)}</span><span class="r">${dpPx(p.q1)}–${dpPx(p.q3)}</span><span class="r">${dpPx(p.mid)}</span><span class="r dim">${dpPx(p.hi)}</span><span class="r">${p.act == null ? `<span class="dim">–</span>` : `<b class="${p.act < p.lo || p.act > p.hi ? "hot" : ""}">${dpPx(p.act)}</b>`}</span></div>`).join("")
+        + `<p class="fine2">From ${esc(disp(t))}'s own last ${A.st.n} sessions (${esc(A.st.from.slice(0, 7))} to ${esc(A.st.to.slice(0, 7))}): the move from the open to each time, in units of the ATR at the time, applied to today's ATR. "Half of days" = 25th–75th percentile; Low 10% / High 90% = only 1 day in 10 went past them. Past behaviour, not a forecast.</p>`;
+      const L2 = A.like, kv = (k, v) => v == null ? "" : `<div class="tr ollv"><span>${k}</span><span class="r">${Math.round(v)}%</span><span></span></div>`;
+      left += `<p class="sub2">On those days</p>` + kv("Gap filled the same day", A.gap.bk !== "flat" ? L2.fill : null) + kv("Gap filled by 10:00", A.gap.bk !== "flat" ? L2.fill30 : null) + kv("Kept the gap's direction at the close", A.gap.bk !== "flat" ? L2.keep : null)
+        + kv("First 15 minutes green", L2.g15) + kv("First 30 minutes green", L2.g30) + kv("Closed above the open", L2.up) + kv("Closed above the prior close", L2.upc) + kv("First-30-min direction carried to the close", L2.cont30)
+        + kv("30-min range broke up first", L2.brk_up) + kv("30-min range broke down first", L2.brk_dn);
+      const dw = A.st.dow?.[new Date(A.day + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })];
+      if (dw?.n) left += `<div class="tr ollv"><span>${esc(fmtDate(A.day, { weekday: "long" }))}s: closed above the open <small class="dim">${dw.n} days</small></span><span class="r">${Math.round(dw.up)}%</span><span></span></div>`;
+    } else if (S.market === "stocks") left += `<p class="sub2">Days like today</p><p class="olsc dim">${A.st === null ? `No session history for ${esc(disp(t))} yet: it's built every night for the S&amp;P 100 (+ SPY, QQQ) and every Saturday for the rest of the S&amp;P 500.` : "Loading…"}</p>`;
+    // time of day
+    if (A.st?.vol_share) {
+      const mx = Math.max(...A.st.vol_share), mh = Math.max(...A.st.hod, ...A.st.lod);
+      left += `<p class="sub2">Time of day · ${esc(disp(t))}'s usual session (NY · IT)</p><div class="dptod">`
+        + A.st.vol_share.map((v, i) => `<div class="tr dptd" title="${A.st.hh_up?.[i] != null ? `Up in this half hour on ${A.st.hh_up[i]}% of days` : ""}"><span>${dpHm(570 + 30 * i)} <small class="dim">${dpIt(A.day, 570 + 30 * i)}</small></span><span class="bar"><i style="width:${(v / mx * 100).toFixed(0)}%"></i></span><span class="r dim">${Math.round(v * 100)}%</span><span class="r">${A.st.hod[i] >= mh * .5 ? `<b class="up" title="High of the day made here on ${A.st.hod[i]}% of days">H ${Math.round(A.st.hod[i])}%</b>` : ""}${A.st.lod[i] >= mh * .5 ? ` <b class="down" title="Low of the day made here on ${A.st.lod[i]}% of days">L ${Math.round(A.st.lod[i])}%</b>` : ""}</span></div>`).join("")
+        + `</div><p class="fine2">Bars: share of the day's movement in each half hour. H/L: how often the day's high or low was made then.</p>`;
+    }
+    // timeline
+    if (A.timeline?.length) left += `<p class="sub2">Timeline · ${esc(dayL)}</p>` + A.timeline.map(([m, txt, k]) => `<p class="olsc dptl${A.tlToday && A.phase === "live" && A.N.m >= m ? " past" : ""}${k === "ev" ? " ev" : ""}">${dpWhen(A.day, m)} ${txt}</p>`).join("");
+    // news
+    const NW = A.out?.NW || [];
+    left += `<p class="sub2">News · last 3 days</p>` + (NW.length ? NW.slice(0, 6).map(x => {
+      const tn = x.s == null ? "" : x.s >= A.out.cut ? "up" : x.s <= -A.out.cut ? "down" : "dim";
+      return `<a class="tr nw" href="${esc(x.url)}" target="_blank" rel="noopener"><span class="dim">${esc(tmAgo(x.t))}</span><span><span class="ttl">${x.s != null ? `<b class="${tn}">${tn === "up" ? "▲" : tn === "down" ? "▼" : "·"}</b> ` : ""}${esc(x.title)}</span><span class="meta">${esc(x.src || "")}</span></span></a>`; }).join("") : `<p class="olsc dim">No headlines on ${esc(disp(t))} in the last 3 days.</p>`);
+    // RIGHT column
+    let right = "";
+    const lvRow = (l, cur) => `<div class="tr dplv${l.w >= 3 || l.kinds.length >= 2 ? " strong" : ""}" title="${esc(l.names.join(" · "))}${l.why ? " — " + esc(l.why) : ""}"><span>${esc(l.names.slice(0, 3).join(" + "))}${l.names.length > 3 ? ` <small class="dim">+${l.names.length - 3}</small>` : ""}</span><span class="r">${dpPx(l.v)}</span><span class="r">${tmPct((l.v / cur - 1) * 100, 2)}</span><span class="r dim">${A.atr ? ((l.v - cur) / A.atr).toFixed(2) : ""}</span></div>`;
+    right += `<p class="sub2">Key levels · ★ = several levels together or a major one · hover for why</p><div class="tr dplv th"><span>Level</span><span class="r">Price</span><span class="r">Away</span><span class="r">ATR</span></div>`
+      + A.above.slice().reverse().map(l => lvRow(l, A.px)).join("")
+      + `<div class="tr dplv now"><span>${A.phase === "pre" ? "Pre-market price" : "Price now"}</span><span class="r"><b>${dpPx(A.px)}</b></span><span></span><span></span></div>`
+      + A.below.map(l => lvRow(l, A.px)).join("");
+    // timeframes
+    if (A.tf.length) {
+      const tc = x => x > 0 ? `<span class="up">▲ Up</span>` : x < 0 ? `<span class="down">▼ Down</span>` : `<span class="dim">↔ Range</span>`;
+      const mc = x => x === 2 ? `<span class="up">▲ rising</span>` : x === 1 ? `<span class="up">▲ fading</span>` : x === -2 ? `<span class="down">▼ falling</span>` : x === -1 ? `<span class="down">▼ fading</span>` : "–";
+      right += `<p class="sub2">Every timeframe · tap a pattern to see it on the chart page</p><div class="tr dptf th"><span>TF</span><span>Trend</span><span class="r">RSI</span><span>MACD</span><span>Rating</span><span>Pattern forming</span></div>`
+        + A.tf.map(x => `<div class="tr dptf"><span><b>${esc(x.k)}</b></span><span>${tc(x.trend)}</span><span class="r ${x.rsi >= 70 ? "down" : x.rsi <= 30 ? "up" : ""}">${x.rsi != null ? x.rsi.toFixed(0) : "–"}</span><span>${mc(x.macd)}</span><span class="rt ${rtCls(x.rating)}">${esc(x.rating || "–")}</span><span>${x.pat ? `<a href="chart.html#${encodeURIComponent(t)}/${encodeURIComponent(x.k)}" title="Trigger ${esc(dpPx(x.pat.trigger))}${x.pat.target ? " · target " + esc(dpPx(x.pat.target)) : ""}${x.pat.invalid ? " · wrong if " + esc(dpPx(x.pat.invalid)) : ""}"><span class="${x.pat.bull ? "up" : x.pat.bull === false ? "down" : ""}">${x.pat.bull ? "▲" : x.pat.bull === false ? "▼" : "↔"}</span> ${esc(x.pat.name)} <small class="dim">${esc(x.pat.status)}${x.pat.trigger ? " · " + esc(dpPx(x.pat.trigger)) : ""}</small></a>` : `<span class="dim">–</span>`}</span></div>`).join("")
+        + `<p class="fine2">Trend: price vs the 21 and 50 EMAs of each timeframe. MACD: histogram side and whether it's growing. Rating: the site's technical rating (12 averages + 7 oscillators). Intraday candles are regular hours only.</p>`;
+    }
+    // live chart patterns from the scanner (S&P lists), with their backtested win rate
+    if (A.lp?.length) right += `<p class="sub2">Live chart patterns · the site's scanner · tap to draw it</p>` + A.lp.slice(0, 8).map(x => {
+      const e = tmLpBest(x);
+      return `<button type="button" class="tr dplp" data-tmlp="${esc(x.id)}"><span><b>${esc(x.tf)}</b></span><span>${tmLpDir(x.dir)} ${esc(x.name)} <small class="dim">${esc(x.stage)}</small></span><span class="r">${tmLpWin(e)}</span></button>`; }).join("") + `<p class="fine2">Win rate = the same pattern on S&amp;P 100 stocks in the backtest (number of trades in grey).</p>`;
+    // daily read
+    if (A.daily) {
+      const d = A.daily, rows = [];
+      const vs = (n, v) => v ? rows.push([n, `${dpPx(v)} <small class="dim">${A.px > v ? "above" : "below"}</small>`]) : 0;
+      vs("20-day average", d.s20); vs("50-day average", d.s50); vs("200-day average", d.s200);
+      rows.push(["RSI 14 (daily)", d.rsi != null ? d.rsi.toFixed(0) + (d.rsi >= 70 ? " · overbought" : d.rsi <= 30 ? " · oversold" : "") : "–"]);
+      rows.push(["52-week range", `${dpPx(d.lo52)}–${dpPx(d.hi52)} <small class="dim">${Math.round((A.px - d.lo52) / (d.hi52 - d.lo52 || 1) * 100)}%</small>`]);
+      if (d.bbRank != null) rows.push(["Bollinger width rank (120d)", Math.round(d.bbRank * 100) + "%"]);
+      right += `<p class="sub2">Daily chart</p>` + rows.map(([a, b]) => `<div class="tr ollv"><span>${esc(a)}</span><span class="r" style="grid-column:span 2">${b}</span></div>`).join("")
+        + (d.candles?.length ? d.candles.map(([n, w]) => `<p class="olsc">· <b>${esc(n)}</b>: ${esc(w)}</p>`).join("") : "");
+    }
+    // positioning: flow, options, dark pools, Focus
+    const ps = [];
+    const f = A.flow, o = A.opt;
+    if (f?.buy_pct != null) ps.push(`Buying vs selling last session (est.): <b class="${f.buy_pct >= 55 ? "up" : f.buy_pct <= 45 ? "down" : ""}">${Math.round(f.buy_pct)}% buying</b>${f.rel_vol != null ? `, volume ${tmNum(f.rel_vol, 1)}x usual` : ""}${f.cmf20 != null ? `, 20-day money flow ${f.cmf20 > 0 ? "+" : ""}${f.cmf20.toFixed(2)}` : ""}.`);
+    if (o) ps.push(`Options: put/call ${o.pc_vol != null ? tmNum(o.pc_vol, 2) : "–"}${o.pc_vol != null ? (o.pc_vol <= .6 ? " (call-heavy)" : o.pc_vol >= 1.3 ? " (put-heavy)" : "") : ""}${o.atm_iv != null ? `, IV ${tmNum(o.atm_iv, 1)}%` : ""}${o.exp_move != null ? `, ±${tmNum(o.exp_move, 1)}% priced by ${esc(fmtDate(o.atm_exp, { day: "numeric", month: "short" }))}` : ""}${o.unusual?.length ? `, ${o.unusual.length} unusual contracts` : ""}.`);
+    if (A.maxpain?.v) ps.push(`Max pain ${dpPx(A.maxpain.v)} for ${esc(fmtDate(A.maxpain.exp, { day: "numeric", month: "short" }))} (${tmPct((A.maxpain.v / A.px - 1) * 100, 1)} away)${A.maxpain.exp === A.day ? ": expiry is today, the pull is strongest into the close" : ""}.`);
+    if (A.gex) ps.push(`Gamma: <b>${esc(A.gex.regime)}</b>, flip at ${dpPx(A.gex.flip)}. ${A.gex.regime === "negative" ? "Below the flip dealers chase the move: trends and big swings are more likely." : "Above the flip dealers lean against moves: ranges and mean reversion are more likely."}`);
+    const dk = S.market === "stocks" ? tmLoadDark()?.by?.[t] : null;
+    if (dk?.sig) ps.push(`Dark pools: ${esc(dk.sig)} (z ${tmNum(dk.z, 1)}).`);
+    if (A.focus) { const al0 = tmAlertFor(t, A.focus.side, A.focus.strats); ps.push(`Focus setup: <b class="${A.focus.side > 0 ? "up" : "down"}">${A.focus.side > 0 ? "▲ long" : "▼ short"}</b>, score ${A.focus.score}${al0 ? ` · <a href="#terminal" data-tmsig="${esc(al0.id)}">see the trade on the chart</a>` : ""}.`); }
+    if (A.out?.D?.length) { const pos = A.out.D.filter(d => d[2] > 0).map(d => d[0]), neg = A.out.D.filter(d => d[2] < 0).map(d => d[0]); if (pos.length || neg.length) ps.push(`${pos.length ? `Helping: ${esc(pos.join(", "))}. ` : ""}${neg.length ? `Weighing: ${esc(neg.join(", "))}.` : ""}`); }
+    if (O?.lean) ps.push(`The market: ${esc(O.headline || "")} (${O.lean === "up" ? "leaning higher" : O.lean === "down" ? "leaning lower" : "no clear lean"}).`);
+    if (ps.length) right += `<p class="sub2">Positioning &amp; market</p><ul class="oltxt">${ps.map(x => `<li>${x}</li>`).join("")}</ul>`;
+    right += `<div class="secacts" style="margin-top:10px"><a href="chart.html#${encodeURIComponent(t)}/15m"><b>CHRT</b>Chart</a>${S.market === "stocks" ? `<a href="volumeprofile.html#${encodeURIComponent(t)}"><b>VP</b>Volume profile</a><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:OMON"><b>OMON</b>Options</a><a href="#terminal-${encodeURIComponent(t)}" data-tmseltab="${esc(t)}:FLOW"><b>FLOW</b>Flow</a>` : ""}</div>`;
+    const upd = `${esc(tmAgo(new Date(c.at).toISOString()))} ago`;
+    const body = top + `<div class="olw dpw"><div>${left}</div><div>${right}</div></div><p class="fine2">The day plan reads the site's numbers on ${esc(disp(t))}: prices and volume from Alpaca (real time, all US exchanges), ${A.st ? `${A.st.n} past sessions of ${esc(disp(t))}, ` : ""}indicators, options and news. It describes what usually happens and what the indicators say; it doesn't know what will happen today, and markets often do the opposite. Not advice. Updated ${upd}${A.phase === "live" || A.phase === "pre" ? ", every minute while the market is open" : ""}.</p>`;
+    return head(`<small>${esc(disp(t))} · ${esc(PH[A.phase])}</small>`, body);
+  };
+
 
   // FOCUS: the few alerts worth a look, each with its reasons
   TM_R.focus = () => {
@@ -9032,7 +9472,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       tmLoadFlow();
       tmLiveApply(); tmLiveLoad();
       clearInterval(S.tmTimer);
-      S.tmTimer = setInterval(() => { const c = document.getElementById("tmclock"); if (!c) { clearInterval(S.tmTimer); return; } c.innerHTML = tmClock(); tmLoadFlow(); tmLoadLp(); }, 20000);
+      S.tmTimer = setInterval(() => { const c = document.getElementById("tmclock"); if (!c) { clearInterval(S.tmTimer); return; } c.innerHTML = tmClock(); tmLoadFlow(); tmLoadLp(); if (S.tmSel && document.querySelector(".tm [data-p='plan']")) dpLoad(S.tmSel); }, 20000);
       clearInterval(S.tmLiveT);
       S.tmLiveT = setInterval(() => { if (!document.getElementById("tmclock")) { clearInterval(S.tmLiveT); return; } tmLiveLoad(); }, 5000);   // real-time SIP prices (Algo Trader Plus)
       const sel = document.querySelector(".tm .mon[aria-current='true']");
@@ -9057,6 +9497,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     const t = tmFind(b ? a : parts.join(" "));
     if (t && !b) { done(); tmSelect(t, true); return; }
     const AL = { OPT: "OMON", OPTIONS: "OMON", OMON: "OMON", NEWS: "CN", CN: "CN", FLOW: "FLOW", VOLUME: "FLOW", DARK: "FLOW" };
+    if (t && b && ["PLAN", "DAY", "BRIEF", "DP"].includes(b)) { done(); tmSelect(t, true); tmOpen("plan"); return; }
     if (t && b && AL[b] && S.market === "stocks") { done(); setPref("tmTab.sec", AL[b]); if (S.tmSel === t && document.getElementById("tmsec")) { tmSecRender(); tmOpen("sec"); } else tmSelect(t, true); return; }
     if (!b && TM_WSL.some(([k]) => k.toUpperCase() === a)) { done(); setPref("tmWs", a.toLowerCase()); history.replaceState(null, "", "#terminal"); rerender(); return; }
     if (t && b) {

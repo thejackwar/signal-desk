@@ -1,0 +1,53 @@
+name: Day Plan history
+
+# engine/dayplan.py: how each stock has behaved during the US session over the last two years (gaps, opening range,
+# time of day, VWAP), for the Terminal's PLAN panel -> docs/data/dayplan/<TICKER>.json.
+#  - S&P 100 + SPY + QQQ: every weekday night after the close (not time-critical, so plain GitHub schedules)
+#  - the rest of the S&P 500: Saturday
+on:
+  schedule:
+    - cron: "40 22 * * 1-5"     # S&P 100, after the close
+    - cron: "10 10 * * 6"       # rest of the S&P 500, Saturday
+  push:
+    branches: [main]
+    paths: ["engine/dayplan.py", ".github/workflows/dayplan.yml"]
+  workflow_dispatch:
+    inputs:
+      list:
+        description: "Which stocks"
+        type: choice
+        options: [sp100, rest]
+        default: sp100
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dayplan
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          L="${{ github.event.inputs.list }}"
+          if [ "${{ github.event.schedule }}" = "10 10 * * 6" ]; then L=rest; fi
+          python -u engine/dayplan.py --list "${L:-sp100}"
+      - name: Publish
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          git add docs/data/dayplan
+          git diff --cached --quiet && exit 0
+          git commit -m "Day Plan history $(date -u +%F\ %H:%M)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
