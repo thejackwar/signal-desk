@@ -7380,20 +7380,24 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     pxa: ["PXA", "Price alerts"], pat: ["PAT", "BTC chart patterns"], lpat: ["LPAT", "Live chart patterns"],
     vols: ["VOLS", "Volume screener"],
   };
-  const TM_ORDER = Object.keys(TM_P), TM_WIDE = ["plan", "out", "trd", "eqs", "gip", "mood", "pat", "lpat", "vols"];
+  // panels hidden from the Terminal, not deleted (personal day-trading desk). PAT, the BTC chart-pattern backtest,
+  // runs on daily / 4-hour / 1-hour candles and holds trades for days, so it isn't a day-trading tool (Nov 2026).
+  // Remove an id here to bring its panel back.
+  const TM_OFF = ["pat"];
+  const TM_ORDER = Object.keys(TM_P).filter(id => !TM_OFF.includes(id)), TM_WIDE = ["plan", "out", "trd", "eqs", "gip", "mood", "pat", "lpat", "vols"];
   // workspaces: the Terminal shows one group of panels at a time, so things are easy to find
   // Desk: the one-screen view (chart you can draw on + the signal explained, mood, signals, news, world markets)
   const TM_WS = { desk: ["out", "plan", "trd", "mood", "news", "wei", "cal", "pxa"], market: ["out", "mood", "brd", "news", "cal", "wei", "gc", "ctm"], ticker: ["plan", "out", "trd", "mon", "sec"],
     tools: ["eqs", "most", "gip", "pxa"], patterns: ["trd", "pat"], scanner: ["trd", "lpat"], volume: ["vols", "trd"] };
-  const TM_WSL = [["desk", "Desk", "Chart, mood, news and world markets on one screen"], ["market", "Market", "Today's outlook, mood, flow, breadth, news"], ["ticker", "Ticker", "Day plan and everything on one stock"], ["scanner", "Live patterns", "Chart patterns forming now on every stock"], ["volume", "Volume", "The most-traded stocks as a grid of charts"], ["tools", "Tools", "Screener, most active, multi-chart, price alerts"], ["patterns", "Patterns", "Every BTC chart pattern since 2021, on the chart"], ["all", "All", "Every panel"]];
+  const TM_WSL = [["desk", "Desk", "Chart, mood, news and world markets on one screen"], ["market", "Market", "Today's outlook, mood, flow, breadth, news"], ["ticker", "Ticker", "Day plan and everything on one stock"], ["scanner", "Live patterns", "Chart patterns forming now on every stock"], ["volume", "Volume", "The most-traded stocks as a grid of charts"], ["tools", "Tools", "Screener, most active, multi-chart, price alerts"], ["all", "All", "Every panel"]];
   const tmWs = () => {
     if (!pref("tmWsV3", 0)) { setPref("tmWsV3", 1); setPref("tmWs", "desk"); }   // the Desk is the new start, once for everyone
-    const w = pref("tmWs", "desk"); return w === "all" || TM_WS[w] ? w : "desk";
+    const w = pref("tmWs", "desk"); return w === "all" || (TM_WS[w] && w !== "patterns") ? w : "desk";
   };
   const tmWsOf = id => Object.keys(TM_WS).find(k => TM_WS[k].includes(id)) || "all";
   // codes that open a panel (and the tab inside it)
   const TM_JUMP = { PLAN: ["plan"], DAY: ["plan"], BRIEF: ["plan"], DP: ["plan"], OUT: ["out"], TODAY: ["out"], OUTLOOK: ["out"], TRD: ["trd"], CHART: ["trd"], DESK: ["trd"], MON: ["mon"], WL: ["mon"], WEI: ["wei", "idx"], FUT: ["wei", "fut"], FX: ["wei", "fx"], VOL: ["wei", "vol"], GC: ["gc", "curve"], WIRP: ["gc", "fed"],
-    ECB: ["gc", "fed"], EU: ["gc", "eu"], CTM: ["ctm", "curve"], COT: ["ctm", "cot"], MOST: ["most"], EQS: ["eqs"], GIP: ["gip"], PXA: ["pxa"], BRD: ["brd"], MOOD: ["mood"], PAT: ["pat"], PATTERNS: ["pat"], LPAT: ["lpat"], SCAN: ["lpat"], LIVEPAT: ["lpat"], VOLS: ["vols"], VOLUME: ["vols"], HVOL: ["vols"] };
+    ECB: ["gc", "fed"], EU: ["gc", "eu"], CTM: ["ctm", "curve"], COT: ["ctm", "cot"], MOST: ["most"], EQS: ["eqs"], GIP: ["gip"], PXA: ["pxa"], BRD: ["brd"], MOOD: ["mood"], LPAT: ["lpat"], SCAN: ["lpat"], LIVEPAT: ["lpat"], VOLS: ["vols"], VOLUME: ["vols"], HVOL: ["vols"] };
   // tabs of the security panel (company data: stocks only)
   const TM_SEC = [["DES", "Overview"], ["FLOW", "Buy / sell flow"], ["OMON", "Options"], ["CN", "News"], ["FA", "Financials"], ["ANR", "Analysts"], ["EE", "Estimates"], ["RV", "Comparables"], ["HDS", "Holders"], ["DVD", "Dividends"]];
   // ticker + code, e.g. "NVDA TL"
@@ -7429,7 +7433,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
   // ------------------------------------------------ layout (LAYOUT / launchpad)
   function tmLayout() {
     const L0 = pref("tmLayout", null) || {};
-    const order = (L0.order || []).filter(id => TM_P[id]);
+    const order = (L0.order || []).filter(id => TM_P[id] && !TM_OFF.includes(id));
     TM_ORDER.forEach(id => { if (!order.includes(id)) order.splice(Math.min(TM_ORDER.indexOf(id), order.length), 0, id); });
     let wide = L0.wide ? (L0.v2 ? L0.wide : [...new Set([...L0.wide, "mood", "focus", "trk"])]) : TM_WIDE;
     if (L0.wide && !L0.v3) wide = [...new Set([...wide, "trd"])];
@@ -7438,7 +7442,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     if (L0.wide && !L0.v6) wide = [...new Set([...wide, "vols"])];
     if (L0.wide && !L0.v7) wide = [...new Set([...wide, "out"])];
     if (L0.wide && !L0.v8) wide = [...new Set([...wide, "plan"])];
-    return { order, hidden: (L0.hidden || []).filter(id => TM_P[id]), wide };
+    return { order, hidden: (L0.hidden || []).filter(id => TM_P[id] && !TM_OFF.includes(id)), wide };
   }
   const tmSetLayout = L0 => setPref("tmLayout", { ...L0, v2: true, v3: true, v4: true, v5: true, v6: true, v7: true, v8: true });
   const tmPanel = (cls, code, title, go, body, extra = "") => {
@@ -9207,7 +9211,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       <p class="fine2">On the chart: the amber shape is what the detector saw, the dashed lines are its boundaries${form ? ", the green / red rays are the trigger lines with the stop loss and take profit for each side" : ", the box is the trade from the breakout close (green to the take profit, red to the stop loss)"}. Not advice.</p>`;
   }
   TM_R.lpat = () => {
-    if (S.market !== "stocks") return tmPanel("p-lpat", "LPAT", "Live chart patterns", null, `<p class="empty2">The live pattern scanner runs on stocks. For Bitcoin, see <a href="#terminal" data-tmws="patterns">Patterns</a>.</p>`);
+    if (S.market !== "stocks") return tmPanel("p-lpat", "LPAT", "Live chart patterns", null, `<p class="empty2">The live pattern scanner runs on stocks. </p>`);
     const D0 = tmLoadLp(), F = tmLpF();
     if (!D0) return tmPanel("p-lpat", "LPAT", "Live chart patterns", null, `<p class="empty2">${D0 === false ? "The first scan runs with the next 30-minute check while the US market is open." : "Loading…"}</p>`);
     const all = tmLpAll(), tfOk = x => F.tfs.includes(x.tf);
