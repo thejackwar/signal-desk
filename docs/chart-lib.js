@@ -333,3 +333,78 @@ export function previousRange(c, period) {
   const p = pivots(c, period);
   return p ? { high: p.high, low: p.low } : null;
 }
+
+// ------------------------------------------------------------------ ATAS-style intraday tools
+// VWAP with standard-deviation bands, like ATAS's "VWAP/TWAP (HLC3, Daily)": restarts every day (New York day for
+// stocks, so the pre-market counts when it's on the chart), price = (high + low + close) / 3, bands = VWAP ± k × the
+// volume-weighted standard deviation of that price since the day began. Returns {vwap, up: [[...] per k], dn, ks}.
+export function vwapBands(c, ks = [1, 2, 3]) {
+  const n = c.length, vw = nulls(n), up = ks.map(() => nulls(n)), dn = ks.map(() => nulls(n));
+  let day = null, pv = 0, pv2 = 0, vol = 0;
+  for (let i = 0; i < n; i++) {
+    const b = c[i], d = Math.floor(b.time / 86400);
+    if (d !== day) { day = d; pv = 0; pv2 = 0; vol = 0; }
+    const v = b.volume || 0, tp = (b.high + b.low + b.close) / 3;
+    pv += tp * v; pv2 += tp * tp * v; vol += v;
+    if (!(vol > 0)) continue;
+    const m = pv / vol, sd = Math.sqrt(Math.max(0, pv2 / vol - m * m));
+    vw[i] = m;
+    ks.forEach((k, j) => { up[j][i] = m + k * sd; dn[j][i] = m - k * sd; });
+  }
+  return { vwap: vw, up, dn, ks };
+}
+
+// ATAS "Daily Lines (PreviousDay)": the previous session's open, high, low and close, and the half-gap level (halfway
+// between that close and today's open, the usual first target when a gap starts to fill). Intraday candles with New York
+// wall-clock times; session = true keeps 9:30-16:00 only (stocks), false uses whole UTC days (crypto). null if no previous day.
+export function dailyLines(c, session = true) {
+  const reg = b => { const m = Math.floor((b.time % 86400) / 60); return !session || (m >= 570 && m < 960); };
+  const days = new Map();
+  for (const b of c) {
+    if (!reg(b)) continue;
+    const d = Math.floor(b.time / 86400);
+    const x = days.get(d);
+    if (!x) days.set(d, { open: b.open, high: b.high, low: b.low, close: b.close });
+    else { x.high = Math.max(x.high, b.high); x.low = Math.min(x.low, b.low); x.close = b.close; }
+  }
+  if (!c.length) return null;
+  const today = Math.floor(c[c.length - 1].time / 86400);
+  const prevDay = [...days.keys()].filter(d => d < today).pop();
+  if (prevDay === undefined) return null;
+  const p = days.get(prevDay), t = days.get(today) || null;
+  return { day: today, prevDay, open: p.open, high: p.high, low: p.low, close: p.close,
+    todayOpen: t ? t.open : null, halfGap: t ? (p.close + t.open) / 2 : null };
+}
+
+// Order flow per candle from per-minute rows {minute (s, same clock as the candles): [buyAt, sellAt, buyIn, sellIn, volume]}.
+// mode "at": only trades at/through the bid or ask (aggressive orders, as ATAS counts them); "all": inside-spread prints too.
+// Returns {buy, sell, delta} per candle (null where there is no order flow for that candle).
+export function flowPerBar(c, step, minutes, mode = "at") {
+  const n = c.length, buy = nulls(n), sell = nulls(n), delta = nulls(n);
+  const all = mode === "all";
+  for (let i = 0; i < n; i++) {
+    let b = 0, s = 0, any = false;
+    for (let k = c[i].time; k < c[i].time + step; k += 60) {
+      const r = minutes[k];
+      if (!r) continue;
+      any = true; b += r[0] + (all ? r[2] : 0); s += r[1] + (all ? r[3] : 0);
+    }
+    if (any) { buy[i] = b; sell[i] = s; delta[i] = b - s; }
+  }
+  return { buy, sell, delta };
+}
+
+// Cumulative volume delta as candles (ATAS "CVD, Bars"): each candle opens where the last one closed and closes after
+// adding its own buy - sell volume; it restarts at 0 every day. Candles without order flow are null.
+export function cvdCandles(c, delta) {
+  const out = nulls(c.length);
+  let day = null, cum = 0;
+  for (let i = 0; i < c.length; i++) {
+    const d = Math.floor(c[i].time / 86400);
+    if (d !== day) { day = d; cum = 0; }
+    if (delta[i] === null || delta[i] === undefined) continue;
+    const o = cum; cum += delta[i];
+    out[i] = { open: o, close: cum, high: Math.max(o, cum), low: Math.min(o, cum) };
+  }
+  return out;
+}

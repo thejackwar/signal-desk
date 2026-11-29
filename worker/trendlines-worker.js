@@ -44,6 +44,13 @@
 //   GET  /?px=list&topic=...                                          ->  {alerts: [...]}
 //   POST /?px=del   {topic, id}                                       ->  {ok}
 // Needs a KV namespace bound as PX and a Cron Trigger (every 5 minutes); see worker/README.md.
+//
+// Order flow (for the chart's CVD, big trades and session buy/sell; needs Algo Trader Plus):
+//   GET /?of=SNDK&from=<ms>&to=<ms>[&pt=<page token>][&lim=4000][&big=100000]
+//   -> { sym, off, n, last, pt, m: { "<minute>": [buyAt, sellAt, buyIn, sellIn, volume] }, big: [[t, price, size, side], ...] }
+//   Every SIP trade between from and to (UTC ms), each one split into buy or sell by the NBBO quote at that moment
+//   (see orderFlow below). One Alpaca page of trades per call (lim, max 10,000) so it stays light; `pt` is set when there
+//   are more: call again with it. Minutes and `t` are New York wall clock as if UTC (seconds), like the candles.
 
 const ALPACA = "https://data.alpaca.markets/v2/stocks/bars";
 const DAY = 86400e3;
@@ -273,6 +280,7 @@ export default {
     if (url.searchParams.has("volscan")) return volScan(url.searchParams.get("volscan"), env, ctx);
     if (url.searchParams.has("grid")) return gridBars(url.searchParams, env, ctx);
     if (url.searchParams.has("replay")) return replayBars(url.searchParams, env, ctx);
+    if (url.searchParams.has("of")) return orderFlow(url.searchParams, env, ctx);
     let sym = (url.searchParams.get("symbol") || "").trim().toUpperCase().replace(/\./g, "-");
     if (["SPX", "^SPX", "^GSPC"].includes(sym)) sym = "SPY";       // index: no Alpaca data
     const coin = isStock(sym) ? null : coinOf(sym);
@@ -799,4 +807,104 @@ async function binanceRange(coin, interval, from, to) {
     start = js[js.length - 1][0] + 1;
   }
   return rows.map(k => [Math.floor(k[0] / 1000), +k[1], +k[2], +k[3], +k[4], +k[5]]);
+}
+
+// ---------------------------------------------------------------- order flow (chart CVD, big trades)
+// GET /?of=SNDK&from=<ms>&to=<ms>[&pt=][&lim=4000][&big=100000] (see the top of this file).
+// Each trade is compared with the national best bid/offer (NBBO) standing when it printed, as ATAS does with dxFeed:
+//   at or above the ask = buy, at or below the bid = sell ("At": the aggressive trades, what ATAS counts);
+//   inside the spread: above the midpoint = buy, below = sell, exactly at it = same side as the last price change ("In").
+// Skipped, as in engine/vwap_cvd.py: auction/cross prints (the opening cross has no buyer or seller side), average-price,
+// out-of-sequence and derivatively-priced prints. Off-exchange prints (dark pools, wholesalers) are counted.
+// Big trades: prints of the same side within 1 ms of each other are joined (one sweep across exchanges), kept when worth >= big $.
+// One page of trades per call keeps the Worker within its CPU budget; the chart asks again with `pt` until there are no more.
+const OF_SKIP = new Set("W Z 4 7 9 C G H P T U V O Q X 5 6 M".split(" "));
+// RFC 3339 with nanoseconds -> milliseconds since 1970, sub-millisecond part kept as a fraction
+function tMs(s) {
+  const m = /^(.{19})(?:\.(\d+))?(.*)$/.exec(s);
+  if (!m) return Date.parse(s);
+  return Date.parse(m[1] + (m[3] || "Z")) + (m[2] ? Number("0." + m[2]) * 1000 : 0);
+}
+async function alpacaJson(kind, params, env) {
+  const headers = { "APCA-API-KEY-ID": env.ALPACA_KEY_ID, "APCA-API-SECRET-KEY": env.ALPACA_SECRET_KEY };
+  let r;
+  for (let tries = 0; tries < 4; tries++) {
+    r = await fetch(`https://data.alpaca.markets/v2/stocks/${kind}?${new URLSearchParams(params)}`, { headers });
+    if (r.status !== 429 && r.status < 500) break;
+    await new Promise(ok => setTimeout(ok, 800 * (tries + 1)));
+  }
+  if (!r.ok) throw new Error(`Alpaca ${kind}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+  return r.json();
+}
+async function orderFlow(q, env, ctx) {
+  let sym = (q.get("of") || "").trim().toUpperCase().replace(/\./g, "-");
+  if (["SPX", "^SPX", "^GSPC"].includes(sym)) sym = "SPY";
+  if (!isStock(sym)) return json({ error: `${sym || "No ticker"}: order flow is available for S&P 500 stocks and SPY.` }, 400);
+  if (!env.ALPACA_KEY_ID || !env.ALPACA_SECRET_KEY) return json({ error: "The Alpaca keys are not set on the Worker." }, 500);
+  const now = Date.now(), from = +q.get("from"), to = Math.min(+q.get("to") || now, now);
+  if (!(from > 0) || !(to > from) || to - from > 20 * 3600e3) return json({ error: "Give from and to (milliseconds, at most 20 hours apart)." }, 400);
+  const lim = Math.min(10000, Math.max(500, Math.round(+q.get("lim") || 4000)));
+  const big = Math.max(0, +q.get("big") || 100000), pt = q.get("pt") || "";
+  const settled = to < now - 120e3;                        // a finished stretch never changes: cache it for the day
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const key = new Request(`https://trendlines.cache/of/${sym}/${from}/${to}/${lim}/${big}/${encodeURIComponent(pt)}`);
+  if (cache && settled) { const hit = await cache.match(key).catch(() => null); if (hit) return hit; }
+  const aSym = sym.replace(/-/g, "."), iso = ms => new Date(ms).toISOString();
+  try {
+    const tp = { symbols: aSym, start: iso(from), end: iso(to), limit: String(lim), feed: "sip", sort: "asc" };
+    if (pt) tp.page_token = pt;
+    const tj = await alpacaJson("trades", tp, env);
+    const trades = (tj.trades || {})[aSym] || [], next = tj.next_page_token || null;
+    const out = { sym, off: null, n: trades.length, last: trades.length ? trades[trades.length - 1].t : null, pt: next, m: {}, big: [] };
+    if (trades.length) {
+      const t0 = tMs(trades[0].t), t1 = tMs(trades[trades.length - 1].t);
+      // the quotes standing at each trade: from a few seconds before the first one to the last one (a few pages at most)
+      const qt = [], qb = [], qa = [];
+      const qp = { symbols: aSym, start: iso(Math.floor(t0) - 5000), end: iso(Math.ceil(t1) + 1), limit: "10000", feed: "sip", sort: "asc" };
+      for (let page = 0; page < 8; page++) {
+        const qj = await alpacaJson("quotes", qp, env);
+        for (const x of (qj.quotes || {})[aSym] || []) {
+          if (x.bp > 0 && x.ap > 0 && x.ap >= x.bp) { qt.push(tMs(x.t)); qb.push(x.bp); qa.push(x.ap); }
+        }
+        if (!qj.next_page_token) break;
+        qp.page_token = qj.next_page_token;
+      }
+      const off = Math.round((nyWall(trades[0].t) - Math.floor(t0 / 1000)) / 60) * 60;   // New York offset, seconds
+      out.off = off;
+      const M = out.m, rnd = x => Math.round(x);
+      let j = -1, lastP = null, tick = 0, run = null;
+      const flush = () => {
+        if (run && run.pv >= big) out.big.push([Math.round((run.t / 1000 + off) * 1000) / 1000, +(run.pv / run.s).toFixed(4), run.s, run.side]);
+        run = null;
+      };
+      for (const tr of trades) {
+        const c = tr.c || [];
+        if (c.some(x => OF_SKIP.has(x))) continue;
+        const t = tMs(tr.t), p = tr.p, s = tr.s;
+        if (lastP !== null && p !== lastP) tick = p > lastP ? 1 : -1;
+        lastP = p;
+        while (j + 1 < qt.length && qt[j + 1] <= t) j++;
+        const mk = Math.floor((t / 1000 + off) / 60) * 60;
+        const row = M[mk] || (M[mk] = [0, 0, 0, 0, 0]);
+        row[4] += s;
+        let side = 0, at = false;
+        if (j >= 0) {
+          const b = qb[j], a = qa[j];
+          if (p >= a) { side = 1; at = true; }
+          else if (p <= b) { side = -1; at = true; }
+          else { const mid = (a + b) / 2; side = p > mid ? 1 : p < mid ? -1 : tick; }
+        } else side = tick;                                      // no quote yet (rare): the tick rule
+        if (side > 0) row[at ? 0 : 2] += s; else if (side < 0) row[at ? 1 : 3] += s;
+        if (side && run && run.side === side && t - run.tl <= 1) { run.pv += p * s; run.s += s; run.tl = t; }
+        else { flush(); if (side) run = { t, tl: t, pv: p * s, s, side }; }
+      }
+      flush();
+      for (const k in M) M[k] = M[k].map(rnd);
+    }
+    const res = json(out, 200, { "Cache-Control": settled ? "max-age=86400" : "max-age=2" });
+    if (cache && settled) ctx?.waitUntil?.(cache.put(key, res.clone()));
+    return res;
+  } catch (e) {
+    return json({ error: String(e.message || e) }, 502);
+  }
 }

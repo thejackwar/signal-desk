@@ -150,3 +150,10 @@ create policy "own rows only" on public.user_data for all to authenticated
 5. Project Settings → API: put the Project URL and the anon/publishable key in `docs/account.js`
    (both public by design; the service_role key never goes on the site).
 6. Invite people: Authentication → Users → Add user → Send invitation. The link lets them set a password.
+
+**Order flow (chart CVD, big trades):** `GET /?of=SNDK&from=<ms>&to=<ms>[&pt=<page token>][&lim=4000][&big=100000]` returns every
+SIP trade in that stretch split into buy or sell by the best bid/ask standing when it printed (at/through the ask = buy, at/through
+the bid = sell, as ATAS counts them; inside-spread trades are kept apart), per New York minute, plus the big prints (same-side prints
+within 1 ms joined, worth at least `big` dollars). One page of trades per call so the free Worker stays within its CPU budget; when
+`pt` comes back, call again with it. Finished stretches are cached for the day. Needs Alpaca Algo Trader Plus (SIP trades and quotes).
+Nothing to set up: the deploy workflow ships it. Test: `node tests/orderflow/test_orderflow.mjs`.

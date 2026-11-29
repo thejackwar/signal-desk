@@ -266,6 +266,16 @@ html.embed .tools { padding: 6px 10px; }
 html.embed .draw button { padding: 4px 8px; font-size: 12px; }
 html.embed .picker { padding: 0 10px 6px; }
 html.embed .pane { height: var(--pane-h, 110px); }
+/* ATAS-style tools: shading and volume profile behind the candles, big-trade bubbles on top; the CVD pane is taller */
+.ovl { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ovl.back { z-index: -1; }
+.ovl.front { z-index: 3; }
+.pane.cvdp { height: 190px; }
+@media (max-width: 560px) { .pane.cvdp { height: 150px; } }
+html.embed .pane.cvdp { height: calc(var(--pane-h, 110px) * 1.5); }
+.lg .ftot { display: inline-flex; margin-left: 6px; border-radius: 4px; overflow: hidden; vertical-align: 1px; font-size: 11px; font-weight: 600; }
+.lg .ftot i { font-style: normal; padding: 0 7px; background: #2a5d8f; color: #e6edf3; }
+.lg .ftot i.s { background: #b8324a; } .lg .ftot i.b { background: #0f8f78; }
 html.embed .status { margin: 0; min-height: 0; }
 html.embed .status:empty { display: none; }
 .picker[hidden] { display: none; }
@@ -447,6 +457,6 @@ html.embed .tvtop { min-height: 36px; padding: 2px 4px; }
   </footer>
 </main>
 
-<script type="module" src="chart.js?v=25"></script>
+<script type="module" src="chart.js?v=26"></script>
 </body>
 </html>

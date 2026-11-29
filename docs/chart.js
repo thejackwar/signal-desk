@@ -7,6 +7,7 @@ import * as L from "./chart-lib.js?v=1";
 import { TFS, analyze, srLevels, segments, binanceCrypto } from "./trendlines.js?v=3";
 import { createDrawLayer, TOOLS, TOOL } from "./draw.js?v=3";
 import { chartPatterns, majorLevels, tradeLevels } from "./chart-patterns.js?v=4";
+import { buildProfile } from "./vp-lib.js?v=1";
 
 const LW = window.LightweightCharts;
 const DEFAULT_API = "https://trendlines.guerragiacomo00.workers.dev";
@@ -56,8 +57,10 @@ const DEFS = [
     info: "The 50-candle average is the usual medium-term trend line." },
   { id: "ma3", grp: "Averages", name: p => `${p.type} ${p.n}`, kind: "overlay", c: COL.violet, p: [["n", "Length", 200, { min: 2, max: 400 }], ["type", "Type", "SMA", MA_TYPES]],
     info: "The 200-day average is the line most investors watch: above it is generally called a bull market, below it a bear market." },
-  { id: "vwap", grp: "Averages", name: () => "VWAP", kind: "overlay", c: COL.pink, p: [], vol: true, intra: true,
-    info: "Volume-weighted average price of the day, restarting each session. Big traders use it as the day's fair price: above it buyers are in control." },
+  { id: "vwap", grp: "Averages", name: p => p.b1 > 0 || p.b2 > 0 || p.b3 > 0 ? "VWAP + bands" : "VWAP", kind: "overlay", c: COL.pink, vol: true, intra: true,
+    p: [["b1", "Band 1 (× std. dev.)", 1, { min: 0, max: 5, step: 0.1 }], ["b2", "Band 2 (× std. dev.)", 2, { min: 0, max: 5, step: 0.1 }],
+      ["b3", "Band 3 (× std. dev.)", 3, { min: 0, max: 6, step: 0.1 }], ["fill", "Shading", "yes", [["yes", "ATAS style"], ["no", "Lines only"]]]],
+    info: "Volume-weighted average price of the day ((high + low + close) / 3, restarting each day, pre-market included when it's shown), as in ATAS. Green while price is above it, red below. The bands are 1, 2 and 3 standard deviations away: price at band 2 or 3 is stretched far from the day's fair price. Band 0 = off." },
 
   { id: "bb", grp: "Bands", name: p => `Bollinger ${p.n}, ${p.k}`, kind: "overlay", c: COL.teal, p: [["n", "Length", 20, { min: 2, max: 200 }], ["k", "Width (std. dev.)", 2, { min: 0.5, max: 5, step: 0.1 }]],
     info: "A 20-candle average with bands two standard deviations away. Touching a band means the move is stretched; very narrow bands (a squeeze) often come before a big move." },
@@ -90,14 +93,27 @@ const DEFS = [
     info: "Classic floor-trader levels from the previous period's high, low and close (day on intraday charts, week on daily, month on weekly). P is the balance point, R1–R3 resistance, S1–S3 support." },
   { id: "prev", grp: "Levels", name: () => "Previous high/low", kind: "levels", c: COL.white, p: [],
     info: "The previous day's (intraday), week's (daily) or month's (weekly) high and low. A break of either is a common trigger." },
+  { id: "dlines", grp: "Levels", name: () => "Daily lines", kind: "levels", c: COL.red, intra: true,
+    p: [["today", "Today's open", "no", [["no", "Hide"], ["yes", "Show"]]]],
+    info: "ATAS's Daily Lines: the previous session's open, high, low and close, and the half gap (halfway between yesterday's close and today's open, the usual first target when a gap starts to fill)." },
   { id: "pat", grp: "Levels", name: () => "Candle patterns", kind: "levels", c: COL.orange, p: [["doji", "Show dojis", "no", [["no", "No"], ["yes", "Yes"]]]],
     info: "Marks engulfing candles, hammers and shooting stars (and dojis if you want them). They matter most at a support or resistance level." },
 
   { id: "vol", grp: "Volume", name: p => `Volume${p.ma > 0 ? ` (avg ${p.ma})` : ""}`, kind: "overlay", c: COL.grey, p: [["ma", "Average (0 = off)", 20, { min: 0, max: 200 }]], vol: true,
     info: "How much traded on each candle, green on up candles and red on down ones. Moves on rising volume are more convincing." },
+  { id: "vprof", grp: "Volume", name: p => p.range === "visible" ? "Volume profile (visible)" : "Volume profile", kind: "overlay", c: COL.blue, vol: true, intra: true,
+    p: [["range", "Profile of", "day", [["day", "Each day (as in ATAS)"], ["today", "The last day only"], ["visible", "The candles on screen"]]],
+      ["rows", "Rows", 70, { min: 20, max: 200 }], ["w", "Width (% of the chart)", 22, { min: 8, max: 60 }], ["va", "Value area (%)", 70, { min: 50, max: 90 }]],
+    info: "How much traded at each price during the day, drawn from the day's first candle. The grey line is the point of control (the busiest price), the dashed ones the value area (where 70% of the volume traded). Price tends to come back to the busy areas and move quickly through the thin ones." },
+  { id: "bigt", grp: "Volume", name: p => `Big trades ≥ $${p.min >= 1000 ? `${+(p.min / 1000).toFixed(1)}M` : `${p.min}K`}`, kind: "overlay", c: COL.gold, flow: true, intra: true,
+    p: [["min", "Smallest trade ($ thousands)", 500, { min: 100, max: 50000, step: 50 }], ["scale", "Bubble size", 1, { min: 0.3, max: 3, step: 0.1 }]],
+    info: "Single large trades (prints at the same moment on several exchanges joined into one), like ATAS's Big Trades: green when a buyer paid the ask, red when a seller hit the bid. Bubble size follows the trade's value; the biggest are labelled with the number of shares. Stocks only, from every US exchange (Alpaca SIP)." },
   { id: "obv", grp: "Volume", name: () => "OBV", kind: "pane", c: COL.teal, p: [], vol: true,
     info: "On-balance volume adds volume on up candles and takes it away on down ones. OBV making new highs before price is a classic sign of buying." },
 
+  { id: "cvd", grp: "Volume", name: p => p.mode === "all" ? "CVD (every trade)" : "CVD", kind: "pane", c: COL.teal, flow: true, intra: true,
+    p: [["mode", "Count", "at", [["at", "Trades at the bid/ask (like ATAS)"], ["all", "Every trade (inside the spread too)"]]], ["style", "Draw as", "bars", [["bars", "Candles"], ["line", "Line"]]]],
+    info: "Cumulative volume delta, as in ATAS: buying volume (trades at the ask) minus selling volume (trades at the bid), added up from the start of the day. Rising CVD = buyers are the aggressive side. Price making a new high while CVD doesn't is a classic warning. Each trade is compared with the best bid and ask at that moment, on every US exchange. Stocks only." },
   { id: "rsi", grp: "Oscillators", name: p => `RSI ${p.n}`, kind: "pane", c: COL.violet, p: [["n", "Length", 14, { min: 2, max: 100 }], ["hi", "Overbought", 70, { min: 50, max: 95 }], ["lo", "Oversold", 30, { min: 5, max: 50 }]],
     info: "Relative strength index, 0 to 100. Above 70 is 'overbought', below 30 'oversold'; above 50 means gains have outweighed losses." },
   { id: "macd", grp: "Oscillators", name: p => `MACD ${p.f}, ${p.s}, ${p.g}`, kind: "pane", c: COL.sky, p: [["f", "Fast", 12, { min: 2, max: 100 }], ["s", "Slow", 26, { min: 3, max: 200 }], ["g", "Signal", 9, { min: 2, max: 50 }]],
@@ -113,23 +129,29 @@ const DEFS = [
 ];
 const DEF = Object.fromEntries(DEFS.map(d => [d.id, d]));
 const GROUPS = [...new Set(DEFS.map(d => d.grp))];
+// what ATAS shows on Giacomo's 1-minute charts: VWAP with bands, the day's volume profile, big trades, daily lines, CVD
+const ATAS = ["vwap", "vprof", "bigt", "dlines", "cvd"];
 const PRESETS = [
   ["Clean", []],
   ["Trend", ["ma2", "ma3", "st", "vol"]],
   ["Momentum", ["ma1", "rsi", "macd", "vol"]],
   ["Swing trader", ["ma1", "ma2", "bb", "rsi", "vol"]],
   ["Levels", ["tl", "sr", "cpat", "fib", "prev"]],
+  ["ATAS order flow", ATAS],
 ];
 
 // ------------------------------------------------------------------ state
 function loadPrefs() { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } }
 const saved = loadPrefs();
-const S = { sym: "SPY", tf: "D", on: Array.isArray(saved.on) ? saved.on.filter(id => DEF[id]) : ["ma2", "ma3", "vol", "rsi", "sr", "cpat"], params: saved.params || {}, open: null,
+const S = { sym: "SPY", tf: "D", on: Array.isArray(saved.on) ? saved.on.filter(id => DEF[id]) : [...ATAS], params: saved.params || {}, open: null,
   tool: "cursor", magnet: saved.magnet !== false, keep: false, hideDr: false, ext: saved.ext !== false };   // ext: pre-market + after-hours candles (stocks)
 // prefs v2 (Nov 2026): chart patterns and major support/resistance are on by default, also for people who saved choices before
 if (Array.isArray(saved.on) && (saved.pv || 1) < 2) for (const id of ["sr", "cpat"]) if (!S.on.includes(id)) S.on.push(id);
-const savePrefs = () => { const q = new URLSearchParams(location.search); if (q.get("pat") || q.get("st")) return; try { localStorage.setItem(PREF_KEY, JSON.stringify({ on: S.on, params: S.params, magnet: S.magnet, ext: S.ext, pv: 2 })); } catch {} };
-if ((saved.pv || 1) < 2) savePrefs();
+// prefs v3 (29 Nov 2026, Alpaca real-time data): the ATAS set (VWAP bands, volume profile, big trades, daily lines, CVD) replaces
+// the old defaults once; the other tools are one tap away (Indicators > Quick sets)
+if ((saved.pv || 1) < 3) { S.on = [...ATAS]; delete S.params.vwap; }
+const savePrefs = () => { const q = new URLSearchParams(location.search); if (q.get("pat") || q.get("st")) return; try { localStorage.setItem(PREF_KEY, JSON.stringify({ on: S.on, params: S.params, magnet: S.magnet, ext: S.ext, pv: 3 })); } catch {} };
+if ((saved.pv || 1) < 3) savePrefs();
 // Signal view: chart.html?sig=<alert id>&m=<market>[&u=sp500]#TICKER/D draws one alert's trade on the chart.
 // embed=1: chart only (the Terminal shows it in a panel next to its own explanation).
 const Q = new URLSearchParams(location.search);
@@ -169,7 +191,10 @@ function normSym(raw) {
   const t = s.replace(/\./g, "-");
   if (TICKERS.includes(t)) return t;
   const m = t.replace(/[/_]/g, "-").match(/^([A-Z0-9]+?)(?:-?USDT?)?$/);
-  return m && COINS.includes(m[1]) ? `${m[1]}-USD` : null;
+  if (m && COINS.includes(m[1])) return `${m[1]}-USD`;
+  // the rest of the S&P 500 (SNDK…) joins TICKERS only once data/universe.json is in, after a link has already been read:
+  // take any ticker-shaped symbol, the data server says if it isn't one it has
+  return /^[A-Z]{1,5}(-[A-Z])?$/.test(t) ? t : null;
 }
 const kindOf = sym => COMMOD[sym] ? "commodity" : sym.endsWith("-USD") ? "crypto" : "stock";
 const label = sym => COMMOD[sym] ? COMMOD[sym] : sym.endsWith("-USD") ? sym.replace("-USD", "") : sym;
@@ -271,7 +296,7 @@ async function load(sym) {
   const id = ++loadId;
   S.sym = sym; S.patSel = null;
   if (SIG && sym !== SIG.a.ticker) { SIG = null; drawSigCard(); }
-  liveStop();
+  liveStop(); flowStop(); FLOW = null;
   writeHash();
   $("sym").value = label(sym);
   $("status").className = "status";
@@ -326,12 +351,17 @@ function readHash() {
   if (s) S.sym = s;
   if (TF_LIST.includes(tf)) S.tf = tf;
 }
-function writeHash() { history.replaceState(null, "", `#${encodeURIComponent(S.sym)}/${S.tf}`); }
+function writeHash() {
+  history.replaceState(null, "", `#${encodeURIComponent(S.sym)}/${S.tf}`);
+  // the Terminal's chart frame remembers its timeframe for the next ticker (index.html tmChartTf)
+  if (EMBED && !SIG_ID && !PAT_ID && !LP_ID && !ST_ID) try { localStorage.setItem("signaldesk.chart.tmtf", S.tf); } catch {}
+}
 
 // ------------------------------------------------------------------ picker UI
 function availability(d, c) {
   if (d.id === "tlv" && (!SIG?.pat || SIG.pat.st || SIG.pat.lv)) return "Only on a pattern trade's chart (open one from Chart Patterns).";
-  if (d.intra && STEP[S.tf] >= 86400) return "Intraday charts only (VWAP restarts every day).";
+  if (d.intra && STEP[S.tf] >= 86400) return d.flow || d.id === "vprof" || d.id === "dlines" ? "Intraday charts only (1 min to 4 hours)." : "Intraday charts only (VWAP restarts every day).";
+  if (d.flow && DATA && (DATA.kind !== "stock" || DATA.fallback)) return DATA.kind === "stock" ? "Needs the live data server (it didn't answer)." : "Stocks only: it needs every trade and quote from the US exchanges.";
   if (d.vol && c && !L.hasVolume(c)) return DATA?.kind === "commodity" ? "No volume data for commodities yet." : "No volume data for this chart yet.";
   return null;
 }
@@ -672,11 +702,22 @@ function render(keepRange) {
   const mainEl = document.createElement("div"); mainEl.className = "main"; stage.appendChild(mainEl);
   if (EMBED) {   // fill the frame: price chart gets what the indicator panes leave
     const top = stage.getBoundingClientRect().top + scrollY, paneH = 110;
-    mainEl.style.height = Math.max(240, innerHeight - top - panesOn.length * paneH - 2) + "px";
+    const panesH = panesOn.reduce((a, id) => a + (id === "cvd" ? paneH * 1.5 : paneH), 0);
+    mainEl.style.height = Math.max(240, innerHeight - top - panesH - 2) + "px";
     document.documentElement.style.setProperty("--pane-h", paneH + "px");
   }
   const mainLg = document.createElement("div"); mainLg.className = "lg"; mainEl.appendChild(mainLg);
   const main = LW.createChart(mainEl, baseOptions(!panesOn.length, true));   // TradingView credit once, on the price chart
+  // ATAS-style shading and the volume profile sit behind the candles (a canvas under a transparent chart); big-trade
+  // bubbles on top of them. Both are repainted whenever the view moves (paintOvl below).
+  mainEl.style.background = "var(--c-bg)"; mainEl.style.isolation = "isolate";
+  main.applyOptions({ layout: { background: { type: "solid", color: "transparent" } } });
+  const backCv = document.createElement("canvas"); backCv.className = "ovl back"; mainEl.prepend(backCv);
+  const frontCv = document.createElement("canvas"); frontCv.className = "ovl front"; mainEl.appendChild(frontCv);
+  const backDraw = [], frontDraw = [];      // painters: g -> void (see paintOvl)
+  const flowHooks = [];                     // run when more order flow arrives (CVD pane, big trades)
+  const dayOf = i => Math.floor(c[i].time / 86400);
+  const dayStart = i => i === 0 || dayOf(i) !== dayOf(i - 1);
   main.priceScale("right").applyOptions({ scaleMargins: { top: 0.06, bottom: active.includes("vol") ? 0.2 : 0.06 } });
   // pre-market / after-hours candles drawn faded, as on TradingView, so the regular session stands out
   const extFade = DATA.ext && STEP[S.tf] < 86400, xUp = alpha(COL.cup, .42), xDn = alpha(COL.cdn, .42);
@@ -711,10 +752,23 @@ function render(keepRange) {
       else addRead(d, `Price is ${rel(close, m)} ${close >= m ? "above" : "below"} it, and the average is ${slope > 0 ? "rising" : slope < 0 ? "falling" : "flat"}.`,
         close >= m && slope >= 0 ? "bull" : close < m && slope <= 0 ? "bear" : "neu");
     } else if (id === "vwap") {
-      const v = L.vwap(c);
-      main.addLineSeries(lineOpts(d.c)).setData(line(v));
-      legend.push(i => `<b style="color:${d.c}">VWAP</b> ${fmt(at(v, i))}`);
-      addRead(d, `Price is ${rel(close, v[last])} ${close >= v[last] ? "above" : "below"} today's VWAP: ${close >= v[last] ? "buyers" : "sellers"} have the upper hand today.`, close >= v[last] ? "bull" : "bear");
+      const ks = [p.b1, p.b2, p.b3].filter(k => k > 0).sort((a, b) => a - b);
+      const vb = L.vwapBands(c, ks), cut = arr => arr.map((x, i) => dayStart(i) ? null : x);   // a gap where each day starts
+      const v = cut(vb.vwap), up = vb.up.map(cut), dn = vb.dn.map(cut);
+      const band = "#26c6da";
+      for (const arr of [...up, ...dn]) main.addLineSeries(lineOpts(alpha(band, .85), { lineWidth: 1 })).setData(line(arr));
+      main.addLineSeries(lineOpts(COL.green, { lineWidth: 2 })).setData(line(v, i => c[i] && v[i] != null && c[i].close < v[i] ? COL.red : COL.green));
+      if (p.fill === "yes" && ks.length) backDraw.push(g => {
+        const outer = ks.length - 1;
+        if (outer > 0) { fillBetween(g, up[0], up[outer], "rgba(242,54,69,.13)"); fillBetween(g, dn[0], dn[outer], "rgba(8,153,129,.16)"); }
+        fillBetween(g, dn[0], up[0], "rgba(139,152,165,.08)");
+      });
+      const sd = i => ks.length && v[i] != null ? (up[0][i] - v[i]) / ks[0] : null;
+      legend.push(i => `<b style="color:${at(v, i) != null && c[Math.min(i, last)].close < v[i] ? COL.red : COL.green}">VWAP</b> ${fmt(at(v, i))}` +
+        (ks.length ? ` <span class="dim">${ks.map((k, j) => `±${k}σ ${fmt(at(dn[j], i))} / ${fmt(at(up[j], i))}`).join(" · ")}</span>` : ""));
+      const vl = vb.vwap[last], z = sd(last) ? (close - vl) / sd(last) : null;
+      addRead(d, `Price is ${rel(close, vl)} ${close >= vl ? "above" : "below"} today's VWAP (${fmt(vl)})${z != null ? `, ${Math.abs(z).toFixed(1)} standard deviations ${z >= 0 ? "above" : "below"} it` : ""}: ${close >= vl ? "buyers" : "sellers"} have the upper hand today.` +
+        (z != null && Math.abs(z) >= 2 ? " That's stretched: past band 2, moves often stall or snap back toward VWAP." : ""), z != null && Math.abs(z) >= 2 ? "warn" : close >= vl ? "bull" : "bear");
     } else if (id === "bb" || id === "kc" || id === "dc") {
       const b = id === "bb" ? L.bollinger(c, p.n, p.k) : id === "kc" ? L.keltner(c, p.n, p.m) : L.donchian(c, p.n);
       for (const [arr, a, st] of [[b.upper, 1, 0], [b.mid, 0.6, 2], [b.lower, 1, 0]])
@@ -917,6 +971,83 @@ function render(keepRange) {
         addRead(d, close > pv.high ? `Above last ${word}'s high (${fmt(pv.high)}): breaking out.` : close < pv.low ? `Below last ${word}'s low (${fmt(pv.low)}): breaking down.` :
           `Inside last ${word}'s range (${fmt(pv.low)}–${fmt(pv.high)}).`, close > pv.high ? "bull" : close < pv.low ? "bear" : "neu");
       }
+    } else if (id === "dlines") {
+      const dl = L.dailyLines(c, DATA.kind !== "crypto");
+      if (!dl) { addRead(d, "No previous day on this chart yet.", "neu"); continue; }
+      const rows = [["Prev. Day High", dl.high], ["Prev. Day Close", dl.close], ["Prev. Day Low", dl.low], ["Prev. Day Open", dl.open]];
+      if (dl.halfGap != null && Math.abs(dl.todayOpen - dl.close) > 1e-9) rows.unshift(["Prev. Day Half Gap", dl.halfGap]);
+      if (p.today === "yes" && dl.todayOpen != null) rows.push(["Today's Open", dl.todayOpen]);
+      for (const [t, y] of rows) cs.createPriceLine({ price: y, color: t === "Today's Open" ? alpha(COL.white, .7) : alpha(COL.cdn, .9), lineWidth: 1, lineStyle: LW.LineStyle.Solid, axisLabelVisible: true, title: t });
+      legend.push(() => `<b style="color:${COL.cdn}">Prev. day</b> O ${fmt(dl.open)} · H ${fmt(dl.high)} · L ${fmt(dl.low)} · C ${fmt(dl.close)}${dl.halfGap != null ? ` · ½ gap ${fmt(dl.halfGap)}` : ""}`);
+      const gap = dl.todayOpen != null ? dl.todayOpen / dl.close - 1 : null;
+      const todayLow = Math.min(...c.filter(b => Math.floor(b.time / 86400) === dl.day).map(b => b.low)), todayHigh = Math.max(...c.filter(b => Math.floor(b.time / 86400) === dl.day).map(b => b.high));
+      const filled = gap == null ? null : gap > 0 ? todayLow <= dl.halfGap : todayHigh >= dl.halfGap;
+      addRead(d, (close > dl.high ? `Above yesterday's high (${fmt(dl.high)}).` : close < dl.low ? `Below yesterday's low (${fmt(dl.low)}).` : `Inside yesterday's range (${fmt(dl.low)}–${fmt(dl.high)}).`) +
+        (gap != null && Math.abs(gap) >= 0.002 ? ` Opened ${pctTxt(gap)} vs yesterday's close; the half-gap level ${fmt(dl.halfGap)} ${filled ? "has been reached" : "hasn't been reached yet"}.` : ""),
+        close > dl.high ? "bull" : close < dl.low ? "bear" : "neu");
+    } else if (id === "vprof") {
+      // finer candles give a truer profile: the 1-minute ones for the days they cover, else this chart's own
+      const fine = STEP[tf] > 60 && DATA.frames["1m"]?.length ? DATA.frames["1m"] : null, fineDays = new Set(fine ? fine.map(b => Math.floor(b.time / 86400)) : []);
+      const byDay = new Map();
+      for (const b of fine || []) { const k = Math.floor(b.time / 86400); (byDay.get(k) || byDay.set(k, []).get(k)).push(b); }
+      for (const b of c) { const k = Math.floor(b.time / 86400); if (!fineDays.has(k)) (byDay.get(k) || byDay.set(k, []).get(k)).push(b); }
+      const opt = { rows: p.rows, va: p.va / 100 }, rowsOf = bs => bs.map(b => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]);
+      const memo = new Map(), dayProfile = k => memo.has(k) ? memo.get(k) : memo.set(k, buildProfile(rowsOf(byDay.get(k) || []), opt)).get(k);
+      backDraw.push(g => {
+        if (p.range === "visible") {
+          const a = Math.max(0, Math.floor(g.from)), b = Math.min(last, Math.ceil(g.to));
+          if (b > a) drawProfile(g, buildProfile(rowsOf(c.slice(a, b + 1)), opt), g.W, g.W * p.w / 100, true, 0);
+          return;
+        }
+        const lastDay = dayOf(last);
+        let i = Math.max(0, Math.floor(g.from) - 1);
+        while (i > 0 && dayOf(i - 1) === dayOf(i)) i--;      // back to the first candle of that day
+        for (; i <= Math.min(last, Math.ceil(g.to) + 1); ) {
+          const k = dayOf(i); let j = i; while (j < last && dayOf(j + 1) === k) j++;
+          if (p.range === "day" || k === lastDay) {
+            const x0 = g.X(i - 0.5), x1 = k === lastDay ? g.W : g.X(j + 0.5);
+            // like ATAS: a day that began off-screen keeps its profile pinned to the left edge
+            const xa = x0 === null ? null : Math.max(0, x0);
+            if (xa !== null && x1 !== null && x1 > xa + 2) drawProfile(g, dayProfile(k), xa, Math.min(g.W * p.w / 100, x1 - xa), false, x1);
+          }
+          i = j + 1;
+        }
+      });
+      const pf = dayProfile(dayOf(last));
+      if (pf) {
+        legend.push(() => `<b style="color:${COL.blue}">Profile</b> POC ${fmt(pf.poc)} · VA ${fmt(pf.val)}–${fmt(pf.vah)}`);
+        addRead(d, `Today's busiest price (point of control) is ${fmt(pf.poc)}; ${p.va}% of the volume traded between ${fmt(pf.val)} and ${fmt(pf.vah)}. Price is ${close > pf.vah ? "above that value area: buyers accepted higher prices" : close < pf.val ? "below that value area: sellers in control" : "inside the value area: balanced, a range day so far"}.`,
+          close > pf.vah ? "bull" : close < pf.val ? "bear" : "neu");
+      }
+    } else if (id === "bigt") {
+      const minV = p.min * 1000;
+      const pos = timeToLogical(c, step);
+      frontDraw.push(g => {
+        if (!FLOW || FLOW.sym !== DATA.sym) return;
+        const list = FLOW.big.filter(x => x[1] * x[2] >= minV).sort((a, b) => a[1] * a[2] - b[1] * b[2]);
+        const ctx = g.ctx;
+        ctx.font = `600 10px ${getComputedStyle(document.documentElement).getPropertyValue("--font")}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (const [t, px, sz, side] of list) {
+          const li = pos(t); if (li === null || li < g.from - 2 || li > g.to + 2) continue;
+          const x = g.X(li), y = g.Y(px); if (x === null || y === null || x < 0 || x > g.W) continue;
+          const r = Math.max(3, Math.min(36, 4.5 * Math.sqrt(px * sz / minV)) * p.scale);
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = side > 0 ? "rgba(8,153,129,.42)" : "rgba(242,54,69,.42)"; ctx.fill();
+          ctx.lineWidth = 1.2; ctx.strokeStyle = side > 0 ? "#22d3a6" : "#ff5a67"; ctx.stroke();
+          if (r >= 11) { ctx.fillStyle = "#e6edf3"; ctx.fillText(big(sz), x, y); }
+        }
+      });
+      const today = () => FLOW && FLOW.sym === DATA.sym ? FLOW.big.filter(x => x[1] * x[2] >= minV) : [];
+      legend.push(() => { const L0 = today(); if (!FLOW || FLOW.sym !== DATA.sym) return `<b style="color:${COL.gold}">Big trades</b> <span class="dim">${esc(flowStatus())}</span>`;
+        const top = L0.reduce((a, x) => !a || x[1] * x[2] > a[1] * a[2] ? x : a, null);
+        return `<b style="color:${COL.gold}">Big trades</b> ${L0.length} · buy ${L0.filter(x => x[3] > 0).length} / sell ${L0.filter(x => x[3] < 0).length}${top ? ` <span class="dim">biggest ${big(top[2])} ${top[3] > 0 ? "bought" : "sold"} @ ${fmt(top[1])}</span>` : ""}`; });
+      const L0 = today();
+      if (L0.length) {
+        const bv = L0.filter(x => x[3] > 0).reduce((a, x) => a + x[1] * x[2], 0), sv = L0.filter(x => x[3] < 0).reduce((a, x) => a + x[1] * x[2], 0);
+        const top = L0.reduce((a, x) => !a || x[1] * x[2] > a[1] * a[2] ? x : a, null), hm = new Date(top[0] * 1000).toISOString().slice(11, 16);
+        addRead(d, `${L0.length} big trades today: $${big(bv)} bought at the ask vs $${big(sv)} sold at the bid. Biggest: ${big(top[2])} shares ${top[3] > 0 ? "bought" : "sold"} at ${fmt(top[1])} (${hm} NY).`,
+          bv > sv * 1.3 ? "bull" : sv > bv * 1.3 ? "bear" : "neu");
+      } else addRead(d, FLOW?.sym === DATA.sym && FLOW.done ? "No trade that big yet today." : flowStatus(), "neu");
     } else if (id === "pat") {
       const pats = L.candlePatterns(c).filter(x => x.index >= n - 300 && (p.doji === "yes" || x.kind !== "Doji"));
       const short = { "Bullish engulfing": "Engulf", "Bearish engulfing": "Engulf", Hammer: "Hammer", "Shooting star": "Star", Doji: "Doji" };
@@ -957,7 +1088,7 @@ function render(keepRange) {
   const paneLegends = [];
   for (const id of panesOn) {
     const d = DEF[id], p = params(id), nm = d.name(p);
-    const el = document.createElement("div"); el.className = "pane"; stage.appendChild(el);
+    const el = document.createElement("div"); el.className = id === "cvd" ? "pane cvdp" : "pane"; stage.appendChild(el);
     const lg = document.createElement("div"); lg.className = "lg"; el.appendChild(lg);
     const ch = LW.createChart(el, baseOptions(id === panesOn[panesOn.length - 1]));
     ch.priceScale("right").applyOptions({ scaleMargins: { top: 0.12, bottom: 0.08 } });
@@ -1013,6 +1144,48 @@ function render(keepRange) {
       rows = i => `<b style="color:${d.c}">${nm}</b> ${fmt(at(v, i), 0)}`;
       const x = v[last];
       addRead(d, x === null ? "Not enough candles yet." : `${x.toFixed(0)}: ${x > 100 ? "strong upward push" : x < -100 ? "strong downward push" : "within its normal range"}.`, x === null ? "neu" : x > 100 ? "bull" : x < -100 ? "bear" : "neu");
+    } else if (id === "cvd") {
+      // order flow arrives in pieces (and live): flowHooks redraws just this series and the legend
+      const vals = new Array(n).fill(null);
+      let f = null, cv = null;
+      const calc = () => {
+        f = L.flowPerBar(c, step, FLOW && FLOW.sym === DATA.sym ? FLOW.m : {}, p.mode); cv = L.cvdCandles(c, f.delta);
+        for (let i = 0; i < n; i++) vals[i] = cv[i] ? cv[i].close : null;
+      };
+      calc();
+      const vfmt = { type: "custom", formatter: x => sbig(x), minMove: 1 };
+      first = p.style === "line"
+        ? ch.addLineSeries(lineOpts(d.c, { lineWidth: 1.5, priceFormat: vfmt, lastValueVisible: true }))
+        : ch.addCandlestickSeries({ upColor: COL.cup, downColor: COL.cdn, wickUpColor: COL.cup, wickDownColor: COL.cdn, borderVisible: false, priceLineVisible: false, priceFormat: vfmt });
+      const put = () => first.setData(p.style === "line" ? line(vals)
+        : Array.from({ length: N }, (_, i) => i < n && cv[i] ? { time: T(i), ...cv[i] } : { time: T(i) }));
+      put();
+      first.createPriceLine({ price: 0, color: alpha(COL.grey, .6), lineWidth: 1, lineStyle: LW.LineStyle.Dotted, axisLabelVisible: false });
+      firstVals = vals;
+      const dayTot = () => {    // the session's totals, like the strip under ATAS's chart: sell | buy | all volume
+        const k = dayOf(last), M = FLOW && FLOW.sym === DATA.sym ? FLOW.m : {}, t = [0, 0, 0];
+        for (const m in M) if (Math.floor(m / 86400) === k) { const r = M[m]; t[0] += r[1] + (p.mode === "all" ? r[3] : 0); t[1] += r[0] + (p.mode === "all" ? r[2] : 0); t[2] += r[4]; }
+        return t;
+      };
+      rows = i => {
+        const st = flowStatus(), t = dayTot();
+        return `<b style="color:${d.c}">${nm}</b> ${sbig(cv[i]?.close)} <span class="dim">Δ ${sbig(f.delta[i])}${f.buy[i] != null ? ` · buy ${big(f.buy[i])} · sell ${big(f.sell[i])}` : ""}</span>` +
+          (t[2] ? ` <span class="ftot"><i class="s">${big(t[0])}</i><i class="b">${big(t[1])}</i><i>${big(t[2])}</i></span>` : "") + (st ? ` <span class="dim">${esc(st)}</span>` : "");
+      };
+      flowHooks.push(() => { calc(); put(); });
+      const lastCv = (() => { for (let i = last; i >= 0; i--) if (cv[i]) return i; return null; })();
+      if (lastCv === null) addRead(d, flowStatus() || "No order flow for this chart yet.", "neu");
+      else {
+        const k = Math.max(0, lastCv - 15), back = cv[k] ? cv[k].close : 0, now = cv[lastCv].close, t = dayTot();
+        // divergence: price at a new high (low) of the day but CVD below (above) its own high (low)
+        const day0 = (() => { let i = lastCv; while (i > 0 && !dayStart(i)) i--; return i; })();
+        const seg = c.slice(day0, lastCv + 1), hiP = Math.max(...seg.map(b => b.high)), loP = Math.min(...seg.map(b => b.low));
+        const cvs = cv.slice(day0, lastCv + 1).filter(Boolean).map(x => x.close), hiC = Math.max(...cvs), loC = Math.min(...cvs);
+        const rngC = hiC - loC, div = rngC > 0 && c[lastCv].high >= hiP && now < hiC - 0.15 * rngC ? "bear" : rngC > 0 && c[lastCv].low <= loP && now > loC + 0.15 * rngC ? "bull" : null;
+        addRead(d, `CVD ${sbig(now)} today (buyers ${big(t[1])} vs sellers ${big(t[0])} shares), ${now > back ? "rising" : now < back ? "falling" : "flat"} over the last 15 candles: ${now > back ? "buyers" : "sellers"} are the aggressive side.` +
+          (div === "bear" ? " Price is at the day's high but CVD isn't: a bearish divergence (the push up lacks aggressive buying)." : div === "bull" ? " Price is at the day's low but CVD isn't: a bullish divergence (sellers are running out)." : ""),
+          div ? "warn" : now > back ? "bull" : "bear");
+      }
     } else if (id === "obv") {
       const v = L.obv(c), avg = L.sma(v, 20);
       first = ch.addLineSeries(lineOpts(d.c, { priceFormat: { type: "volume" } })); first.setData(line(v)); firstVals = v;
@@ -1039,10 +1212,21 @@ function render(keepRange) {
   };
   updateLegends();
 
+  // a pane only leads while you scroll or zoom it; otherwise (its own first layout, new CVD data) it snaps back to the price chart
   let syncing = false;
   for (const a of charts) {
+    if (a.chart !== main) {
+      a.user = 0;
+      const el = a.chart.chartElement?.()?.parentElement;
+      for (const ev of ["pointerdown", "pointermove", "wheel", "touchstart", "touchmove"]) el?.addEventListener(ev, e => { if (ev !== "pointermove" || e.buttons) a.user = Date.now(); }, { passive: true });
+    }
     a.chart.timeScale().subscribeVisibleLogicalRangeChange(r => {
       if (syncing || !r) return;
+      if (a.chart !== main && Date.now() - a.user > 800) {
+        const m = main.timeScale().getVisibleLogicalRange();
+        if (m && (Math.abs(m.from - r.from) > 0.01 || Math.abs(m.to - r.to) > 0.01)) { syncing = true; a.chart.timeScale().setVisibleLogicalRange(m); syncing = false; }
+        return;
+      }
       syncing = true;
       for (const b of charts) if (b !== a) b.chart.timeScale().setVisibleLogicalRange(r);
       syncing = false;
@@ -1069,12 +1253,37 @@ function render(keepRange) {
   mk.innerHTML = marks.map(m => `<span class="${m.cls}" style="color:${m.col}">${esc(m.text)}</span>`).join("");
   const spans = [...mk.children];
   function placeMarks() {
+    paintOvl();
     marks.forEach((m, k) => {
       const x = main.timeScale().logicalToCoordinate(m.i), y = cs.priceToCoordinate(m.p);
       spans[k].style.display = x === null || y === null ? "none" : "";
       spans[k].style.left = `${x}px`; spans[k].style.top = `${y}px`;
     });
   }
+  // ---------------- overlay canvases (fills, profile behind the candles; bubbles on top)
+  let ovlQ = 0;
+  function paintOvl() {
+    ovlQ = 0;
+    if (VIEW && VIEW.main !== main) return;
+    const dpr = devicePixelRatio || 1, w = mainEl.clientWidth, h = mainEl.clientHeight;
+    const ts = main.timeScale(), r = ts.getVisibleLogicalRange();
+    const W = w - main.priceScale("right").width(), H = h - (panesOn.length ? 0 : ts.height());
+    for (const [cv, list] of [[backCv, backDraw], [frontCv, frontDraw]]) {
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + "px"; cv.style.height = h + "px"; }
+      const ctx = cv.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+      if (!list.length || !r || !(W > 0)) continue;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+      // logicalToCoordinate only takes whole candle positions: in between (a trade's time, a candle's edge) interpolate
+      const X = i => { const a = Math.floor(i), f = i - a, xa = ts.logicalToCoordinate(a); if (!f || xa === null) return xa; const xb = ts.logicalToCoordinate(a + 1); return xb === null ? xa : xa + (xb - xa) * f; };
+      const g = { ctx, W, H, from: r.from, to: r.to, X, Y: p => cs.priceToCoordinate(p) };
+      for (const f of list) { try { f(g); } catch (e) { console.warn("overlay", e); } }
+      ctx.restore();
+    }
+  }
+  const askOvl = () => { if (!ovlQ) ovlQ = requestAnimationFrame(paintOvl); };
+  // the price scale can move without the time scale (dragging it, wheel zoom, autoscale on new prices)
+  for (const ev of ["wheel", "pointermove", "pointerup", "touchmove", "dblclick"]) mainEl.addEventListener(ev, askOvl, { passive: true });
   const ro = new ResizeObserver(() => requestAnimationFrame(placeMarks)); ro.observe(mainEl);
 
   const sigAt = SIG ? sigIndex(c)(sigTime(SIG.a)) : null;
@@ -1090,6 +1299,7 @@ function render(keepRange) {
     : main.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - SHOW[tf]), to: last + fut });
   if (patFocus) main.timeScale().setVisibleLogicalRange(patFocus); else if (prevRange) main.timeScale().setVisibleLogicalRange(prevRange); else showRecent();
   S.patFocus = false;
+
   requestAnimationFrame(placeMarks);
 
   // your own drawings (draw.js), plus the signal's trade when this is a signal view
@@ -1099,10 +1309,147 @@ function render(keepRange) {
   syncDrawButtons();
 
   // live prices: redraw the candles in place (indicators catch up when a new candle opens)
-  const setCandles = () => cs.setData([...c.map(candleRow), ...ws]);
-  VIEW = { main, showRecent, setCandles, destroy() { ro.disconnect(); layer.destroy(); for (const a of charts) a.chart.remove(); } };
+  const setCandles = () => { cs.setData([...c.map(candleRow), ...ws]); askOvl(); };
+  const flowUpdate = () => { for (const f of flowHooks) f(); updateLegends(); askOvl(); };
+  VIEW = { main, showRecent, setCandles, flowUpdate, destroy() { ro.disconnect(); if (ovlQ) cancelAnimationFrame(ovlQ); layer.destroy(); for (const a of charts) a.chart.remove(); } };
+  ensureFlow();
   drawReads(reads);
   $("note").textContent = `${DATA.source} ${c.length} candles. ${STEP[tf] < 86400 && DATA.kind === "stock" ? "Times are New York time." : DATA.kind === "crypto" && STEP[tf] < 86400 ? "Times are UTC." : ""}`;
+}
+
+
+// ------------------------------------------------------------------ ATAS-style drawing helpers
+const sbig = x => x === null || x === undefined || !isFinite(x) ? "–" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${big(Math.abs(x))}`;
+// shade between two lines (arrays per candle, null = gap), only over the candles on screen
+function fillBetween(g, A, B, color) {
+  const { ctx } = g, a = Math.max(0, Math.floor(g.from) - 1), b = Math.min(A.length - 1, Math.ceil(g.to) + 1);
+  let seg = [];
+  const flush = () => {
+    if (seg.length > 1) {
+      ctx.beginPath();
+      seg.forEach(([x, ya], k) => k ? ctx.lineTo(x, ya) : ctx.moveTo(x, ya));
+      for (let k = seg.length - 1; k >= 0; k--) ctx.lineTo(seg[k][0], seg[k][2]);
+      ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+    }
+    seg = [];
+  };
+  for (let i = a; i <= b; i++) {
+    const va = A[i], vb = B[i];
+    if (va == null || vb == null) { flush(); continue; }
+    const x = g.X(i), ya = g.Y(va), yb = g.Y(vb);
+    if (x === null || ya === null || yb === null) { flush(); continue; }
+    seg.push([x, ya, yb]);
+  }
+  flush();
+}
+// one volume profile (vp-lib's buildProfile): rows from x0 to the right (or leftwards from x0 when fromRight), up to maxW
+// wide; the point of control as a grey line out to xPoc, the value area's edges dashed
+function drawProfile(g, pf, x0, maxW, fromRight, xPoc) {
+  if (!pf || !(maxW > 2)) return;
+  const { ctx } = g, top = Math.max(...pf.vol);
+  if (!(top > 0)) return;
+  const [va0, va1] = pf.vaRows;
+  for (let k = 0; k < pf.rows; k++) {
+    if (!pf.vol[k]) continue;
+    const y0 = g.Y(pf.lo + (k + 1) * pf.step), y1 = g.Y(pf.lo + k * pf.step);
+    if (y0 === null || y1 === null) continue;
+    const len = pf.vol[k] / top * maxW, hgt = Math.max(1, y1 - y0 - (y1 - y0 > 3 ? 1 : 0));
+    ctx.fillStyle = k === pf.pocRow ? "rgba(147,197,253,.78)" : k >= va0 && k <= va1 ? "rgba(59,130,246,.46)" : "rgba(59,130,246,.22)";
+    ctx.fillRect(fromRight ? x0 - len : x0, y0, len, hgt);
+  }
+  const line = (p, x1, dash, col, w) => { const y = g.Y(p); if (y === null) return; ctx.beginPath(); ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.moveTo(fromRight ? x0 - maxW : x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.setLineDash([]); };
+  line(pf.poc, fromRight ? x0 : Math.max(xPoc, x0 + maxW), [], "rgba(190,196,204,.75)", 1.5);
+  for (const p of [pf.vah, pf.val]) line(p, fromRight ? x0 : x0 + maxW, [4, 3], "rgba(96,165,250,.6)", 1);
+}
+// a time (same clock as the candles, seconds) -> fractional position on the chart (candle i is centred on i)
+function timeToLogical(c, step) {
+  return t => {
+    if (!c.length || t < c[0].time) return null;
+    let lo = 0, hi = c.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (c[m].time <= t) lo = m; else hi = m - 1; }
+    const f = (t - c[lo].time) / step;
+    return f > 1.5 ? null : lo - 0.5 + Math.min(f, 0.999);
+  };
+}
+
+// ------------------------------------------------------------------ order flow (CVD, big trades)
+// Every SIP trade of the chart's last day, split into buy/sell by the data server's ?of= endpoint (worker/trendlines-worker.js):
+// the day is cut into 20-minute stretches loaded six at a time (each one page by page), then, while the market is open,
+// the new trades every 5 seconds. FLOW.m: {minute: [buyAt, sellAt, buyIn, sellIn, volume]}, FLOW.big: [[t, price, size, side]].
+let FLOW = null;
+const flowWanted = () => DATA && DATA.kind === "stock" && !DATA.fallback && STEP[S.tf] < 86400 && S.on.some(id => DEF[id]?.flow);
+function flowStatus() {
+  if (!FLOW || FLOW.sym !== DATA?.sym) return flowWanted() ? "Loading order flow…" : "";
+  if (FLOW.err) return `Order flow: ${FLOW.err}`;
+  if (!FLOW.done) return `Loading order flow… ${Math.round(FLOW.prog * 100)}%`;
+  return "";
+}
+function flowStop() { if (FLOW) FLOW.dead = true; clearTimeout(FLOW?.timer); }
+function ensureFlow() {
+  if (!flowWanted()) return;
+  const c = DATA.frames[S.tf], day = Math.floor(c[c.length - 1].time / 86400);
+  const key = `${DATA.sym}|${day}|${DATA.ext ? 1 : 0}`;
+  if (FLOW && FLOW.key === key && !FLOW.dead) return;
+  flowStop();
+  // New York wall clock -> UTC: the offset now (same day, so the same daylight-saving state)
+  const off = Math.round((nyNow() - Date.now() / 1000) / 900) * 900;
+  const startWall = day * 86400 + (DATA.ext ? 240 : 570) * 60, endWall = day * 86400 + (DATA.ext ? 1200 : 960) * 60;
+  const from = (startWall - off) * 1000, end = Math.min(Date.now(), (endWall - off) * 1000);
+  const F = FLOW = { key, sym: DATA.sym, m: {}, big: [], done: false, prog: 0, err: null, dead: false, timer: 0, cursor: end, endAll: (endWall - off) * 1000 };
+  const base = API.replace(/\/$/, ""), BIG = 100000;
+  const add = js => {
+    for (const k in js.m) { const r = js.m[k], a = F.m[k] || (F.m[k] = [0, 0, 0, 0, 0]); for (let j = 0; j < 5; j++) a[j] += r[j]; }
+    for (const b of js.big) F.big.push(b);
+  };
+  // one stretch, page by page; a too-heavy page (the Worker's CPU limit) is retried smaller
+  const stretch = async (a, b) => {
+    let pt = "", lim = 4000;
+    for (let guard = 0; guard < 2000 && !F.dead; guard++) {
+      const u = `${base}/?of=${encodeURIComponent(F.sym)}&from=${a}&to=${b}&lim=${lim}&big=${BIG}${pt ? `&pt=${encodeURIComponent(pt)}` : ""}`;
+      let js = null, err = null;
+      for (let tries = 0; tries < 4 && !F.dead; tries++) {
+        try {
+          const r = await fetch(u.replace(/lim=\d+/, `lim=${lim}`));
+          js = await r.json().catch(() => null);
+          if (r.ok && js && !js.error) break;
+          err = js?.error || `HTTP ${r.status}`; js = null;
+          if (r.status === 400) break;
+        } catch (e) { err = e.message || String(e); }
+        lim = Math.max(500, Math.floor(lim / 2));
+        await new Promise(ok => setTimeout(ok, 600 * (tries + 1)));
+      }
+      if (F.dead) return;
+      if (!js) throw new Error(/only S&P|No ticker/.test(err || "") ? "the data server needs its update (it deploys by itself in a minute or two)" : err || "no answer");
+      add(js);
+      if (!js.pt) return;
+      pt = js.pt;
+    }
+  };
+  let painted = 0;
+  const repaint = (force) => { if (F.dead || FLOW !== F) return; const t = Date.now(); if (!force && t - painted < 900) return; painted = t; VIEW?.flowUpdate?.(); };
+  (async () => {
+    const parts = [];
+    for (let a = from; a < end; a += 20 * 60e3) parts.push([a, Math.min(end, a + 20 * 60e3) - 1]);
+    let i = 0, finished = 0;
+    const worker = async () => { while (i < parts.length && !F.dead) { const [a, b] = parts[i++]; await stretch(a, b); finished++; F.prog = finished / parts.length; repaint(); } };
+    try { await Promise.all(Array.from({ length: Math.min(6, parts.length) }, worker)); }
+    catch (e) { if (!F.dead) { F.err = e.message || String(e); F.done = true; repaint(true); } return; }
+    if (F.dead) return;
+    F.done = true;
+    if (DATA?.sym === F.sym) render(true);           // the full readings now that the day is in
+    // live: the newest trades every 5 seconds until the session ends
+    const poll = async () => {
+      if (F.dead || FLOW !== F) return;
+      const now = Date.now() - 1500;
+      if (!document.hidden && now > F.cursor + 1000 && F.cursor < F.endAll) {
+        const b = Math.min(now, F.endAll);
+        try { await stretch(F.cursor, b - 1); F.cursor = b; repaint(true); } catch {}
+      }
+      if (F.cursor < F.endAll) F.timer = setTimeout(poll, 5000);
+    };
+    F.timer = setTimeout(poll, 5000);
+  })();
 }
 
 // ------------------------------------------------------------------ live prices
