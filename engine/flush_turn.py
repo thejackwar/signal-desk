@@ -1,0 +1,214 @@
+"""Giacomo's setup: the opening flush and the CVD turn (one stock, one date range, 1-minute bars, full day).
+
+LONG (short = the same upside down)
+  Flush   from the 09:30 open the price falls at least 0.5% to a session low, and CVD falls with it: CVD's low so
+          far is below zero and comes within 5 minutes of the price low.
+  Turn    between 09:35 and 10:00 (the first 30 minutes): CVD has come back up by at least 25% of its fall
+          (from 0 to its low) and is higher than 3 minutes ago, and the price closes above the highs of the
+          previous 3 minutes. Entry at that 1-minute close. One trade per day (the first setup, long or short).
+  Stop    one tick under the flush low.
+  Levels  previous day high, low and close, half gap (midpoint of yesterday's close and today's open),
+          previous day volume profile POC, value area high and low (70% of volume), VWAP and its +-1 and
+          +-2 standard deviation bands.
+  Exit    1) at a level: the price reaches a level above the entry, bounces (closes back under it within 3
+             minutes) and CVD is falling (lower than 3 minutes before) -> out at that close;
+          2) otherwise let it run until the price stops rising: a finished 5-minute candle closes under the
+             low of the 5-minute candle before it -> out at that close;
+          3) the stop; 4) 15:55 at the latest (never overnight). No costs.
+
+    python engine/flush_turn.py MU 2026-10-28 2026-11-27     # needs ALPACA_KEY_ID / ALPACA_SECRET_KEY
+Writes research/vwapcvd/flush_<SYM>.json (not the website).
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vwap_cvd as V  # noqa: E402
+
+DROP = 0.005
+CVD_BACK = 0.25
+NEAR = 5
+TOL = 0.0005
+EOD = 955
+
+
+def profile(bars: list[tuple]) -> dict:
+    """Previous day volume profile: POC, value area high / low (70%)."""
+    if not bars:
+        return {}
+    px = bars[-1][4]
+    step = max(0.01, round(px * 0.0005, 2))
+    vol: dict[int, float] = {}
+    for m, o, h, l, c, v, vw in bars:
+        k = round(vw / step)
+        vol[k] = vol.get(k, 0) + v
+    keys = sorted(vol)
+    poc = max(keys, key=lambda k: vol[k])
+    total, inside = sum(vol.values()), vol[poc]
+    lo = hi = keys.index(poc)
+    while inside < 0.7 * total and (lo > 0 or hi < len(keys) - 1):
+        up = vol[keys[hi + 1]] if hi < len(keys) - 1 else -1
+        dn = vol[keys[lo - 1]] if lo > 0 else -1
+        if up >= dn:
+            hi += 1
+            inside += up
+        else:
+            lo -= 1
+            inside += dn
+    return {"POC": poc * step, "VAH": keys[hi] * step, "VAL": keys[lo] * step}
+
+
+def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple]) -> dict:
+    n = len(bb)
+    mins = [b[0] for b in bb]
+    cum, cv = 0.0, []
+    for m in mins:
+        cum += cvd_d.get(m, 0.0)
+        cv.append(cum)
+    pv = vol = pv2 = 0.0
+    vwap, sd = [], []
+    for m, o, h, l, c, v, vw in bb:
+        pv += vw * v
+        vol += v
+        pv2 += vw * vw * v
+        mu = pv / vol
+        vwap.append(mu)
+        sd.append(math.sqrt(max(0.0, pv2 / vol - mu * mu)))
+    op = bb[0][1]
+    static = {}
+    if prev:
+        pc = prev[-1][4]
+        static = {"Prev high": max(b[2] for b in prev), "Prev low": min(b[3] for b in prev), "Prev close": pc,
+                  "Half gap": (pc + op) / 2, **{f"Prev {k}": v for k, v in profile(prev).items()}}
+
+    def levels(i):
+        lv = dict(static)
+        lv.update({"VWAP": vwap[i], "VWAP +1sd": vwap[i] + sd[i], "VWAP +2sd": vwap[i] + 2 * sd[i],
+                   "VWAP -1sd": vwap[i] - sd[i], "VWAP -2sd": vwap[i] - 2 * sd[i]})
+        return lv
+
+    # ---------------------------------------------------------------- entry
+    sig = None
+    lo_i = hi_i = 0
+    for i in range(1, n):
+        m = mins[i]
+        if m >= 600:
+            break
+        if bb[i - 1][3] < bb[lo_i][3]:
+            lo_i = i - 1
+        if bb[i - 1][2] > bb[hi_i][2]:
+            hi_i = i - 1
+        if m < 574 or i < 4:
+            continue
+        cmin_i = min(range(i), key=lambda k: cv[k])
+        cmax_i = max(range(i), key=lambda k: cv[k])
+        c = bb[i][4]
+        # long: flush down with CVD, then the turn
+        L = bb[lo_i][3]
+        if (op - L) / op >= DROP and cv[cmin_i] < 0 and abs(mins[cmin_i] - mins[lo_i]) <= NEAR and i > lo_i:
+            back = cv[i] - cv[cmin_i]
+            if back >= CVD_BACK * -cv[cmin_i] and cv[i] > cv[i - 3] and c > max(b[2] for b in bb[i - 3:i]):
+                sig = {"side": 1, "i": i, "entry": c, "stop": L * (1 - V.TICK), "flush_m": mins[lo_i]}
+                break
+        H = bb[hi_i][2]
+        if (H - op) / op >= DROP and cv[cmax_i] > 0 and abs(mins[cmax_i] - mins[hi_i]) <= NEAR and i > hi_i:
+            back = cv[cmax_i] - cv[i]
+            if back >= CVD_BACK * cv[cmax_i] and cv[i] < cv[i - 3] and c < min(b[3] for b in bb[i - 3:i]):
+                sig = {"side": -1, "i": i, "entry": c, "stop": H * (1 + V.TICK), "flush_m": mins[hi_i]}
+                break
+    out = {"static": static}
+    if not sig:
+        return {**out, "trade": None, "vwap": vwap, "sd": sd, "cvd": cv}
+
+    # ---------------------------------------------------------------- exit
+    side, e, st, i0 = sig["side"], sig["entry"], sig["stop"], sig["i"]
+    touched: dict[str, int] = {}
+    passed: set[str] = set()
+    ex = None
+    for i in range(i0 + 1, n):
+        m, o, h, l, c, v, vw = bb[i]
+        if m >= EOD:
+            ex = (i, o, "15:55 close")
+            break
+        if (l <= st) if side > 0 else (h >= st):
+            ex = (i, (o if (o < st if side > 0 else o > st) else st), "stop")
+            break
+        for name, lv in levels(i).items():
+            if name in passed or (side > 0 and lv <= e * (1 + 0.001)) or (side < 0 and lv >= e * (1 - 0.001)):
+                continue
+            reach = h >= lv * (1 - TOL) if side > 0 else l <= lv * (1 + TOL)
+            if reach and name not in touched:
+                touched[name] = i
+            if name in touched:
+                if i - touched[name] > 3:
+                    passed.add(name)                       # it went through: no longer a level for this trade
+                    continue
+                back = c < lv * (1 - TOL) if side > 0 else c > lv * (1 + TOL)
+                cvd_turn = cv[i] < cv[i - 3] if side > 0 else cv[i] > cv[i - 3]
+                if back and cvd_turn:
+                    ex = (i, c, f"rejected at {name}")
+                    break
+        if ex:
+            break
+        if (m - 570) % 5 == 4 and m - mins[i0] >= 9:          # a 5-minute candle just finished
+            k = (m - 570) // 5
+            cur = [b for b in bb if (b[0] - 570) // 5 == k]
+            prv = [b for b in bb if (b[0] - 570) // 5 == k - 1]
+            if cur and prv:
+                if side > 0 and cur[-1][4] < min(b[3] for b in prv):
+                    ex = (i, c, "price stopped rising")
+                    break
+                if side < 0 and cur[-1][4] > max(b[2] for b in prv):
+                    ex = (i, c, "price stopped falling")
+                    break
+    if not ex:
+        ex = (n - 1, bb[-1][4], "close")
+    xi, xp, why = ex
+    pct = side * (xp / e - 1) * 100
+    trade = {"side": side, "entry_m": mins[i0], "entry": e, "stop": st, "flush_m": sig["flush_m"],
+             "exit_m": mins[xi], "exit": xp, "why": why, "pct": round(pct, 3),
+             "r": round(side * (xp - e) / abs(e - st), 2)}
+    return {**out, "trade": trade, "vwap": vwap, "sd": sd, "cvd": cv}
+
+
+def _cvd(job):
+    s, d = job
+    return d, V.day_cvd(s, d, "16:00")
+
+
+def main(sym: str, d0: str, d1: str) -> None:
+    days = V.trading_days()
+    win = [d for d in days if d0 <= d <= d1]
+    prev_of = {d: days[days.index(d) - 1] for d in win}
+    with ProcessPoolExecutor(max_workers=11) as pool:
+        cvds = dict(pool.map(_cvd, [(sym, d) for d in win]))
+    out = []
+    for d in win:
+        bb = V.day_bars([sym], d).get(sym, [])
+        prev = V.day_bars([sym], prev_of[d]).get(sym, [])
+        if len(bb) < 60:
+            continue
+        r = run_day(bb, cvds[d], prev)
+        t = r["trade"]
+        last = min(len(bb), (bb.index(next(b for b in bb if b[0] == t["exit_m"])) + 25) if t else 120)
+        last = max(last, 120)
+        out.append({"d": d, "static": {k: round(v, 3) for k, v in r["static"].items()}, "trade": t,
+                    "bars": [[b[0], b[1], b[2], b[3], b[4]] for b in bb[:last]],
+                    "vwap": [round(x, 3) for x in r["vwap"][:last]], "sd": [round(x, 3) for x in r["sd"][:last]],
+                    "cvd": [round(x) for x in r["cvd"][:last]]})
+        print(f"  {d}: " + (f"{'LONG' if t['side'] > 0 else 'SHORT'} {t['entry_m'] // 60}:{t['entry_m'] % 60:02d} "
+                            f"-> {t['exit_m'] // 60}:{t['exit_m'] % 60:02d} {t['pct']:+.2f}% ({t['why']})" if t
+                            else "no setup"), flush=True)
+    (V.OUT_DIR / f"flush_{sym}.json").write_text(json.dumps(out, separators=(",", ":")))
+    tr = [x["trade"] for x in out if x["trade"]]
+    if tr:
+        print(f"{len(tr)} trades, {sum(t['pct'] > 0 for t in tr)} winners, total {sum(t['pct'] for t in tr):+.2f}%")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], sys.argv[3])

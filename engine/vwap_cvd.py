@@ -196,10 +196,10 @@ def _sec(t: str) -> int:
     return ((int(t[11:13]) * 60 + int(t[14:16])) * 60 + int(t[17:19])) * 1_000_000_000 + int((frac + "000000000")[:9] or 0)
 
 
-def day_cvd(sym: str, d: str) -> dict[int, float]:
+def day_cvd(sym: str, d: str, end_hm: str = "11:30") -> dict[int, float]:
     """Per minute 09:30-11:30: volume at/above the ask - volume at/below the bid (NBBO when the trade printed),
     every venue, auction/odd prints left out. Matches ATAS on dxFeed (see the module notes)."""
-    start, end = utc(d, "09:30"), utc(d, "11:30")
+    start, end = utc(d, "09:30"), utc(d, end_hm)
     u = datetime.fromisoformat(start.replace("Z", "+00:00"))
     off = u.hour * 60 + u.minute - 570                                                 # UTC minus NY, in minutes
     qt, qb, qa = array("q"), array("d"), array("d")
