@@ -2146,6 +2146,16 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
 .tm .trdlv div { display: flex; gap: 6px; align-items: center; }
 .tm .trdlv i { width: 12px; height: 2px; border-radius: 1px; flex: none; }
 .tm .tr.al.on { background: color-mix(in srgb, var(--tc) 14%, transparent); }
+/* market switcher: segmented row with line icons, each market in its own colour */
+.mswitch .mi svg { width: 16px; height: 16px; display: block; }
+.mswitch button[data-m="stocks"] { --mc: #4D8DFF; } .mswitch button[data-m="crypto"] { --mc: #FB923C; } .mswitch button[data-m="commodities"] { --mc: #40C8C8; }
+.side .mswitch { flex-direction: row; background: var(--surface); border: 1px solid var(--line); padding: 4px; border-radius: 12px; gap: 2px; }
+.side .mswitch button { flex-direction: column; justify-content: center; gap: 5px; padding: 9px 2px 8px; font-size: 11.5px; font-weight: 500; color: var(--muted); border-radius: 9px; }
+.side .mswitch button .mi svg { width: 18px; height: 18px; }
+.side .mswitch button[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); box-shadow: inset 0 -2px 0 var(--mc); }
+.side .mswitch button[aria-pressed="true"] .mi { color: var(--mc); }
+.side .usw { gap: 16px; margin: 0 10px 18px; } .side .usw button { flex: 0 0 auto; border: 0; padding: 4px 0; border-radius: 0; background: none; color: var(--faint); }
+.side .usw button[aria-pressed="true"] { color: var(--fg); background: none; box-shadow: inset 0 -2px 0 var(--amber); }
 </style>
 </head>
 <body>
@@ -10436,8 +10446,13 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     const fd = c.feed;
     document.getElementById("sidefoot").innerHTML = (fd ? `<b>${esc(fd.universe)}</b> · ${fd.tickers} ${MK[m].noun}<br>Close of ${fmtDate(fd.as_of, { day: "numeric", month: "short", year: "numeric" })}` : "");
   }
-  const switchHtml = () => [["stocks", "📈", "Stocks"], ["crypto", "🪙", "Crypto"], ["commodities", "🛢️", "Commodities"]].map(([m, ic, t]) =>
-    `<button data-market="${m}" aria-pressed="${S.market === m}"><span aria-hidden="true">${ic}</span>${t}</button>`).join("");
+  const MKT_ICON = {
+    stocks: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    crypto: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5m0-8v8m1.5-9.5V8m0 8v1.5m2-11V8m0 8v1.5"/>',
+    commodities: '<path d="M12 3.5s6 6.6 6 10.5a6 6 0 0 1-12 0c0-3.9 6-10.5 6-10.5Z"/>'
+  };
+  const switchHtml = () => [["stocks", "Stocks"], ["crypto", "Crypto"], ["commodities", "Commodities"]].map(([m, t]) =>
+    `<button data-market="${m}" data-m="${m}" aria-pressed="${S.market === m}"><span class="mi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${MKT_ICON[m]}</svg></span><span class="ml">${t}</span></button>`).join("");
   // S&P 100 / S&P 500, shown under the market switch while Stocks is picked
   const uniHtml = () => S.market !== "stocks" ? "" : `<div class="usw" role="group" aria-label="Stock list">${[["sp100", "S&amp;P 100"], ["sp500", "S&amp;P 500"]].map(([u, t]) =>
     `<button type="button" data-universe="${u}" aria-pressed="${uni() === u}">${t}</button>`).join("")}</div>`;
