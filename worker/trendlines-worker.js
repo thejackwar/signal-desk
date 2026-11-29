@@ -4,7 +4,7 @@
 // Each bar is [t, open, high, low, close]; t = New York wall-clock time written as if UTC (seconds).
 // W/D bars carry their New York date at 00:00. Intraday bars: regular hours only (9:30-16:00), or with
 // &hours=all the extended session too (pre-market 4:00-9:30 and after-hours 16:00-20:00 New York).
-// Data exactly as trendlines.py loads it (feed=sip, adjustment=all, end = now - 16 min).
+// Data exactly as trendlines.py loads it (feed=sip, adjustment=all, end = now (real time on Algo Trader Plus)).
 //
 // Crypto: GET /?symbol=BTC-USD (also BTC, BTCUSD, BTC/USD)  ->  { symbol, market: "crypto", source, end,
 // frames: { W, D, "4H", "1H", "30m", "15m", "5m" } }. Crypto trades around the clock, so every timeframe
@@ -15,13 +15,13 @@
 // Options (for docs/options.html): GET /?options=AAPL  ->  { symbol, spot, end, expirations: [...],
 // chain: [[expiry, "C"|"P", strike, bid, ask, iv, delta, gamma, theta, vega], ...] }
 // The next four monthly expiries (third Fridays), strikes within 35% of the price, from Alpaca's
-// option snapshots (feed=indicative, the free one). Cached for a minute.
+// option snapshots (feed=opra, real time on Algo Trader Plus). Cached for a minute.
 //
 // Volume profile (for docs/volumeprofile.html): GET /?vp=AAPL&range=1|5|20|60|250&hours=rth|all -> intraday bars
 // with volume for the last `range` sessions (see volumeBars below).
 //
 // Live quotes (for the Terminal): GET /?quotes=stocks | crypto  ->  { source, at, q: { TICKER: [price, prevClose, changePct, time] } }
-// Stocks: Alpaca snapshots on the free IEX feed (real time, IEX trades only). Coins: Binance 24h tickers, Kraken for XMR.
+// Stocks: Alpaca snapshots on the SIP feed (real time, all US exchanges; Algo Trader Plus). Coins: Binance 24h tickers, Kraken for XMR.
 // Cached for 15 seconds.
 //
 // Volume screener (for the Terminal's VOLS panel):
@@ -56,6 +56,8 @@ const TICKERS = new Set(("SPY AAPL ABBV ABT ACN ADBE AIG AMD AMGN AMT AMZN AVGO 
 // The rest of the S&P 500 (the site's S&P 500 option), rewritten by engine/sp500_list.py each month.
 // After it changes, paste this Worker again (worker/README.md).
 // SP500-START
+// Alpaca Algo Trader Plus (since 29 Nov 2026): SIP data is real time, so no 16-minute lag any more.
+const LAG = 0;
 const SP500 = new Set("A AAPL ABBV ABNB ABT ACGL ACN ADBE ADI ADM ADP ADSK AEE AEP AES AFL AIG AIZ AJG AKAM ALB ALGN ALL ALLE AMAT AMCR AMD AME AMGN AMP AMT AMZN ANET AON AOS APA APD APH APO APP APTV ARE ARES ATO AVGO AVY AWK AXON AXP AZO BA BAC BALL BAX BBY BDX BE BEN BF-B BG BIIB BK BKNG BKR BLK BMY BNY BR BRK-B BRO BSX BX BXP C CAH CARR CASY CAT CB CBOE CBRE CCI CCL CDNS CDW CEG CF CFG CHD CHRW CHTR CI CIEN CINF CL CLX CMCSA CME CMG CMI CMS CNC CNP COF COHR COIN COO COP COR COST CPAY CPRT CPT CRH CRL CRM CRWD CSCO CSGP CSX CTAS CTSH CVNA CVS CVX D DAL DASH DD DDOG DE DECK DELL DG DGX DHI DHR DIS DLR DLTR DOC DOV DOW DPZ DRI DTE DUK DVA DVN DXCM EBAY ECHO ECL ED EFX EG EIX EL ELV EME EMR EOG EQIX EQT ERIE ES ESS ETN ETR EVRG EW EXC EXE EXPD EXPE EXR F FANG FAST FCX FDS FDX FDXF FE FERG FFIV FICO FIS FISV FITB FIX FLEX FOX FOXA FRT FSLR FTNT FTV GD GDDY GE GEHC GEN GEV GILD GIS GL GLW GM GNRC GOOG GOOGL GPC GPN GRMN GS GWW HAL HAS HBAN HCA HD HIG HII HLT HON HONA HOOD HPE HPQ HRL HSIC HST HSY HUBB HUM HWM IBKR IBM ICE IDXX IEX IFF ILMN INCY INTC INTU INVH IP IQV IR IRM ISRG IT ITW IVZ J JBHT JBL JCI JKHY JNJ JPM KDP KEY KEYS KHC KIM KKR KLAC KMB KMI KO KR L LDOS LEN LH LHX LII LIN LITE LLY LMT LNT LOW LRCX LULU LUV LVS LYB LYV MA MAA MAR MAS MCD MCHP MCK MCO MDLZ MDT MET META MGM MKC MLM MMM MNST MO MOS MPC MPWR MRK MRNA MRSH MRVL MS MSCI MSFT MSI MTB MTD MU NCLH NDAQ NDSN NEE NEM NFLX NI NKE NOC NOW NRG NSC NTAP NTRS NUE NVDA NVR NWS NWSA NXPI O ODFL OKE OKTA OMC ON ORCL ORLY OTIS OXY P PANW PAYX PCAR PCG PEG PEP PFE PFG PG PGR PH PHM PKG PLD PLTR PM PNC PNR PNW PODD PPG PPL PRU PSA PSX PTC PWR PYPL Q QCOM RCL RDDT REG REGN RF RJF RL RMD ROK ROL ROP ROST RSG RTX RVTY SBAC SBUX SCHW SHW SJM SKYD SLB SMCI SNA SNDK SNPS SO SOLV SPG SPGI SRE STE STLD STT STX STZ SW SWK SWKS SYF SYK SYY T TDG TDY TECH TEL TER TFC TGT TJX TKO TMO TMUS TPL TPR TRGP TRMB TROW TRV TSCO TSLA TSN TT TTWO TWLO TXN TXT TYL UAL UBER UDR UHS ULTA UNH UNP UPS URI USB V VEEV VICI VLO VLTO VMC VMRK VRSK VRSN VRT VRTX VST VTR VTRS VYLR VZ WAB WAT WDAY WDC WEC WELL WFC WM WMB WMT WRB WSM WST WTW WY WYNN XEL XOM XYL XYZ YUM ZBH ZBRA ZTS".split(" "));
 // SP500-END
 const isStock = sym => TICKERS.has(sym) || SP500.has(sym);
@@ -284,7 +286,7 @@ export default {
     const key = new Request(`https://trendlines.cache/${sym}${ext ? "/ext" : ""}`);
     if (cache) { const hit = await cache.match(key); if (hit) return hit; }
 
-    const end = Date.now() - 16 * 60e3;                    // free plan: SIP data 15+ minutes old
+    const end = Date.now() - LAG;                    // Algo Trader Plus: real-time SIP
     const alpacaSym = sym.replace(/-/g, ".");              // BRK-B -> BRK.B
     try {
       const names = Object.keys(SERIES);
@@ -350,8 +352,8 @@ async function options(raw, env, ctx) {
   const headers = { "APCA-API-KEY-ID": env.ALPACA_KEY_ID, "APCA-API-SECRET-KEY": env.ALPACA_SECRET_KEY };
   const aSym = sym.replace(/-/g, ".");
   try {
-    // price: the latest trade on IEX (free), or the last daily close
-    const sr = await fetch(`https://data.alpaca.markets/v2/stocks/${encodeURIComponent(aSym)}/snapshot?feed=iex`, { headers });
+    // price: the latest trade (SIP, all exchanges), or the last daily close
+    const sr = await fetch(`https://data.alpaca.markets/v2/stocks/${encodeURIComponent(aSym)}/snapshot?feed=sip`, { headers });
     if (!sr.ok) throw new Error(`Alpaca price: HTTP ${sr.status}`);
     const sj = await sr.json();
     const spot = sj.latestTrade?.p || sj.dailyBar?.c || sj.prevDailyBar?.c;
@@ -360,7 +362,7 @@ async function options(raw, env, ctx) {
     const rows = [];
     await Promise.all(exps.map(async f => {
       // a holiday Friday (Good Friday) moves the expiry to Thursday: look at both days
-      const params = new URLSearchParams({ feed: "indicative", limit: "1000",
+      const params = new URLSearchParams({ feed: "opra", limit: "1000",
         expiration_date_gte: iso(new Date(f.getTime() - DAY)), expiration_date_lte: iso(f),
         strike_price_gte: (spot * 0.65).toFixed(2), strike_price_lte: (spot * 1.35).toFixed(2) });
       for (let page = 0; page < 6; page++) {
@@ -392,7 +394,7 @@ async function options(raw, env, ctx) {
 
 // ------------------------------------------------------------------ volume profile (docs/volumeprofile.html)
 // GET /?vp=AAPL&range=5&hours=rth  ->  { symbol, market, range, tf, hours, unit, end, sessions, bars }
-// bars: [t, open, high, low, close, volume]. Stocks: full-market (SIP) bars, 15+ minutes old (free plan),
+// bars: [t, open, high, low, close, volume]. Stocks: full-market (SIP) bars, real time,
 // t = New York wall-clock as if UTC; hours=rth keeps 9:30-16:00, hours=all keeps 4:00-20:00. The last `range`
 // trading sessions. Crypto: Binance coin/USDT bars with their USDT volume (Kraken coin/USD as a fallback,
 // volume in coins), t = UTC, the last `range` days. sessions = the dates covered (New York / UTC).
@@ -439,7 +441,7 @@ async function volumeBars(q, env, ctx) {
       out = { symbol: name, market: "crypto", source, range, tf: bmin, hours: "24h", unit,
         end: new Date((bars[bars.length - 1][0] + bmin * 60) * 1000).toISOString(), sessions, bars };
     } else {
-      const end = Date.now() - 16 * 60e3;                      // free plan: SIP data 15+ minutes old
+      const end = Date.now() - LAG;                      // Algo Trader Plus: real-time SIP
       const days = Math.ceil(range * 7 / 5) + 6;               // calendar days that hold `range` sessions
       const raw = await fetchSeries(sym.replace(/-/g, "."), atf, end - days * DAY, end, env);
       const lo = hours === "rth" ? 570 : 240, hi = hours === "rth" ? 960 : 1200;
@@ -500,7 +502,7 @@ async function volScan(list, env, ctx) {
   if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit; }
   try {
     const syms = [...new Set([...TICKERS, ...(which === "sp500" ? SP500 : [])])].filter(x => x !== "SPY");
-    const end = Date.now() - 16 * 60e3, start = end - 60 * DAY;
+    const end = Date.now() - LAG, start = end - 60 * DAY;
     const chunks = []; for (let i = 0; i < syms.length; i += 100) chunks.push(syms.slice(i, i + 100));
     const all = {};
     for (let i = 0; i < chunks.length; i += 3) {
@@ -549,7 +551,7 @@ async function gridBars(q, env, ctx) {
   if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit; }
   const [atf, days, rth, keep] = GRID_TF[tf];
   try {
-    const end = Date.now() - 16 * 60e3;
+    const end = Date.now() - LAG;
     const start = days ? end - days * DAY : Date.UTC(new Date(end).getUTCFullYear(), 0, 1) - 5 * DAY;
     const raw = await fetchMulti(syms, atf, start, end, env);
     const year = String(new Date(end).getUTCFullYear());
@@ -610,7 +612,7 @@ async function stockQuotes(syms, env) {
   const list = syms.map(s => s.replace(/-/g, "."));
   const out = {};
   for (let i = 0; i < list.length; i += 100) {
-    const r = await fetch(`https://data.alpaca.markets/v2/stocks/snapshots?symbols=${encodeURIComponent(list.slice(i, i + 100).join(","))}&feed=iex`, { headers });
+    const r = await fetch(`https://data.alpaca.markets/v2/stocks/snapshots?symbols=${encodeURIComponent(list.slice(i, i + 100).join(","))}&feed=sip`, { headers });
     if (!r.ok) throw new Error(`Alpaca ${r.status}`);
     const d = await r.json();
     for (const [k, v] of Object.entries(d || {})) {
@@ -656,7 +658,7 @@ async function quotes(kind, env, ctx) {
   try {
     if (kind !== "crypto" && (!env.ALPACA_KEY_ID || !env.ALPACA_SECRET_KEY)) return json({ error: "The Alpaca keys are not set on the Worker." }, 500);
     const q = kind === "crypto" ? await coinQuotes([...COINS]) : await stockQuotes(kind === "sp500" ? [...new Set([...TICKERS, ...SP500])] : [...TICKERS], env);
-    const res = json({ source: kind === "crypto" ? "Binance (Kraken for XMR)" : "Alpaca, IEX real-time trades", at: new Date().toISOString(), q }, 200, { "Cache-Control": "max-age=15" });
+    const res = json({ source: kind === "crypto" ? "Binance (Kraken for XMR)" : "Alpaca, real-time trades from all US exchanges (SIP)", at: new Date().toISOString(), q }, 200, { "Cache-Control": "max-age=5" });
     if (cache) ctx?.waitUntil?.(cache.put(key, res.clone()));
     return res;
   } catch (e) {
@@ -740,7 +742,7 @@ async function replayBars(q, env, ctx) {
   const day = (q.get("start") || "").slice(0, 10);
   const start = Date.parse(day + "T00:00:00Z");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isFinite(start)) return json({ error: "Add a start date (start=YYYY-MM-DD)." }, 400);
-  const now = Date.now() - 16 * 60e3;                      // free plan: SIP data 15+ minutes old
+  const now = Date.now() - LAG;                      // Algo Trader Plus: real-time SIP
   if (start > now) return json({ error: "The start date is in the future." }, 400);
   const [back, fwd] = REPLAY[tf];
   const from = Math.max(Date.UTC(2016, 0, 1), start - back * DAY), to = Math.min(now, start + fwd * DAY);

@@ -61,7 +61,7 @@ def alpaca_chain(expiries: list[date], S: float) -> dict | None:
     out = {}
     try:
         for e in sorted(set(expiries)):
-            params = {"feed": "indicative", "expiration_date": e.isoformat(), "limit": "1000",
+            params = {"feed": "opra", "expiration_date": e.isoformat(), "limit": "1000",
                       "strike_price_gte": f"{S * 0.7:.0f}", "strike_price_lte": f"{S * 1.3:.0f}"}
             token = None
             for _ in range(10):

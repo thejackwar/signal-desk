@@ -191,7 +191,7 @@ def fetch_bars(symbols: list[str], start: datetime, end: datetime, feed: str) ->
 
 
 def latest_price(sym: str) -> float | None:
-    js = _get(LATEST, {"symbols": sym, "feed": "iex"})
+    js = _get(LATEST, {"symbols": sym, "feed": "sip"})
     t = (js.get("trades") or {}).get(sym)
     return float(t["p"]) if t else None
 
@@ -358,7 +358,7 @@ def live(now: datetime, demo: bool, force: bool) -> None:
         ny = datetime.fromisoformat(stop_at) + timedelta(minutes=6)
         price = bars[-1]["c"]
     else:
-        bars = fetch_bars([SYMBOL], now - timedelta(days=7), now, "iex")[SYMBOL]
+        bars = fetch_bars([SYMBOL], now - timedelta(days=7), now, "sip")[SYMBOL]   # real time on Algo Trader Plus
         price = latest_price(SYMBOL)
     # only finished bars: a 5-minute bar starting at t is done at t+5
     bars = [b for b in bars if datetime.fromisoformat(b["t"]) + timedelta(minutes=5) <= ny]

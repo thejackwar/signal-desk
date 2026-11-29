@@ -58,12 +58,12 @@ def latest_iex(symbols: list[str]) -> dict[str, tuple[float, datetime]]:
     out = {}
     key, sec = os.environ["ALPACA_KEY_ID"], os.environ["ALPACA_SECRET_KEY"]
     for j in range(0, len(symbols), 200):
-        q = urllib.parse.urlencode({"symbols": ",".join(symbols[j:j + 200]), "feed": "iex"})
+        q = urllib.parse.urlencode({"symbols": ",".join(symbols[j:j + 200]), "feed": "sip"})
         req = urllib.request.Request(f"{LATEST}?{q}", headers={"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": sec})
         try:
             js = json.loads(urllib.request.urlopen(req, timeout=60).read())
         except Exception as e:
-            print(f"  ! IEX latest trades failed: {e}")
+            print(f"  ! SIP latest trades failed: {e}")
             continue
         for s, t in (js.get("trades") or {}).items():
             out[s] = (float(t["p"]), datetime.fromisoformat(t["t"][:19] + "+00:00"))
@@ -82,7 +82,7 @@ def scan(now: datetime, today: str, demo: bool) -> dict:
     daily = {}
     start = utc(now - timedelta(days=50))
     for j in range(0, len(syms), 100):
-        daily.update(fetch(syms[j:j + 100], "1Day", start, utc(now - timedelta(minutes=16))))
+        daily.update(fetch(syms[j:j + 100], "1Day", start, utc(now)))
     ok = {}
     for s, bars in daily.items():
         bars = [b for b in bars if b["t"][:10] < today]
@@ -98,7 +98,7 @@ def scan(now: datetime, today: str, demo: bool) -> dict:
     intr = {}
     names = sorted(ok)
     for j in range(0, len(names), 100):
-        intr.update(fetch(names[j:j + 100], "5Min", utc(t4), utc(now - timedelta(minutes=16))))
+        intr.update(fetch(names[j:j + 100], "5Min", utc(t4), utc(now)))
     live = latest_iex(names)
     picks = []
     for s in names:
@@ -116,9 +116,9 @@ def scan(now: datetime, today: str, demo: bool) -> dict:
                 p900 = b["c"]
         px, src = None, ""
         if s in live and (now - live[s][1]).total_seconds() < 45 * 60:
-            px, src = live[s][0], "IEX live"
+            px, src = live[s][0], "SIP live"
         elif pm:
-            px, src = pm[-1][1]["c"], "SIP 15 min late"
+            px, src = pm[-1][1]["c"], "SIP last 5-min bar"
         if px is None:
             continue
         gain = px / pc - 1

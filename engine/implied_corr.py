@@ -208,7 +208,7 @@ def spot_prices(symbols: list[str]) -> dict[str, float]:
 
 def window_quotes(sym: str, S: float, lo: date, hi: date) -> list[dict]:
     """Every expiry between lo and hi (used for 6 months: stocks list different months that far out)."""
-    p = {"feed": "indicative", "limit": "1000",
+    p = {"feed": "opra", "limit": "1000",
          "strike_price_gte": f"{S * 0.45:.2f}", "strike_price_lte": f"{S * 1.55:.2f}",
          "expiration_date_gte": lo.isoformat(), "expiration_date_lte": hi.isoformat()}
     out = []
@@ -231,7 +231,7 @@ def window_quotes(sym: str, S: float, lo: date, hi: date) -> list[dict]:
 def option_quotes(sym: str, S: float, exp: date) -> list[dict]:
     """[{type, strike, iv}] on one expiry (or the nearest within 3 days: a holiday moves the expiry)."""
     band = 0.40 if (exp - date.today()).days < 120 else 0.55
-    base = {"feed": "indicative", "limit": "1000",
+    base = {"feed": "opra", "limit": "1000",
             "strike_price_gte": f"{S * (1 - band):.2f}", "strike_price_lte": f"{S * (1 + band):.2f}"}
     for params in ({"expiration_date": exp.isoformat()},
                    {"expiration_date_gte": (exp - timedelta(days=3)).isoformat(),

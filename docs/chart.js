@@ -216,7 +216,7 @@ async function getData(sym) {
     const ext = S.ext, payload = await worker(sym, ext);
     const extOn = ext && payload.hours === "all";      // an older data server ignores &hours=all
     return { sym, kind, frames: L.buildFrames(payload), ext: extOn,
-      source: `Alpaca, all US exchanges, ${extOn ? "with pre-market (4:00–9:30) and after-hours (16:00–20:00) candles shown faded" : "regular hours"}, at least 15 minutes old.` };
+      source: `Alpaca, all US exchanges, ${extOn ? "with pre-market (4:00–9:30) and after-hours (16:00–20:00) candles shown faded" : "regular hours"}, real time.` };
   } catch (e) {
     const folder = SP100.has(sym) ? "data/stocks/" : "data/sp500/stocks/";    // the rest of the S&P 500 has its own folder
     const js = await fetchJson(`${folder}${encodeURIComponent(sym)}.json`).catch(() => { throw new Error(`the data server didn't answer (${e.message})`); });
@@ -226,7 +226,7 @@ async function getData(sym) {
 }
 
 // 1-minute candles, fetched only when the 1m timeframe is picked: stocks from the data server's
-// volume-profile endpoint (Alpaca SIP 1-minute bars, the last 5 sessions, regular hours, 15+ minutes old),
+// volume-profile endpoint (Alpaca SIP 1-minute bars, the last 5 sessions, regular hours, real time),
 // coins straight from Binance (the last 1,500 minutes).
 async function load1m(d) {
   if (!d || d.frames["1m"]?.length || d.kind === "commodity" || d.fallback) return d;
@@ -1107,9 +1107,9 @@ function render(keepRange) {
 
 // ------------------------------------------------------------------ live prices
 // Crypto: Binance's live kline stream for the timeframe on screen (every trade). Stocks: the real-time
-// IEX price from the data server every 15 seconds in US hours, applied to the last candle of every
-// timeframe (a new candle opens when its period starts); the full delayed data is reloaded every
-// 5 minutes so intraday candles stay complete. Commodities: daily data only, nothing live.
+// all-exchange (SIP) price from the data server every 5 seconds in US hours, applied to the last candle of
+// every timeframe (a new candle opens when its period starts); the full real-time candles are reloaded
+// every minute so volume and wicks stay exact (Alpaca Algo Trader Plus). Commodities: daily data only, nothing live.
 const KL = { W: "1w", D: "1d", "4H": "4h", "1H": "1h", "30m": "30m", "15m": "15m", "5m": "5m", "1m": "1m" };
 let LIVE = null;                 // {kind, stop(), at: last update ms}
 const nyNow = () => {
@@ -1130,7 +1130,7 @@ function periodStart(ny, tf) {
 function liveBadge() {
   if (!LIVE) return "";
   const fresh = LIVE.at && Date.now() - LIVE.at < (LIVE.kind === "crypto" ? 30e3 : 60e3);
-  return `<span class="live${fresh ? "" : " idle"}" title="${esc(LIVE.kind === "crypto" ? "Live from Binance, every trade" : "Last candle follows the real-time IEX price every 15 seconds; the rest of the chart is Alpaca's full data, 15 minutes delayed")}">${fresh ? "LIVE" : LIVE.kind === "stock" && !usOpen(nyNow(), DATA?.ext) ? "Market closed" : LIVE.kind === "stock" && !usOpen(nyNow()) ? (new Date(nyNow() * 1000).getUTCHours() < 12 ? "Pre-market · 15 min delayed" : "After-hours · 15 min delayed") : "Connecting…"}</span>`;
+  return `<span class="live${fresh ? "" : " idle"}" title="${esc(LIVE.kind === "crypto" ? "Live from Binance, every trade" : "Real time: all US exchanges (Alpaca SIP), last price every 5 seconds, full candles every minute")}">${fresh ? "LIVE" : LIVE.kind === "stock" && !usOpen(nyNow(), DATA?.ext) ? "Market closed" : LIVE.kind === "stock" && !usOpen(nyNow()) ? (new Date(nyNow() * 1000).getUTCHours() < 12 ? "Pre-market" : "After-hours") : "Connecting…"}</span>`;
 }
 let paintQ = false;
 function paint(newCandle) {
@@ -1175,7 +1175,7 @@ function liveStart() {
       const r = await fetch(`${API.replace(/\/$/, "")}/?quotes=${kindQ}`);
       const q = (await r.json())?.q?.[sym];
       if (dead || !q || !DATA || DATA.sym !== sym) return;
-      if (q[3] && Date.now() - Date.parse(q[3]) > 20 * 60e3) { drawTitle(); return; }   // no IEX trade lately (IEX opens 8:00 New York): don't paint an old price
+      if (q[3] && Date.now() - Date.parse(q[3]) > 20 * 60e3) { drawTitle(); return; }   // no trade lately: don't paint an old price
       const p = +q[0], ny = nyNow();
       let fresh = false;
       for (const [tf, c] of Object.entries(DATA.frames)) {
@@ -1190,7 +1190,7 @@ function liveStart() {
       paint(fresh);
     } catch {}
   };
-  // every 5 minutes in US hours: the full (15-minute delayed) candles, so the intraday ones fill in
+  // every minute in US hours: the full real-time candles, so volume and wicks stay exact
   const refresh = async () => {
     if (dead || document.hidden || !usOpen(nyNow(), DATA?.ext) || STEP[S.tf] >= 86400) return;
     try {
@@ -1200,7 +1200,7 @@ function liveStart() {
     } catch {}
   };
   LIVE = { kind: "stock", at: 0, stop() { dead = true; clearInterval(timer); clearInterval(reload); } };
-  timer = setInterval(tick, 15000); reload = setInterval(refresh, 300000);
+  timer = setInterval(tick, 5000); reload = setInterval(refresh, 60000);
   tick();
 }
 

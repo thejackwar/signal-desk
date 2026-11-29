@@ -500,7 +500,7 @@ def main():
     if not args.demo and not (os.environ.get("ALPACA_KEY_ID") and os.environ.get("ALPACA_SECRET_KEY")):
         print("Skipped: add the ALPACA_KEY_ID and ALPACA_SECRET_KEY secrets to the repository (see README).")
         return
-    end = now - dt.timedelta(minutes=16)                 # free Alpaca plan: data at least 15 minutes old
+    end = now                                            # Algo Trader Plus: real-time SIP
     tickers = args.tickers.split(",") if args.tickers else load_tickers()
     print(f"Fetching {len(tickers)} tickers ({'demo' if args.demo else 'Alpaca'}) up to {end.astimezone(ET):%H:%M} New York…")
     data = fetch_demo(tickers, end) if args.demo else fetch_alpaca(tickers, end)

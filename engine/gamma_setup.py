@@ -181,7 +181,7 @@ def fetch_bars(symbols: list[str], start: datetime, end: datetime, feed: str, tf
 
 
 def latest_prices(symbols: list[str]) -> dict[str, float]:
-    js = _get(LATEST, {"symbols": ",".join(symbols), "feed": "iex"})
+    js = _get(LATEST, {"symbols": ",".join(symbols), "feed": "sip"})
     return {s: float(t["p"]) for s, t in (js.get("trades") or {}).items()}
 
 
@@ -331,7 +331,7 @@ def live(now: datetime, demo: bool, force: bool) -> None:
         ny = datetime.fromisoformat(data["SPY"][-1]["t"]) + timedelta(minutes=6)
         today, prices = last_day, {s: v[-1]["c"] for s, v in data.items()}
     else:
-        data = fetch_bars(SYMBOLS, now - timedelta(days=6), now, "iex")
+        data = fetch_bars(SYMBOLS, now - timedelta(days=6), now, "sip")   # real time on Algo Trader Plus
         prices = latest_prices(SYMBOLS)
     gex = gex_today(today) if not demo else {}
 

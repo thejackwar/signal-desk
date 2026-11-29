@@ -149,7 +149,7 @@ def open_interest(sym: str, lo: float, hi: float, today: date) -> tuple[dict, st
 
 def snapshots(sym: str, lo: float, hi: float, today: date) -> dict:
     """{occ symbol: {"iv", "vol", "vwap"}} from the free indicative feed."""
-    params = {"feed": "indicative", "limit": "1000",
+    params = {"feed": "opra", "limit": "1000",
               "expiration_date_gte": today.isoformat(),
               "expiration_date_lte": (today + timedelta(days=DAYS_OUT)).isoformat(),
               "strike_price_gte": f"{lo:.0f}", "strike_price_lte": f"{hi:.0f}"}

@@ -300,7 +300,7 @@ function setMarket(m) {
   $("tdlink").hidden = m === "crypto";
   $("foot").textContent = m === "crypto"
     ? "Lines are computed on each timeframe's own candles. Crypto trades around the clock: candles are in UTC (the daily one starts at 00:00 UTC), from Binance's public data (coin/USDT), or Kraken (coin/USD) for coins Binance doesn't list. Top-Down alerts cover stocks only for now. For information only. Not investment advice."
-    : "Lines are computed on each timeframe's own candles, regular hours only, Alpaca SIP data about 16 minutes old. For information only. Not investment advice.";
+    : "Lines are computed on each timeframe's own candles, regular hours only, Alpaca SIP data, real time. For information only. Not investment advice.";
 }
 $("mk").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || b.dataset.v === mk) return;
@@ -532,7 +532,7 @@ function setupBlock() {
     h += `<p class="fine" style="margin-top:14px">Backtest ${esc(B.from)} to ${esc(B.to)}, yesterday's high/low/close only (old gamma levels aren't available), no costs:</p>
       <div class="tbl"><table>${head}<tbody>${row("All", "All")}${row("Shorts", "Short only")}${row("Longs", "Long only")}${row("At prior high", "At prior high")}${row("At prior low", "At prior low")}${row("At prior close", "At prior close")}</tbody></table></div>`;
   }
-  h += `<p class="fine">Phone alerts: subscribe to the ntfy channel ending in <b>-gamma</b> (same prefix as the other alert channels). Entries use IEX real-time prices; a rejection found late is logged as missed, not traded.</p>`;
+  h += `<p class="fine">Phone alerts: subscribe to the ntfy channel ending in <b>-gamma</b> (same prefix as the other alert channels). Entries use real-time prices from all US exchanges; a rejection found late is logged as missed, not traded.</p>`;
   return h;
 }
 function gexBars(G, last) {

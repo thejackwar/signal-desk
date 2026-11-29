@@ -359,7 +359,7 @@ function renderBuilder() {
   const ch = B.chain, m = L.META[B.sid], st = L.STRATEGIES[B.sid];
   $("bstatus").className = "note";
   $("bstatus").innerHTML = ch.source === "live"
-    ? `${esc(ch.sym)} $${ch.spot.toFixed(2)} · live option quotes (Alpaca, indicative feed, may lag) · ${new Date(ch.asOf).toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}`
+    ? `${esc(ch.sym)} $${ch.spot.toFixed(2)} · live option quotes (Alpaca, OPRA real-time feed) · ${new Date(ch.asOf).toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}`
     : `${esc(ch.sym)} $${ch.spot.toFixed(2)} · <b>modeled prices</b>: live quotes aren't available right now${ch.why ? ` (${esc(ch.why)})` : ""}, so these are Black-Scholes estimates from the last close.`;
   const built = buildPosition(ch);
   if (built.error) { $("bout").innerHTML = `<p class="note err">${esc(built.error)}</p>`; return; }

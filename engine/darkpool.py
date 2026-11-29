@@ -504,10 +504,10 @@ def cmd_blocks(args) -> None:
     if b.get("final"):
         print("today already finished"); return
     start = datetime.fromisoformat(b["until"]) if b.get("until") else o
-    end = min(now - timedelta(minutes=16), c)
+    end = min(now - timedelta(minutes=1), c)   # real-time SIP on Algo Trader Plus
     if end <= start + timedelta(minutes=1):
         print(f"nothing new yet ({start:%H:%M}..{end:%H:%M} UTC)")
-        if now >= c + timedelta(minutes=16) and b.get("until"):
+        if now >= c + timedelta(minutes=1) and b.get("until"):
             b["final"] = True; write_json(OUT / "blocks.json", b)
         return
     # typical size of each stock, for the "unusual" alert: 1% of the average daily dollar volume, at least $10M

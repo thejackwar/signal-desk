@@ -786,8 +786,8 @@ def run_live(market: str, demo: bool, now: datetime) -> None:
             data = {"BTC-USD": fetch_btc((now - timedelta(days=330)).strftime("%Y-%m-%d"))}
         else:
             ny = now.astimezone(NY)
-            got = fetch_stocks(load_tickers(), now - timedelta(days=440), now - timedelta(minutes=16))
-            data = {s: finished_stocks(b, ny - timedelta(minutes=16)) for s, b in got.items()}
+            got = fetch_stocks(load_tickers(), now - timedelta(days=440), now)   # real-time SIP on Algo Trader Plus
+            data = {s: finished_stocks(b, ny) for s, b in got.items()}
     trades, pending = {}, []
     for sym, b in data.items():
         if len(b["c"]) < 60:

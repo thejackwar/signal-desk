@@ -266,7 +266,7 @@ function viewLearn() {
     <ul class="find">
       <li>It's an <b>average</b>: one number stands for every pair of stocks. Some pairs are far more correlated than others.</li>
       <li>We use SPY (the ETF) for the index and the 50 biggest S&amp;P 100 stocks; Cboe uses SPX index options and the 50 biggest S&amp;P 500 stocks. Close, not identical.</li>
-      <li>The free option feed is indicative (not every exchange's quotes), so wing cells (10Δ) are noisier than at-the-money ones.</li>
+      <li>Wing cells (10Δ) are noisier than at-the-money ones.</li>
       <li>Correlation above 100% or below 0% can show up when quotes are thin: it means the inputs don't fit together, not that the market expects it.</li>
     </ul>
   </div>`;
