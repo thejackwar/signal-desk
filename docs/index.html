@@ -8538,7 +8538,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     const zone = Math.max((A.atr || A.px * .02) * .08, A.px * .0012);
     const far = (A.atr || A.px * .03) * 4;   // levels more than ~4 ATR away don't matter today
     const L = A.lv.filter(l => Math.abs(l.v - A.px) <= far).sort((a, b) => a.v - b.v), M = [];
-    for (const l of L) { const g = M[M.length - 1]; if (g && l.v - g.hi <= zone) { g.items.push(l); g.hi = l.v; } else M.push({ items: [l], hi: l.v }); }
+    for (const l of L) { const g = M[M.length - 1]; if (g && l.v - g.lo <= zone && (g.lo - A.px) * (l.v - A.px) > 0) { g.items.push(l); g.hi = l.v; } else M.push({ items: [l], lo: l.v, hi: l.v }); }   // a group stays within one zone and never spans the price
     A.levels = M.map(({ items }) => { const w = items.reduce((s, x) => s + x.w, 0); return { v: items.reduce((s, x) => s + x.v * x.w, 0) / w, w, names: items.map(x => x.name), kinds: [...new Set(items.map(x => x.kind))], why: items.map(x => x.why).filter(Boolean)[0] || "" }; });
     A.above = A.levels.filter(l => l.v > A.px * 1.0005).slice(0, 7);
     A.below = A.levels.filter(l => l.v < A.px * .9995).reverse().slice(0, 7);
