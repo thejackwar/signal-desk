@@ -33,9 +33,9 @@ export const TOOLS = [
   ["text", "Text note", 1, "Notes", '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],
 ];
 export const TOOL = Object.fromEntries(TOOLS.map(t => [t[0], { id: t[0], name: t[1], n: t[2], grp: t[3], icon: t[4] }]));
-export const COLORS = ["#38bdf8", "#4ade80", "#f87171", "#facc15", "#c084fc", "#fb923c", "#f472b6", "#e6edf3"];
+export const COLORS = ["#4D8DFF", "#34D399", "#FB7185", "#facc15", "#c084fc", "#fb923c", "#f472b6", "#E8EEFF"];
 export const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
-const FIB_COL = ["#8b98a5", "#f87171", "#fb923c", "#4ade80", "#2dd4bf", "#38bdf8", "#8b98a5", "#c084fc"];
+const FIB_COL = ["#939FBA", "#FB7185", "#fb923c", "#34D399", "#2dd4bf", "#4D8DFF", "#939FBA", "#c084fc"];
 
 // ------------------------------------------------------------------ maths (pure)
 // candle times (oldest first) -> fractional candle index for any time, and back; past the last candle
@@ -168,7 +168,7 @@ export function createDrawLayer(o) {
   }
   const tag = (x, y, text, col, anchor = "start", dark = false) => {
     const w = text.length * 6.4 + 10, bx = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
-    return `<g class="tag"><rect x="${bx.toFixed(1)}" y="${(y - 9).toFixed(1)}" width="${w.toFixed(1)}" height="18" rx="4" fill="${dark ? "#0b0f14" : col}" ${dark ? `stroke="${col}"` : ""} opacity="${dark ? .9 : 1}"/><text x="${(bx + w / 2).toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" fill="${dark ? col : "#04121a"}">${esc(text)}</text></g>`;
+    return `<g class="tag"><rect x="${bx.toFixed(1)}" y="${(y - 9).toFixed(1)}" width="${w.toFixed(1)}" height="18" rx="4" fill="${dark ? "#080B12" : col}" ${dark ? `stroke="${col}"` : ""} opacity="${dark ? .9 : 1}"/><text x="${(bx + w / 2).toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" fill="${dark ? col : "#080B12"}">${esc(text)}</text></g>`;
   };
 
   function shape(d, W, H, isSel, sys) {
@@ -251,30 +251,30 @@ export function createDrawLayer(o) {
         const ys = Y(stop.p), x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x, x1 + 30);
         if (ys == null) return "";
         const S0 = positionStats(d.type, a.p, b.p, stop.p);
-        const gr = "#4ade80", rd = "#f87171", bw = x2 - x1;
+        const gr = "#34D399", rd = "#FB7185", bw = x2 - x1;
         g += `<rect class="${sys ? "" : "hitf"}" x="${x1.toFixed(1)}" y="${Math.min(a.y, b.y).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(b.y - a.y).toFixed(1)}" fill="${gr}" fill-opacity=".16" stroke="${gr}" stroke-opacity=".6"/>`;
         g += `<rect class="${sys ? "" : "hitf"}" x="${x1.toFixed(1)}" y="${Math.min(a.y, ys).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(ys - a.y).toFixed(1)}" fill="${rd}" fill-opacity=".16" stroke="${rd}" stroke-opacity=".6"/>`;
-        g += `<path d="M${x1.toFixed(1)} ${a.y.toFixed(1)}H${x2.toFixed(1)}" stroke="#e6edf3" stroke-width="1.4"/>`;
+        g += `<path d="M${x1.toFixed(1)} ${a.y.toFixed(1)}H${x2.toFixed(1)}" stroke="#E8EEFF" stroke-width="1.4"/>`;
         // the result so far (signal view): a filled band from the entry to the latest/exit price
         if (d.now) {
           const yn = Y(d.now.p), xn = X(d.now.t);
           if (yn != null && xn != null) {
             const good = (d.now.p - a.p) * (d.type === "short" ? -1 : 1) >= 0;
             g += `<rect x="${x1.toFixed(1)}" y="${Math.min(a.y, yn).toFixed(1)}" width="${Math.max(2, Math.min(x2, xn) - x1).toFixed(1)}" height="${Math.abs(yn - a.y).toFixed(1)}" fill="${good ? gr : rd}" fill-opacity=".28"/>`;
-            g += `<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${xn.toFixed(1)} ${yn.toFixed(1)}" stroke="#e6edf3" stroke-width="1" stroke-dasharray="3 3"/>`;
+            g += `<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${xn.toFixed(1)} ${yn.toFixed(1)}" stroke="#E8EEFF" stroke-width="1" stroke-dasharray="3 3"/>`;
           }
         }
         const mid = (x1 + x2) / 2;
         g += tag(mid, b.y + (b.y < a.y ? -12 : 12), `${d.tpLabel || "Target"} ${fmt(b.p)} · ${pct(S0.tpPct)}`, gr, "middle");
         g += tag(mid, ys + (ys > a.y ? 12 : -12), `${d.slLabel || "Stop"} ${fmt(stop.p)} · ${pct(S0.slPct)}`, rd, "middle");
-        g += tag(x2 + 4, a.y, `${d.type === "long" ? "Long" : "Short"} ${fmt(a.p)}${S0.rr != null ? ` · R:R ${S0.rr.toFixed(2)}` : ""}${d.nowLabel ? " · " + d.nowLabel : ""}`, "#e6edf3", "start", true);
+        g += tag(x2 + 4, a.y, `${d.type === "long" ? "Long" : "Short"} ${fmt(a.p)}${S0.rr != null ? ` · R:R ${S0.rr.toFixed(2)}` : ""}${d.nowLabel ? " · " + d.nowLabel : ""}`, "#E8EEFF", "start", true);
         handles = [0, 1, 2];
         P[2] = { x: x2, y: ys };
         P[1] = { x: x2, y: b.y };
         break;
       }
       case "measure": {
-        const up = b.p >= a.p, col = up ? "#4ade80" : "#f87171";
+        const up = b.p >= a.p, col = up ? "#34D399" : "#FB7185";
         const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), rw = Math.abs(b.x - a.x), rh = Math.abs(b.y - a.y);
         const M = measureStats(a, b, tToL);
         g += `<rect class="${sys ? "" : "hitf"}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="${col}" fill-opacity=".15" stroke="${col}" stroke-opacity=".7"/>`;
@@ -296,16 +296,16 @@ export function createDrawLayer(o) {
         if (!pr || pr.key !== key) { pr = { key, p: rangeProfile(bars, la, lb, d.rows || 24) }; vpCache.set(d, pr); }
         const p = pr.p, rw = Math.max(1, x2 - x1);
         if (!p) {
-          g += `<rect class="${sys ? "" : "hitf"}" x="${x1.toFixed(1)}" y="0" width="${rw.toFixed(1)}" height="${H}" fill="#8b98a5" fill-opacity=".06" stroke="#8b98a5" stroke-dasharray="4 4"/>` + tag((x1 + x2) / 2, 30, "No volume data on this chart", "#8b98a5", "middle", true);
+          g += `<rect class="${sys ? "" : "hitf"}" x="${x1.toFixed(1)}" y="0" width="${rw.toFixed(1)}" height="${H}" fill="#939FBA" fill-opacity=".06" stroke="#939FBA" stroke-dasharray="4 4"/>` + tag((x1 + x2) / 2, 30, "No volume data on this chart", "#939FBA", "middle", true);
           handles = [0, 1];
           break;
         }
         const yTop = Y(p.hi), yBot = Y(p.lo);
         if (yTop == null || yBot == null) return "";
         const maxV = Math.max(...p.vol) || 1, maxW = Math.max(40, Math.min(rw, Math.max(rw * 0.45, 70)));
-        g += `<rect class="${sys ? "" : "hitf"}" x="${x1.toFixed(1)}" y="${yTop.toFixed(1)}" width="${rw.toFixed(1)}" height="${(yBot - yTop).toFixed(1)}" fill="#38bdf8" fill-opacity=".04" stroke="#38bdf8" stroke-opacity=".25"/>`;
+        g += `<rect class="${sys ? "" : "hitf"}" x="${x1.toFixed(1)}" y="${yTop.toFixed(1)}" width="${rw.toFixed(1)}" height="${(yBot - yTop).toFixed(1)}" fill="#4D8DFF" fill-opacity=".04" stroke="#4D8DFF" stroke-opacity=".25"/>`;
         const yVah = Y(p.vah), yVal = Y(p.val);
-        if (yVah != null && yVal != null) g += `<rect x="${x1.toFixed(1)}" y="${yVah.toFixed(1)}" width="${rw.toFixed(1)}" height="${(yVal - yVah).toFixed(1)}" fill="#38bdf8" fill-opacity=".07"/>`;
+        if (yVah != null && yVal != null) g += `<rect x="${x1.toFixed(1)}" y="${yVah.toFixed(1)}" width="${rw.toFixed(1)}" height="${(yVal - yVah).toFixed(1)}" fill="#4D8DFF" fill-opacity=".07"/>`;
         for (let i = 0; i < p.rows; i++) {
           if (!p.vol[i]) continue;
           const yt = Y(p.lo + (i + 1) * p.step), yb = Y(p.lo + i * p.step);
@@ -316,17 +316,17 @@ export function createDrawLayer(o) {
           g += `<rect x="${(x1 + wb).toFixed(1)}" y="${(yt + .5).toFixed(1)}" width="${(w0 - wb).toFixed(1)}" height="${h.toFixed(1)}" fill="#fb923c" fill-opacity="${op}"/>`;
         }
         const yPoc = Y(p.poc);
-        if (yPoc != null) g += `<path d="M${x1.toFixed(1)} ${yPoc.toFixed(1)}H${x2.toFixed(1)}" stroke="#f87171" stroke-width="2"/>` + tag(x2 + 4, yPoc, `POC ${fmt(p.poc)}`, "#f87171");
-        if (yVah != null) g += `<path d="M${x1.toFixed(1)} ${yVah.toFixed(1)}H${x2.toFixed(1)}" stroke="#38bdf8" stroke-width="1" stroke-dasharray="5 4"/>` + tag(x2 + 4, yVah - (Math.abs(yVah - (yPoc ?? -99)) < 18 ? 10 : 0), `VAH ${fmt(p.vah)}`, "#38bdf8", "start", true);
-        if (yVal != null) g += `<path d="M${x1.toFixed(1)} ${yVal.toFixed(1)}H${x2.toFixed(1)}" stroke="#38bdf8" stroke-width="1" stroke-dasharray="5 4"/>` + tag(x2 + 4, yVal + (Math.abs(yVal - (yPoc ?? -99)) < 18 ? 10 : 0), `VAL ${fmt(p.val)}`, "#38bdf8", "start", true);
+        if (yPoc != null) g += `<path d="M${x1.toFixed(1)} ${yPoc.toFixed(1)}H${x2.toFixed(1)}" stroke="#FB7185" stroke-width="2"/>` + tag(x2 + 4, yPoc, `POC ${fmt(p.poc)}`, "#FB7185");
+        if (yVah != null) g += `<path d="M${x1.toFixed(1)} ${yVah.toFixed(1)}H${x2.toFixed(1)}" stroke="#4D8DFF" stroke-width="1" stroke-dasharray="5 4"/>` + tag(x2 + 4, yVah - (Math.abs(yVah - (yPoc ?? -99)) < 18 ? 10 : 0), `VAH ${fmt(p.vah)}`, "#4D8DFF", "start", true);
+        if (yVal != null) g += `<path d="M${x1.toFixed(1)} ${yVal.toFixed(1)}H${x2.toFixed(1)}" stroke="#4D8DFF" stroke-width="1" stroke-dasharray="5 4"/>` + tag(x2 + 4, yVal + (Math.abs(yVal - (yPoc ?? -99)) < 18 ? 10 : 0), `VAL ${fmt(p.val)}`, "#4D8DFF", "start", true);
         const buyShare = p.buy.reduce((s0, v) => s0 + v, 0) / p.total;
-        g += tag((x1 + x2) / 2, Math.max(12, yTop - 12), `${p.to - p.from + 1} bars · ${Math.round(buyShare * 100)}% on up candles`, "#8b98a5", "middle", true);
+        g += tag((x1 + x2) / 2, Math.max(12, yTop - 12), `${p.to - p.from + 1} bars · ${Math.round(buyShare * 100)}% on up candles`, "#939FBA", "middle", true);
         handles = [0, 1];
         break;
       }
       case "text": {
         const t = d.text || "Note", tw = t.length * 7.2 + 14;
-        g += `<rect class="${sys ? "" : "hitf"}" x="${a.x.toFixed(1)}" y="${(a.y - 12).toFixed(1)}" width="${tw.toFixed(1)}" height="22" rx="5" fill="#0b0f14" fill-opacity=".85" stroke="${c}"/><text class="tx" x="${(a.x + 7).toFixed(1)}" y="${(a.y + 3).toFixed(1)}" fill="${c}">${esc(t)}</text>`;
+        g += `<rect class="${sys ? "" : "hitf"}" x="${a.x.toFixed(1)}" y="${(a.y - 12).toFixed(1)}" width="${tw.toFixed(1)}" height="22" rx="5" fill="#080B12" fill-opacity=".85" stroke="${c}"/><text class="tx" x="${(a.x + 7).toFixed(1)}" y="${(a.y + 3).toFixed(1)}" fill="${c}">${esc(t)}</text>`;
         handles = [0];
         break;
       }

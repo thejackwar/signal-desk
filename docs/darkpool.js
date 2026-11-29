@@ -142,7 +142,7 @@ function renderPressure() {
     <div class="panel"><h2>${UL} dark index</h2>
       <p class="lead">The share of off-exchange volume that was short sales, for all the stocks together, weighted by dollars traded. On ${fmtDate(D.date)} it was ${pct(I.value)}, ${read}.</p>
       <dl class="stats"><div><dt>Dark index</dt><dd>${pct(I.value)}</dd></div><div><dt>vs last ${D.z_win} days</dt><dd class="${cls(I.z)}">${sgn(I.z)} σ</dd></div><div><dt>Higher than</dt><dd>${I.pct_1y == null ? "–" : I.pct_1y + "% of the year"}</dd></div></dl>
-      ${lines(I.dates, [...(spyN ? [{ name: "SPY weekly candles (right axis)", v: spyN, candles: 5, color: "var(--up-line)", axis: "r" }] : []), { name: "Dark index (%)", v: I.v.map(x => x ?? NaN), color: "#38bdf8" }], { fmtL: x => x.toFixed(1), fmtR: x => x.toFixed(0) })}
+      ${lines(I.dates, [...(spyN ? [{ name: "SPY weekly candles (right axis)", v: spyN, candles: 5, color: "var(--up-line)", axis: "r" }] : []), { name: "Dark index (%)", v: I.v.map(x => x ?? NaN), color: "#4D8DFF" }], { fmtL: x => x.toFixed(1), fmtR: x => x.toFixed(0) })}
     </div>
     <div class="panel"><h2>Stock by stock</h2>
       <p class="cardnote">Short ratio = short volume ÷ off-exchange volume. Compared with each stock's own last ${D.z_win} days: past ±${D.z_hot}σ is unusual. High = <span class="pos">buying</span> (market makers sell short to fill buyers), low = <span class="neg">selling</span>, on the popular reading the backtest checks.</p>
@@ -198,7 +198,7 @@ function renderBacktest() {
     </div>
     <div class="panel"><h2>As strategies, $100,000</h2>
       <p class="cardnote"><b>Dark buying stocks</b>: hold, in equal parts, every stock that had a dark buying signal in the last 10 days, cash otherwise. <b>Dark index filter</b>: hold SPY when the 5-day dark index is above its 1-year median, cash otherwise. 0.10% per trade, no tax, cash earns nothing. Uses today's S&amp;P 100 members for every year, which flatters all the stock lines a little (yesterday's losers that left the index are missing).</p>
-      ${lines(C.dates, Object.keys(NAMES).filter(k => C[k]).map((k, i) => ({ name: NAMES[k], v: C[k], color: ["#38bdf8", "#f59e0b", "var(--faint)", "#a78bfa"][i], dash: k === "spy" })), { fmtL: x => "$" + Math.round(x / 1000) + "K" })}
+      ${lines(C.dates, Object.keys(NAMES).filter(k => C[k]).map((k, i) => ({ name: NAMES[k], v: C[k], color: ["#4D8DFF", "#f59e0b", "var(--faint)", "#a78bfa"][i], dash: k === "spy" })), { fmtL: x => "$" + Math.round(x / 1000) + "K" })}
       <div class="tbl"><table><thead><tr><th>${st.bt === "all" ? "All years" : st.bt === "in" ? "In sample" : "Out of sample"}</th><th>Yearly</th><th>Total</th><th>Worst fall</th><th class="hm">Sharpe</th></tr></thead><tbody>
       ${Object.keys(NAMES).filter(k => res[k]).map(k => `<tr class="${k === "spy" ? "bench" : ""}"><td>${NAMES[k]}</td><td class="${cls(res[k].cagr)}">${sgn(res[k].cagr, 1)}%</td><td>${sgn(res[k].total, 1)}%</td><td class="neg">${res[k].dd}%</td><td class="hm">${res[k].sharpe ?? "–"}</td></tr>`).join("")}
       </tbody></table></div>
