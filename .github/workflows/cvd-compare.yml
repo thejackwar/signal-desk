@@ -1,0 +1,27 @@
+name: CVD compare
+
+# engine/cvd_compare.py - one stock, one morning, CVD by tick rule and by bid/ask (Lee-Ready), to check
+# against ATAS. Run by hand. Result is printed in the log (line starting CVDJSON).
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        default: SNDK
+      date:
+        description: "YYYY-MM-DD"
+        default: "2026-11-27"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "6000"
+        run: python -u engine/cvd_compare.py "${{ github.event.inputs.symbol }}" "${{ github.event.inputs.date }}"
