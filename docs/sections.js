@@ -43,20 +43,20 @@
       `</div></nav>`;
   }
 
-  const CSS = `.ics-sub{position:relative;z-index:5;border-bottom:1px solid var(--hair-2,var(--line,#23233A))}
+  const CSS = `.ics-sub{position:relative;z-index:5;border-bottom:1px solid var(--hair-2,var(--line,#212B3D))}
 .ics-sub-in{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:10px 16px;max-width:1280px;margin:0 auto;-webkit-overflow-scrolling:touch}
 .ics-sub-in::-webkit-scrollbar{display:none}
-.ics-sub b{flex:none;font-size:12px;font-weight:600;color:var(--faint,#8584A6);text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
-.ics-sub a{flex:none;font-size:13.5px;font-weight:500;color:var(--muted,#A09FC0);text-decoration:none;padding:6px 12px;border-radius:980px;background:var(--fill,#1B1B2C);white-space:nowrap}
-.ics-sub a:hover{color:var(--fg,#ECEBFF);text-decoration:none}
-.ics-sub a[aria-current="page"]{background:linear-gradient(95deg,#8B7CFF 0%,#34d399 60%,#34D399 100%);color:#09090F;font-weight:600}
+.ics-sub b{flex:none;font-size:12px;font-weight:600;color:var(--faint,#8390AC);text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
+.ics-sub a{flex:none;font-size:13.5px;font-weight:500;color:var(--muted,#9CA7C2);text-decoration:none;padding:6px 12px;border-radius:980px;background:var(--fill,#18202E);white-space:nowrap}
+.ics-sub a:hover{color:var(--fg,#E8EEFF);text-decoration:none}
+.ics-sub a[aria-current="page"]{background:linear-gradient(95deg,#4D8DFF 0%,#34d399 60%,#34D399 100%);color:#080B12;font-weight:600}
 #app > .ics-sub{margin:0 -16px 6px;border-bottom:0}
 #app > .ics-sub .ics-sub-in{padding:4px 16px 8px}
 #app:has(> .ics-sub) .seg.nsw[aria-label="Alerts view"]{display:none}
 html:not([data-market="crypto"]) .ics-sub a.crypto-only{display:none}
-.ics-uni{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line,#27262E);border-radius:8px;background:var(--fill,#100F12)}
-.ics-uni button{font:600 12px/1 var(--font,inherit);color:var(--muted,#9F9BBB);background:none;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
-.ics-uni button[aria-pressed="true"]{background:rgba(108,180,255,.14);color:var(--fg,#E2DDFF);box-shadow:inset 0 0 0 1px rgba(108,180,255,.35)}`;
+.ics-uni{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line,#25272E);border-radius:8px;background:var(--fill,#0F1012)}
+.ics-uni button{font:600 12px/1 var(--font,inherit);color:var(--muted,#96A2BD);background:none;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
+.ics-uni button[aria-pressed="true"]{background:rgba(108,180,255,.14);color:var(--fg,#D6E7FF);box-shadow:inset 0 0 0 1px rgba(108,180,255,.35)}`;
   function addCss() {
     if (document.getElementById("ics-sub-css")) return;
     const st = document.createElement("style"); st.id = "ics-sub-css"; st.textContent = CSS; document.head.appendChild(st);

@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="account.js?v=3"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#09090F">
+<meta name="theme-color" content="#080B12">
 <title>Options</title>
 <meta name="description" content="Options strategies explained with payoff charts, priced on live option chains for S&amp;P 100 stocks and SPY, backtested since 2010 and paper-traded every month. Free, information only.">
 <script src="sections.js?v=3" defer></script>
@@ -30,10 +30,10 @@
 }
 @media all {
   :root {
-    --bg: #09090F; --card: #12121C; --fill: #1B1B2C; --fill-2: #12121C; --hair: #2E2E4A; --hair-2: #23233A;
-    --fg: #ECEBFF; --muted: #A09FC0; --faint: #8584A6; --accent: #8B7CFF; --accent-hover: #A89CFF; --link: #A89CFF; --on-accent: #09090F;
-    --shadow: none; --bar: rgba(9,9,15,.86);
-    --c-bg: #12121C; --c-grid: #23233A; --c-txt: #9594B5; --c-cup: #34D399; --c-cdn: #FB7185;
+    --bg: #080B12; --card: #10151F; --fill: #18202E; --fill-2: #10151F; --hair: #2B3850; --hair-2: #212B3D;
+    --fg: #E8EEFF; --muted: #9CA7C2; --faint: #8390AC; --accent: #4D8DFF; --accent-hover: #7FAEFF; --link: #7FAEFF; --on-accent: #080B12;
+    --shadow: none; --bar: rgba(8,11,18,.86);
+    --c-bg: #10151F; --c-grid: #212B3D; --c-txt: #939FBA; --c-cup: #34D399; --c-cdn: #FB7185;
     --up-line: #34D399; --down-line: #FB7185; --sup: #60a5fa; --res: #f59e0b;
     --pill-up: rgba(48,209,88,.18); --pill-down: rgba(255,69,58,.18); --pill-sq: rgba(255,159,10,.18); --pill-sq-fg: #ff9f0a;
     color-scheme: dark;
@@ -165,14 +165,14 @@ footer.foot { border-top: 1px solid var(--hair); margin-top: 56px; padding-top: 
 
 /* a little more colour, as in the app */
 :root { --accent2: #32ade6; --title-grad: linear-gradient(95deg, #0071e3 0%, #32ade6 55%, #34c759 100%); }
-@media all { :root { --accent2: #22D3EE; --title-grad: linear-gradient(95deg, #ECEBFF 0%, #ECEBFF 40%, #C4B5FD 70%, #67E8F9 100%); } }
+@media all { :root { --accent2: #22D3EE; --title-grad: linear-gradient(95deg, #E8EEFF 0%, #E8EEFF 40%, #A9C8FF 70%, #67E8F9 100%); } }
 body { background: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 65%),
   radial-gradient(900px 480px at -5% 105%, color-mix(in srgb, var(--accent2) 11%, transparent), transparent 62%), var(--bg); background-attachment: fixed; }
 .hero h1, .sec { background: var(--title-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .sec small { -webkit-text-fill-color: var(--muted); }
-.seg button[aria-pressed="true"] { background: linear-gradient(95deg, #8B7CFF 0%, #A78BFA 55%, #22D3EE 100%); color: var(--on-accent); box-shadow: 0 1px 6px color-mix(in srgb, var(--accent) 35%, transparent); }
-@media all { .seg button[aria-pressed="true"] { background: linear-gradient(95deg, #8B7CFF 0%, #A78BFA 55%, #22D3EE 100%); } }
-.btn { background: linear-gradient(95deg, #8B7CFF 0%, #A78BFA 55%, #22D3EE 100%); color: var(--on-accent); }
+.seg button[aria-pressed="true"] { background: linear-gradient(95deg, #4D8DFF 0%, #4D8DFF 60%, #22D3EE 100%); color: var(--on-accent); box-shadow: 0 1px 6px color-mix(in srgb, var(--accent) 35%, transparent); }
+@media all { .seg button[aria-pressed="true"] { background: linear-gradient(95deg, #4D8DFF 0%, #4D8DFF 60%, #22D3EE 100%); } }
+.btn { background: linear-gradient(95deg, #4D8DFF 0%, #4D8DFF 60%, #22D3EE 100%); color: var(--on-accent); }
 .feat > div, .card, .summary, .set { background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 7%, var(--card)) 0%, var(--card) 55%); }
 
 /* ---------------------------------------------------------------- Options page */

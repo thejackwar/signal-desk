@@ -41,8 +41,8 @@ const pctTxt = x => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x * 100).toFi
 const big = x => x === null || x === undefined ? "–" : Math.abs(x) >= 1e9 ? `${(x / 1e9).toFixed(2)}B` : Math.abs(x) >= 1e6 ? `${(x / 1e6).toFixed(2)}M` : Math.abs(x) >= 1e3 ? `${(x / 1e3).toFixed(1)}K` : `${Math.round(x)}`;
 
 // ------------------------------------------------------------------ colours
-const COL = { sky: "#8B7CFF", green: "#34D399", amber: "#f59e0b", violet: "#c084fc", pink: "#f472b6", orange: "#fb923c",
-  teal: "#2dd4bf", white: "#ECEBFF", red: "#FB7185", blue: "#60a5fa", lime: "#a3e635", gold: "#facc15", grey: "#9594B5",
+const COL = { sky: "#4D8DFF", green: "#34D399", amber: "#f59e0b", violet: "#c084fc", pink: "#f472b6", orange: "#fb923c",
+  teal: "#2dd4bf", white: "#E8EEFF", red: "#FB7185", blue: "#60a5fa", lime: "#a3e635", gold: "#facc15", grey: "#939FBA",
   cup: "#089981", cdn: "#f23645" };   // candles in TradingView's colours
 const alpha = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, "0");
 
@@ -666,7 +666,7 @@ function baseOptions(showTime, logo = false) {
     grid: { vertLines: { color: v("--c-grid") }, horzLines: { color: v("--c-grid") } },
     rightPriceScale: { borderColor: v("--c-grid"), minimumWidth: 78 },
     timeScale: { borderColor: v("--c-grid"), visible: showTime, timeVisible: STEP[S.tf] < 86400, secondsVisible: false, minBarSpacing: 0.3, rightOffset: 0 },
-    crosshair: { mode: LW.CrosshairMode.Normal, vertLine: { color: "#928FAC", width: 1, style: LW.LineStyle.LargeDashed, labelBackgroundColor: "#393844" }, horzLine: { color: "#928FAC", width: 1, style: LW.LineStyle.LargeDashed, labelBackgroundColor: "#393844" } },
+    crosshair: { mode: LW.CrosshairMode.Normal, vertLine: { color: "#8B95AE", width: 1, style: LW.LineStyle.LargeDashed, labelBackgroundColor: "#363B44" }, horzLine: { color: "#8B95AE", width: 1, style: LW.LineStyle.LargeDashed, labelBackgroundColor: "#363B44" } },
     handleScale: { axisPressedMouseMove: { time: true, price: true } },
   };
 }
