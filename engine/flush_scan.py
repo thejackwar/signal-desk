@@ -16,7 +16,7 @@ import os
 import statistics
 import sys
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flush_turn as F  # noqa: E402
 import vwap_cvd as V  # noqa: E402
 
-OUT = V.OUT_DIR / "flush_scan"
+OUT = V.OUT_DIR / ("flush_scan_v3" if os.environ.get("V3") == "1" else "flush_scan")
 
 
 def _pm(job):
@@ -43,20 +43,32 @@ def main(d0: str, d1: str) -> None:
     cache = V.load_cache()
     days = V.trading_days()
     win = [d for d in days if d0 <= d <= d1]
-    run = [days[days.index(win[0]) - 1]] + win
+    V3 = os.environ.get("V3") == "1"
+    i0 = days.index(win[0])
+    run = days[max(0, i0 - (21 if V3 else 1)):i0] + win
+    hist: dict[str, deque] = defaultdict(lambda: deque(maxlen=20))     # per stock: (range15, cumulative volume list)
     prev_bars: dict[str, list] = {}
     trades, pending = [], []
     for d in run:
         bars = {}
         for j in range(0, len(syms), 100):
             bars.update(V.day_bars(syms[j:j + 100], d))
+        rules_today = {}
         if d in win:
             n0 = len(trades)
             for s in syms:
                 bb, cv = bars.get(s), cache.get(f"{s}|{d}")
                 if not bb or cv is None or len(bb) < 60 or bb[0][0] != 570:
                     continue
-                r = F.run_day(bb, cv, prev_bars.get(s, []))
+                rule = None
+                if V3:
+                    h = hist[s]
+                    if len(h) < 10:
+                        continue
+                    rule = {"range15": sum(x[0] for x in h) / len(h),
+                            "vol": {k: sum(x[1][k] for x in h if len(x[1]) > k) / len(h) for k in range(31)}}
+                rules_today[s] = rule
+                r = F.run_day(bb, cv, prev_bars.get(s, []), rule)
                 t = r["trade"]
                 if not t:
                     continue
@@ -65,6 +77,8 @@ def main(d0: str, d1: str) -> None:
                        "flush_pct": round(abs((t["stop"] / op) - 1) * 100, 2),
                        "risk_pct": round(abs(t["entry"] / t["stop"] - 1) * 100, 2)}
                 trades.append(row)
+                row["rvol"] = round(sum(b[5] for b in bb if b[0] <= t["entry_m"]) / rule["vol"][
+                    next(i for i, b in enumerate(bb) if b[0] == t["entry_m"])], 2) if rule else None
                 if t["exit_m"] > 690 and t["why"] != "stop":
                     pending.append((len(trades) - 1, s, d))
             print(f"  {d}: {len(trades) - n0} setups ({time.time() - t0:.0f}s)", flush=True)
@@ -73,6 +87,16 @@ def main(d0: str, d1: str) -> None:
                 if dd == d:
                     trades[idx]["_bb"] = bars[s]
                     trades[idx]["_prev"] = prev_bars.get(s, [])
+                    trades[idx]["_rule"] = rules_today.get(s)
+        if V3:
+            for s, bb in bars.items():
+                if len(bb) >= 31 and bb[0][0] == 570:
+                    f15 = [b for b in bb if b[0] < 585]
+                    cum, cl = 0.0, []
+                    for b in bb[:31]:
+                        cum += b[5]
+                        cl.append(cum)
+                    hist[s].append(((max(b[2] for b in f15) - min(b[3] for b in f15)) / bb[0][1], cl))
         prev_bars = bars
 
     print(f"{len(pending)} trades still open at 11:30 - fetching their afternoon CVD", flush=True)
@@ -85,11 +109,12 @@ def main(d0: str, d1: str) -> None:
                 continue
             cv = dict(cache[f"{s}|{d}"])
             cv.update({m: v for m, v in pm.items() if m >= 690})      # cache has 09:30-11:29, this 11:30 on
-            t = F.run_day(row["_bb"], cv, row["_prev"])["trade"]
+            t = F.run_day(row["_bb"], cv, row["_prev"], row.get("_rule"))["trade"]
             row.update(t)
     for row in trades:
         row.pop("_bb", None)
         row.pop("_prev", None)
+        row.pop("_rule", None)
 
     # ------------------------------------------------------------ report
     def summ(rows):
@@ -115,10 +140,13 @@ def main(d0: str, d1: str) -> None:
 
     groups = {"all setups": trades, "longs": [r for r in trades if r["side"] > 0],
               "shorts": [r for r in trades if r["side"] < 0], "S&P 100 only": [r for r in trades if r["sp100"]],
-              "first 5 a day (by entry time)": first_n(trades, 5), "first 3 a day": first_n(trades, 3),
+              **({"top 3 a day by relative volume": [r for d in {x["d"] for x in trades} for r in sorted(
+                  [x for x in trades if x["d"] == d], key=lambda x: -(x.get("rvol") or 0))[:3]]} if V3 else
+                 {"first 5 a day (by entry time)": first_n(trades, 5), "first 3 a day": first_n(trades, 3)}),
+              **{f"month {m}": [r for r in trades if r["d"][:7] == m] for m in sorted({r["d"][:7] for r in trades})},
               "flush >= 1%": [r for r in trades if r["flush_pct"] >= 1.0],
               "risk <= 1%": [r for r in trades if r["risk_pct"] <= 1.0]}
-    lines = ["# Opening flush + CVD turn (v2) - S&P 500 scan", "",
+    lines = [f"# Opening flush + CVD turn ({'v3: real flush + unusual volume' if V3 else 'v2'}) - S&P 500 scan", "",
              f"{win[0]} to {win[-1]}, {len(win)} sessions. Rules unchanged from the MU test. No costs. "
              "Day total = one equal position per day (the day's trades averaged).", "",
              "| Group | Trades | Per day | Win % | Avg % | Avg win | Avg loss | t | Day total % | Up days |",
