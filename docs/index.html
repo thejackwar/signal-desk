@@ -9031,7 +9031,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
       ${S.tmHelp ? tmHelp() : ""}
       ${ed ? `<div class="tmed"><span>Move panels with ◀ ▶, ⤢ for full width, ✕ to hide.</span>${LY.hidden.map(id => `<button type="button" data-tmshow="${id}">+ ${TM_P[id][1]}</button>`).join("")}<button type="button" class="r" data-tmreset>Reset layout</button></div>` : ""}
       ${S.tmPages ? `<nav class="tmkeys" aria-label="Other pages">${keys}<a href="#terminal" data-tmhelp><b>HELP</b>All codes</a></nav>` : ""}
-      ${rows.length ? `<div class="tape" aria-label="Prices"><div class="run">${tape}${tape.replace(/<button /g, '<button tabindex="-1" aria-hidden="true" ')}</div></div>` : ""}
+      ${rows.length ? `<div class="tape" aria-label="Prices"><div class="run"${S.market === "stocks" && uni() === "sp500" ? ` style="animation-duration:${Math.round(rows.length * 1.4)}s"` : ""}>${tape}${tape.replace(/<button /g, '<button tabindex="-1" aria-hidden="true" ')}</div></div>` : ""}
       ${demoNote()}
       <div class="tmgrid ws-${WS}">${shown.map(id => TM_R[id]()).join("") || `<p class="empty2">Every panel of this section is hidden. Tap Layout to show them again.</p>`}</div>
       <p class="fine2">Prices are the last close unless marked LIVE (stocks: IEX real-time trades; coins: Binance). Company data, market boards and positioning from Yahoo Finance, FRED and the CFTC. Live trades and the practice portfolio are pretend. For information only, not investment advice.</p>
