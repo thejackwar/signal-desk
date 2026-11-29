@@ -6,10 +6,12 @@ LONG (short = the same upside down)
   Turn    between 09:35 and 10:00 (the first 30 minutes): CVD has come back up by at least 25% of its fall
           (from 0 to its low) and is higher than 3 minutes ago, and the price closes above the highs of the
           previous 3 minutes. Entry at that 1-minute close. One trade per day (the first setup, long or short).
+          v2: the flush low must be at least 3 minutes old (no new price low, and no new CVD low, in the
+          last 3 minutes) - a confirmed low, not the first uptick.
   Stop    one tick under the flush low.
   Levels  previous day high, low and close, half gap (midpoint of yesterday's close and today's open),
           previous day volume profile POC, value area high and low (70% of volume), VWAP and its +-1 and
-          +-2 standard deviation bands.
+          +-2 standard deviation bands (v2: the bands only from 10:00, when they have spread out).
   Exit    1) at a level: the price reaches a level above the entry, bounces (closes back under it within 3
              minutes) and CVD is falling (lower than 3 minutes before) -> out at that close;
           2) otherwise let it run until the price stops rising: a finished 5-minute candle closes under the
@@ -35,6 +37,11 @@ CVD_BACK = 0.25
 NEAR = 5
 TOL = 0.0005
 EOD = 955
+# v2 (default): wait for a confirmed low/high and ignore the VWAP bands before 10:00. VERSION=1 gives the first rules.
+import os  # noqa: E402
+VERSION = int(os.environ.get("VERSION", "2"))
+CONFIRM = 3 if VERSION >= 2 else 0      # minutes with no new price low and no new CVD low before entering
+BANDS_FROM = 600 if VERSION >= 2 else 0  # VWAP +-1/+-2 sd count as levels only from 10:00
 
 
 def profile(bars: list[tuple]) -> dict:
@@ -88,8 +95,10 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple]) -> dict
 
     def levels(i):
         lv = dict(static)
-        lv.update({"VWAP": vwap[i], "VWAP +1sd": vwap[i] + sd[i], "VWAP +2sd": vwap[i] + 2 * sd[i],
-                   "VWAP -1sd": vwap[i] - sd[i], "VWAP -2sd": vwap[i] - 2 * sd[i]})
+        lv["VWAP"] = vwap[i]
+        if mins[i] >= BANDS_FROM:
+            lv.update({"VWAP +1sd": vwap[i] + sd[i], "VWAP +2sd": vwap[i] + 2 * sd[i],
+                       "VWAP -1sd": vwap[i] - sd[i], "VWAP -2sd": vwap[i] - 2 * sd[i]})
         return lv
 
     # ---------------------------------------------------------------- entry
@@ -110,13 +119,15 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple]) -> dict
         c = bb[i][4]
         # long: flush down with CVD, then the turn
         L = bb[lo_i][3]
-        if (op - L) / op >= DROP and cv[cmin_i] < 0 and abs(mins[cmin_i] - mins[lo_i]) <= NEAR and i > lo_i:
+        if (op - L) / op >= DROP and cv[cmin_i] < 0 and abs(mins[cmin_i] - mins[lo_i]) <= NEAR and i > lo_i \
+                and i - lo_i > CONFIRM and i - cmin_i > CONFIRM:
             back = cv[i] - cv[cmin_i]
             if back >= CVD_BACK * -cv[cmin_i] and cv[i] > cv[i - 3] and c > max(b[2] for b in bb[i - 3:i]):
                 sig = {"side": 1, "i": i, "entry": c, "stop": L * (1 - V.TICK), "flush_m": mins[lo_i]}
                 break
         H = bb[hi_i][2]
-        if (H - op) / op >= DROP and cv[cmax_i] > 0 and abs(mins[cmax_i] - mins[hi_i]) <= NEAR and i > hi_i:
+        if (H - op) / op >= DROP and cv[cmax_i] > 0 and abs(mins[cmax_i] - mins[hi_i]) <= NEAR and i > hi_i \
+                and i - hi_i > CONFIRM and i - cmax_i > CONFIRM:
             back = cv[cmax_i] - cv[i]
             if back >= CVD_BACK * cv[cmax_i] and cv[i] < cv[i - 3] and c < min(b[3] for b in bb[i - 3:i]):
                 sig = {"side": -1, "i": i, "entry": c, "stop": H * (1 + V.TICK), "flush_m": mins[hi_i]}
@@ -204,7 +215,7 @@ def main(sym: str, d0: str, d1: str) -> None:
         print(f"  {d}: " + (f"{'LONG' if t['side'] > 0 else 'SHORT'} {t['entry_m'] // 60}:{t['entry_m'] % 60:02d} "
                             f"-> {t['exit_m'] // 60}:{t['exit_m'] % 60:02d} {t['pct']:+.2f}% ({t['why']})" if t
                             else "no setup"), flush=True)
-    (V.OUT_DIR / f"flush_{sym}.json").write_text(json.dumps(out, separators=(",", ":")))
+    (V.OUT_DIR / f"flush_{sym}{'' if VERSION == 1 else f'_v{VERSION}'}.json").write_text(json.dumps(out, separators=(",", ":")))
     tr = [x["trade"] for x in out if x["trade"]]
     if tr:
         print(f"{len(tr)} trades, {sum(t['pct'] > 0 for t in tr)} winners, total {sum(t['pct'] for t in tr):+.2f}%")
