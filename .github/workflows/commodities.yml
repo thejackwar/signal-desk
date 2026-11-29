@@ -22,7 +22,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Scan the commodity futures
         env:
-          NTFY_PREFIX: ${{ vars.NTFY_PREFIX }}
+          NTFY_PREFIX: ""   # phone alerts for signals are off (personal day-trading desk, Nov 2026); was ${{ vars.NTFY_PREFIX }}
         run: python engine/scan.py --market commodities
       - name: Publish new alerts
         run: |

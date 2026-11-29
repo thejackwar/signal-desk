@@ -6,11 +6,11 @@ name: Pairs
 #    runs after the crypto and commodities scans; a rerun on the same prices changes nothing.
 #  - Saturdays (after the weekly backtest rewrites lab.json): the same plus the settings grid.
 on:
-  workflow_run:
-    workflows: ["Live trades (paper)"]
-    types: [completed]
-  schedule:
-    - cron: "45 6 * * 6"     # Saturday 06:45 UTC
+  # OFF (personal day-trading desk, Nov 2026): workflow_run:
+  #   workflows: ["Live trades (paper)"]
+  #   types: [completed]
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   - cron: "45 6 * * 6"     # Saturday 06:45 UTC
   push:
     branches: [main]
     paths: ["engine/pairs.py"]

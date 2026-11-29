@@ -1,5 +1,12 @@
 # Investment Center
 
+> **Nov 2026: personal day-trading desk.** The site now centres on the Terminal (prices, news, flow, options, charts).
+> The long-term signal and strategy pages (Alerts, Live trades, Track record, Strategy Lab, Board, Pairs, VIX, Practice,
+> Learn, Brokers) are hidden, not deleted: their links are gone and their addresses open the Terminal. Their workflows
+> are off: schedules commented out with `# OFF` in `.github/workflows/` and `// OFF` in `worker/scheduler-worker.js`.
+> Intraday backtests (Session Momentum, Premarket, Gap-Down, Opening Reversal, Fibonacci, Price Action Lab, Chart patterns)
+> stay readable under "Intraday research" but no longer run. Signal phone alerts are off. To bring anything back, remove the OFF prefix.
+
 My personal trading desk: a phone-friendly web app that explains about thirty trading strategies, backtests
 them in the Strategy Lab and shows their alerts on the S&P 100, crypto and commodities.
 Stock strategies carry an **evidence grade** from the research engine (`research/quant/`):

@@ -8,11 +8,11 @@ name: 4H CHoCH
 #  - backtest: S&P 100 and bitcoin since 2021, every setting, every Saturday and when the engine changes.
 #    Started on time by the scheduler Worker (worker/README.md); GitHub's own timer is the backup.
 on:
-  schedule:
-    - cron: "37 17,18 * * 1-5"       # live stocks, after the 09:30-13:30 candle
-    - cron: "7 20,21 * * 1-5"        # live stocks, after the 13:30-16:00 candle
-    - cron: "7 */4 * * *"            # live bitcoin
-    - cron: "55 7 * * 6"             # backtest, Saturday 07:55 UTC
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   - cron: "37 17,18 * * 1-5"       # live stocks, after the 09:30-13:30 candle
+  #   - cron: "7 20,21 * * 1-5"        # live stocks, after the 13:30-16:00 candle
+  #   - cron: "7 */4 * * *"            # live bitcoin
+  #   - cron: "55 7 * * 6"             # backtest, Saturday 07:55 UTC
   push:
     branches: [main]
     paths: ["engine/choch.py"]

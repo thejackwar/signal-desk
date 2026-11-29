@@ -4,10 +4,10 @@ name: Live scan (crypto, provisional)
 # provisional signals ("fires if it holds until the close"), never added to the alert feed,
 # the track record or the notifications. The after-close scan confirms or drops them.
 on:
-  schedule:
-    # every 4 hours (03:25, 07:25 ... 23:25 UTC), every day: today's daily candle so far.
-    # The 00:20 daily scan handles the finished candle
-    - cron: "25 3-23/4 * * *"
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   # every 4 hours (03:25, 07:25 ... 23:25 UTC), every day: today's daily candle so far.
+  #   # The 00:20 daily scan handles the finished candle
+  #   - cron: "25 3-23/4 * * *"
   workflow_dispatch: {}
 
 permissions:

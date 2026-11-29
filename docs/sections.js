@@ -3,12 +3,11 @@
 // stand-alone page (chart.html, options.html …), which call ICS.mountSub() to draw the tab row under their top bar.
 (() => {
   // [label, href inside index.html or a page file, regex on the app route (index.html only)]
+  // Personal day-trading desk (Nov 2026): the Terminal plus the tools and data it needs. The long-term signal
+  // and strategy pages (Alerts, Live trades, Strategy Lab, Board, Pairs, VIX, Practice, Learn, Brokers …) are hidden,
+  // not deleted: their routes send you to the Terminal (index.html HIDDEN_ROUTES) and their workflows are switched off.
   const SECTIONS = [
-    { id: "home", name: "Home", items: [["Home", "#home", /^home$/]] },
     { id: "terminal", name: "Terminal", items: [["Terminal", "#terminal", /^terminal/]] },
-    { id: "signals", name: "Signals", items: [
-      ["Alerts", "#alerts", /^(alerts|alert-.*)$/], ["Best trades", "#winners", /^winners$/], ["Track record", "#record", /^record$/],
-      ["Live trades", "#trades", /^trades$/], ["Phone alerts", "#notify", /^notify$/]] },
     { id: "markets", name: "Markets", items: [
       ["Markets", "#stocks", /^(stocks|stock-.*)$/], ["Heatmap", "#heatmap", /^heatmap$/],
       ["News & calendar", "#news", /^(news|buzz|mood|earnings.*|calendar.*)$/], ["Crypto dashboard", "#crypto", /^crypto/, "crypto-only"]] },
@@ -16,13 +15,10 @@
       ["Chart", "chart.html"], ["Trendlines", "trendlines.html"], ["Volume profile", "volumeprofile.html"], ["Bar replay", "replay.html"]] },
     { id: "options", name: "Options & flow", items: [
       ["Options", "options.html"], ["Max pain", "maxpain.html"], ["Dark pools", "darkpool.html"], ["Implied correlation", "correlation.html"]] },
-    { id: "strategies", name: "Strategies", items: [
-      ["Strategy Lab", "#strategylab", /^strategylab/], ["Strategies", "#strategies", /^(strategies|strategy-)/], ["Research", "research.html"],
-      ["Strategy Board", "board.html"], ["Strategy trades", "trades.html"], ["Chart patterns", "patterns.html"], ["Price Action Lab", "palab.html"], ["Session Momentum", "session.html"], ["Premarket Momentum", "premarket.html"], ["Gap-Down Short", "gapdown.html"], ["Opening Reversal", "reversal.html"], ["Fibonacci", "fib.html"], ["4H CHoCH", "choch.html"], ["Pairs trading", "pairs.html"],
-      ["Smaller Crashes", "#crashes", /^crashes$/], ["VIX seasonality", "#vix", /^vix$/]] },
-    { id: "practice", name: "Practice", items: [["Practice portfolio", "#practice", /^practice$/]] },
-    { id: "learn", name: "Learn & more", items: [
-      ["Learn", "#learn", /^learn/], ["Brokers", "#brokers", /^brokers/]] },
+    // intraday backtests, kept to read; their live and weekly runs are off
+    { id: "research", name: "Intraday research", items: [
+      ["Session Momentum", "session.html"], ["Premarket Momentum", "premarket.html"], ["Gap-Down Short", "gapdown.html"],
+      ["Opening Reversal", "reversal.html"], ["Fibonacci", "fib.html"], ["Price Action Lab", "palab.html"], ["Chart patterns", "patterns.html"]] },
   ];
 
   const page = () => (location.pathname.split("/").pop() || "index.html").toLowerCase();

@@ -11,21 +11,24 @@
 // day-of-month month day-of-week, Sunday = 0). Change a time here, then paste the Worker again.
 
 const SCHEDULE = [
+  // Personal day-trading desk (Nov 2026): the long-term signal and strategy runs are switched off ("// OFF" lines,
+  // kept so they're easy to bring back by removing the prefix). Their workflows also have their own schedules off.
   // [workflow file, cron (UTC), what it is, optional inputs for "Run workflow"]
   // US market hours (wide enough for summer and winter time; the scripts exit when the market is closed)
   ["gex.yml",              "0 13 * * 1-5",         "Gamma levels (before the open)", { job: "daily" }],
   ["gex.yml",              "30 7 * * 1-5",         "Gamma levels (European morning: last session's open interest)", { job: "intraday" }],
   ["gex.yml",              "15,45 14-20 * * 1-5",  "Gamma levels at the live price: every 30 min while the US market is open", { job: "intraday" }],
   ["maxpain.yml",          "20 13 * * 1-5",        "Max pain (backup, in case the gamma levels didn't run)"],
-  ["gamma-setup.yml",      "1-59/5 13-21 * * 1-5", "Gamma rejection setup: every 5 min while the US market is open", { job: "live" }],
-  ["session-momentum.yml", "2-59/5 13-21 * * 1-5", "Session Momentum (QQQ first 5-min candle): every 5 min while the US market is open", { job: "live" }],
-  ["premarket-live.yml",   "25 13,14 * * 1-5",     "Premarket Momentum: morning scan at 09:25 New York (phone alert with the picks)"],
-  ["premarket-live.yml",   "29 14,15 * * 1-5",     "Premarket Momentum: 'sell at 10:30' reminder"],
-  ["premarket-live.yml",   "50 14,15 * * 1-5",     "Premarket Momentum: settle the paper trades (10:50 New York)"],
-  ["choch.yml",            "37 17,18 * * 1-5",     "4H CHoCH stocks: after the 09:30-13:30 candle", { job: "stocks" }],
-  ["choch.yml",            "7 20,21 * * 1-5",      "4H CHoCH stocks: after the 13:30-16:00 candle", { job: "stocks" }],
-  ["topdown.yml",          "2,32 13-21 * * 1-5",   "Top-Down alerts: every 30 min while the US market is open"],
-  ["live-stocks.yml",      "5,35 13-20 * * 1-5",   "Live stock scan (provisional): every 30 min while the US market is open"],
+  // OFF ["gamma-setup.yml",      "1-59/5 13-21 * * 1-5", "Gamma rejection setup: every 5 min while the US market is open", { job: "live" }],
+  // OFF ["session-momentum.yml", "2-59/5 13-21 * * 1-5", "Session Momentum (QQQ first 5-min candle): every 5 min while the US market is open", { job: "live" }],
+  // OFF ["premarket-live.yml",   "25 13,14 * * 1-5",     "Premarket Momentum: morning scan at 09:25 New York (phone alert with the picks)"],
+  // OFF ["premarket-live.yml",   "29 14,15 * * 1-5",     "Premarket Momentum: 'sell at 10:30' reminder"],
+  // OFF ["premarket-live.yml",   "50 14,15 * * 1-5",     "Premarket Momentum: settle the paper trades (10:50 New York)"],
+  // OFF ["choch.yml",            "37 17,18 * * 1-5",     "4H CHoCH stocks: after the 09:30-13:30 candle", { job: "stocks" }],
+  // OFF ["choch.yml",            "7 20,21 * * 1-5",      "4H CHoCH stocks: after the 13:30-16:00 candle", { job: "stocks" }],
+  // OFF ["topdown.yml",          "2,32 13-21 * * 1-5",   "Top-Down alerts: every 30 min while the US market is open"],
+  // OFF ["live-stocks.yml",      "5,35 13-20 * * 1-5",   "Live stock scan (provisional): every 30 min while the US market is open"],
+  ["terminal-flow.yml",    "0,30 13-20 * * 1-5",   "Terminal flow: a full run then two quick refreshes, so the Terminal updates every ~10 min in US hours", { loop: "3" }],
   ["darkpool-blocks.yml",  "6,36 13-21 * * 1-5",   "Dark pool block prints: every 30 min while the US market is open"],
   ["live-patterns.yml",    "9,39 13-20 * * 1-5",   "Live chart patterns (stocks): every 30 min while the US market is open", { job: "live" }],
   ["live-patterns.yml",    "39 21 * * 1-5",        "Live chart patterns: after the close in winter time (daily candles)", { job: "live" }],
@@ -37,12 +40,12 @@ const SCHEDULE = [
   ["darkpool-daily.yml",   "15 23 * * 1-5",        "Dark pool daily pressure + weekly venues (after FINRA publishes)"],
   ["company.yml",          "50 22 * * 1-5",        "Company data for the Terminal (financials, analysts, holders, dividends)"],
   // commodities and crypto
-  ["live-commodities.yml", "50 7-21 * * 1-5",      "Live commodities scan (provisional): every hour on weekdays"],
+  // OFF ["live-commodities.yml", "50 7-21 * * 1-5",      "Live commodities scan (provisional): every hour on weekdays"],
   ["crypto.yml",           "20 0 * * *",           "Daily crypto scan"],
-  ["live-crypto.yml",      "25 3-23/4 * * *",      "Live crypto scan (provisional): every 4 hours"],
-  ["topdown-crypto.yml",   "7,37 * * * *",         "Top-Down crypto alerts: every 30 min, every day"],
-  ["choch.yml",            "7 */4 * * *",          "4H CHoCH bitcoin: after every 4H candle", { job: "btc" }],
-  ["btc-dip-forward.yml",  "7 * * * *",            "BTC dip forward test: every hour"],
+  // OFF ["live-crypto.yml",      "25 3-23/4 * * *",      "Live crypto scan (provisional): every 4 hours"],
+  // OFF ["topdown-crypto.yml",   "7,37 * * * *",         "Top-Down crypto alerts: every 30 min, every day"],
+  // OFF ["choch.yml",            "7 */4 * * *",          "4H CHoCH bitcoin: after every 4H candle", { job: "btc" }],
+  // OFF ["btc-dip-forward.yml",  "7 * * * *",            "BTC dip forward test: every hour"],
   ["liquidations.yml",     "40 */4 * * *",         "BTC liquidation heatmap: every 4 hours"],
   // news and calendar
   ["news.yml",             "10,30,50 * * * *",     "News: every 20 minutes"],
@@ -53,15 +56,15 @@ const SCHEDULE = [
   ["markets.yml",          "22 6-21 * * 1-5",      "Terminal market boards: every hour on weekdays"],
   ["markets.yml",          "22 9 * * 0,6",         "Terminal market boards (weekend)"],
   // weekly and monthly
-  ["backtest.yml",         "0 6 * * 6",            "Weekly backtest (Saturday)"],
-  ["options.yml",          "30 6 * * 6",           "Options backtests (Saturday, after the weekly backtest)"],
-  ["pairs.yml",            "45 6 * * 6",           "Pairs trading (Saturday)"],
-  ["gamma-setup.yml",      "15 7 * * 6",           "Gamma setup backtest (Saturday)", { job: "backtest" }],
-  ["session-momentum.yml", "35 7 * * 6",           "Session Momentum backtest (Saturday)", { job: "backtest" }],
-  ["choch.yml",            "55 7 * * 6",           "4H CHoCH backtest (Saturday)", { job: "backtest" }],
+  // OFF ["backtest.yml",         "0 6 * * 6",            "Weekly backtest (Saturday)"],
+  // OFF ["options.yml",          "30 6 * * 6",           "Options backtests (Saturday, after the weekly backtest)"],
+  // OFF ["pairs.yml",            "45 6 * * 6",           "Pairs trading (Saturday)"],
+  // OFF ["gamma-setup.yml",      "15 7 * * 6",           "Gamma setup backtest (Saturday)", { job: "backtest" }],
+  // OFF ["session-momentum.yml", "35 7 * * 6",           "Session Momentum backtest (Saturday)", { job: "backtest" }],
+  // OFF ["choch.yml",            "55 7 * * 6",           "4H CHoCH backtest (Saturday)", { job: "backtest" }],
   ["live-patterns.yml",    "20 8 * * 6",           "Live chart patterns: win rates backtest (Saturday)", { job: "stats" }],
   ["sp500-list.yml",       "13 5 1 * *",           "S&P 500 list (first day of each month)"],
-  ["research.yml",         "30 7 1 * *",           "Research engine (first day of each month)"],
+  // OFF ["research.yml",         "30 7 1 * *",           "Research engine (first day of each month)"],
 ];
 
 // ------------------------------------------------------------- cron matching

@@ -7,8 +7,8 @@ on:
   push:
     branches: [research-engine]
     paths: ["research/quant/**.py", "engine/crash_filter.py", ".github/workflows/research.yml"]
-  schedule:
-    - cron: "30 7 1 * *"     # first day of each month
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   - cron: "30 7 1 * *"     # first day of each month
 
 permissions:
   contents: write

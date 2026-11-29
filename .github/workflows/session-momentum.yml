@@ -8,9 +8,9 @@ name: Session Momentum
 #    Started on time by the scheduler Worker (worker/README.md); GitHub's own timer is the backup.
 #  - backtest: every variant on 5-minute bars since 2020, every Saturday and when the engine changes.
 on:
-  schedule:
-    - cron: "2-59/5 13-21 * * 1-5"   # live
-    - cron: "35 7 * * 6"             # backtest, Saturday 07:35 UTC
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   - cron: "2-59/5 13-21 * * 1-5"   # live
+  #   - cron: "35 7 * * 6"             # backtest, Saturday 07:35 UTC
   push:
     branches: [main]
     paths: ["engine/session_momentum.py"]

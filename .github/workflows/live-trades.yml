@@ -5,9 +5,9 @@ name: Live trades (paper)
 # Started by the daily scans finishing, so it needs no schedule of its own (and works the same
 # whether GitHub or the scheduler Worker starts the scans).
 on:
-  workflow_run:
-    workflows: ["Daily scan", "Daily crypto scan", "Daily commodities scan"]
-    types: [completed]
+  # OFF (personal day-trading desk, Nov 2026): workflow_run:
+  #   workflows: ["Daily scan", "Daily crypto scan", "Daily commodities scan"]
+  #   types: [completed]
   workflow_dispatch:
     inputs:
       market:

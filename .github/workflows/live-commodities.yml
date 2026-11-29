@@ -4,9 +4,9 @@ name: Live scan (commodities, provisional)
 # provisional signals ("fires if it holds until the close"), never added to the alert feed,
 # the track record or the notifications. The after-close scan confirms or drops them.
 on:
-  schedule:
-    # every hour, Monday to Friday, 07:50-21:50 UTC: the futures day before the evening settlement scan
-    - cron: "50 7-21 * * 1-5"
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   # every hour, Monday to Friday, 07:50-21:50 UTC: the futures day before the evening settlement scan
+  #   - cron: "50 7-21 * * 1-5"
   workflow_dispatch: {}
 
 permissions:

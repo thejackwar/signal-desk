@@ -6,14 +6,14 @@ name: Options
 #  - paper trades: engine/options_live.py, one SPY contract per strategy on real Alpaca option quotes.
 #    After each daily (stocks) scan, like the other live trades.
 on:
-  schedule:
-    - cron: "30 6 * * 6"     # Saturday 06:30 UTC, after the weekly backtest
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   - cron: "30 6 * * 6"     # Saturday 06:30 UTC, after the weekly backtest
   push:
     branches: [main]
     paths: ["engine/options_*.py"]
-  workflow_run:
-    workflows: ["Daily scan"]
-    types: [completed]
+  # OFF (personal day-trading desk, Nov 2026): workflow_run:
+  #   workflows: ["Daily scan"]
+  #   types: [completed]
   workflow_dispatch:
     inputs:
       job:

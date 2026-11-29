@@ -1,10 +1,10 @@
 name: Top-Down alerts
 
 on:
-  schedule:
-    # every 30 minutes, Monday to Friday, 13:00-21:59 UTC. That covers the US session in both
-    # summer and winter time; the script itself exits straight away when the market is closed.
-    - cron: "2,32 13-21 * * 1-5"
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   # every 30 minutes, Monday to Friday, 13:00-21:59 UTC. That covers the US session in both
+  #   # summer and winter time; the script itself exits straight away when the market is closed.
+  #   - cron: "2,32 13-21 * * 1-5"
   workflow_dispatch:      # run it by hand from the Actions tab
     inputs:
       force:

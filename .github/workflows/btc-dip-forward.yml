@@ -3,8 +3,8 @@ name: BTC dip study - forward test
 # Paper-trades the BTC buy-the-dip variants from 31 Oct 2026 onward (research/btc-dip/forward_test.py).
 # The script replays every candle since the start, so a late or skipped run never loses a trade.
 on:
-  schedule:
-    - cron: "7 * * * *"      # every hour, a few minutes after the hourly candle closes
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   - cron: "7 * * * *"      # every hour, a few minutes after the hourly candle closes
   workflow_dispatch: {}
 
 permissions:

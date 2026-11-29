@@ -8,11 +8,11 @@ name: Premarket Momentum live
 # The script works out which step is due from the New York time, so the hours below cover summer and winter
 # time. Started on time by the scheduler Worker (worker/README.md); GitHub's own timer is the backup.
 on:
-  schedule:
-    - cron: "25 13,14 * * 1-5"   # scan
-    - cron: "29 14,15 * * 1-5"   # remind
-    - cron: "50 14,15 * * 1-5"   # settle
-    - cron: "20 18 * * 1-5"      # settle (backup)
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   - cron: "25 13,14 * * 1-5"   # scan
+  #   - cron: "29 14,15 * * 1-5"   # remind
+  #   - cron: "50 14,15 * * 1-5"   # settle
+  #   - cron: "20 18 * * 1-5"      # settle (backup)
   workflow_dispatch:
     inputs:
       force:

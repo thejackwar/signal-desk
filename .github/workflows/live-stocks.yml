@@ -4,10 +4,10 @@ name: Live scan (stocks, provisional)
 # provisional signals ("fires if it holds until the close"), never added to the alert feed,
 # the track record or the notifications. The after-close scan confirms or drops them.
 on:
-  schedule:
-    # every 30 minutes, Monday to Friday, 13:05-20:35 UTC: covers the US session (9:30-16:00 New York)
-    # in summer and winter time; the script exits straight away when the market is closed
-    - cron: "5,35 13-20 * * 1-5"
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   # every 30 minutes, Monday to Friday, 13:05-20:35 UTC: covers the US session (9:30-16:00 New York)
+  #   # in summer and winter time; the script exits straight away when the market is closed
+  #   - cron: "5,35 13-20 * * 1-5"
   workflow_dispatch: {}
 
 permissions:

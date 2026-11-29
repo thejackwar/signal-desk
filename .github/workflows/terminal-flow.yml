@@ -1,18 +1,23 @@
 name: Terminal flow
 
 # Buying/selling volume, options activity, the market mood gauge and the Focus list for the Terminal
-# (engine/terminal_flow.py -> docs/data/terminal/flow.json). Runs right after every live stock scan
-# (every 30 minutes while the US market is open) and after the evening scan, so it always scores the newest
-# alerts. After a live scan it also refreshes twice more, 10 minutes apart (prices, volume, mood, Focus;
-# options only on the full run), so the Terminal updates about every 10 minutes during US hours. New Focus alerts go to the ntfy channel <NTFY_PREFIX>-focus.
+# (engine/terminal_flow.py -> docs/data/terminal/flow.json). Since Nov 2026 (personal day-trading desk, live signal
+# scans off) the scheduler Worker starts it every 30 minutes while the US market is open with loop=3: a full run,
+# then two quick refreshes 10 minutes apart (prices, volume, mood; options only on the full run), so the Terminal
+# still updates about every 10 minutes during US hours. It also runs once after the evening scan.
+# Focus phone alerts are off (NTFY_PREFIX is empty below).
 on:
   workflow_run:
-    workflows: ["Live scan (stocks, provisional)", "Daily scan"]
+    workflows: ["Daily scan"]
     types: [completed]
   push:
     branches: [main]
     paths: [engine/terminal_flow.py, .github/workflows/terminal-flow.yml]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      loop:
+        description: "How many runs, 10 minutes apart (3 = the in-session schedule)"
+        default: "1"
 
 permissions:
   contents: write
@@ -36,8 +41,8 @@ jobs:
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          NTFY_PREFIX: ${{ vars.NTFY_PREFIX }}
-          LOOP: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Live scan (stocks, provisional)' && '3' || '1' }}
+          NTFY_PREFIX: ""   # phone alerts for signals are off (personal day-trading desk, Nov 2026); was ${{ vars.NTFY_PREFIX }}
+          LOOP: ${{ inputs.loop || '1' }}
         run: |
           git config user.name "signal-desk-bot"
           git config user.email "signal-desk-bot@users.noreply.github.com"

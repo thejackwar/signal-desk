@@ -1,10 +1,10 @@
 name: Crypto Top-Down alerts (24/7)
 
 on:
-  schedule:
-    # every 30 minutes, every day: crypto never closes. This one always runs on GitHub's own
-    # schedule (it can start a few minutes late, which is fine for 30-minute checks).
-    - cron: "7,37 * * * *"
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   # every 30 minutes, every day: crypto never closes. This one always runs on GitHub's own
+  #   # schedule (it can start a few minutes late, which is fine for 30-minute checks).
+  #   - cron: "7,37 * * * *"
   workflow_dispatch: {}
 
 permissions:

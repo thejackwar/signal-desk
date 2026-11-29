@@ -1,8 +1,8 @@
 name: Weekly backtest
 
 on:
-  schedule:
-    - cron: "0 6 * * 6"     # Saturday 06:00 UTC
+  # OFF (personal day-trading desk, Nov 2026): schedule:
+  #   - cron: "0 6 * * 6"     # Saturday 06:00 UTC
   workflow_dispatch: {}       # run it by hand from the Actions tab
 
 permissions:
