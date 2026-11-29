@@ -617,7 +617,11 @@ async function stockQuotes(syms, env) {
     const d = await r.json();
     for (const [k, v] of Object.entries(d || {})) {
       if (!v) continue;
-      const p = v.latestTrade?.p ?? v.minuteBar?.c ?? v.dailyBar?.c, prev = v.prevDailyBar?.c;
+      const p = v.latestTrade?.p ?? v.minuteBar?.c ?? v.dailyBar?.c;
+      // pre-market: today's daily bar doesn't exist yet, so "yesterday" is dailyBar, not prevDailyBar
+      const nyDay = t => t ? new Date(nyWall(t) * 1000).toISOString().slice(0, 10) : "";
+      const tLast = v.latestTrade?.t || v.minuteBar?.t;
+      const prev = v.dailyBar && tLast && nyDay(tLast) > nyDay(v.dailyBar.t) ? v.dailyBar.c : v.prevDailyBar?.c;
       if (p == null) continue;
       out[k.replace(/\./g, "-")] = [p, prev ?? null, prev ? +((p / prev - 1) * 100).toFixed(2) : null, v.latestTrade?.t || v.minuteBar?.t || null];
     }
