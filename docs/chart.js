@@ -1153,7 +1153,7 @@ function render(keepRange) {
       const vals = new Array(n).fill(null);
       let f = null, cv = null;
       const calc = () => {
-        f = L.flowPerBar(c, step, FLOW && FLOW.sym === DATA.sym ? FLOW.m : {}, p.mode); cv = L.cvdCandles(c, f.delta);
+        f = L.flowPerBar(c, step, flowMinutes(), p.mode); cv = L.cvdCandles(c, f.delta);
         for (let i = 0; i < n; i++) vals[i] = cv[i] ? cv[i].close : null;
       };
       calc();
@@ -1167,7 +1167,7 @@ function render(keepRange) {
       first.createPriceLine({ price: 0, color: alpha(COL.grey, .6), lineWidth: 1, lineStyle: LW.LineStyle.Dotted, axisLabelVisible: false });
       firstVals = vals;
       const dayTot = () => {    // the session's totals, like the strip under ATAS's chart: sell | buy | all volume
-        const k = dayOf(last), M = FLOW && FLOW.sym === DATA.sym ? FLOW.m : {}, t = [0, 0, 0];
+        const k = dayOf(last), M = flowMinutes(), t = [0, 0, 0];
         for (const m in M) if (Math.floor(m / 86400) === k) { const r = M[m]; t[0] += r[1] + (p.mode === "all" ? r[3] : 0); t[1] += r[0] + (p.mode === "all" ? r[2] : 0); t[2] += r[4]; }
         return t;
       };
@@ -1379,15 +1379,24 @@ function timeToLogical(c, step) {
 
 // ------------------------------------------------------------------ order flow (CVD, big trades)
 // Every SIP trade of the chart's last day, split into buy/sell by the data server's ?of= endpoint (worker/trendlines-worker.js):
-// the day is cut into 20-minute stretches loaded six at a time (each one page by page), then, while the market is open,
+// the day is cut into 10-minute stretches loaded in order, eight at a time (each one page by page), then, while the market is open,
 // the new trades every 5 seconds. FLOW.m: {minute: [buyAt, sellAt, buyIn, sellIn, volume]}, FLOW.big: [[t, price, size, side]].
 let FLOW = null;
 const flowWanted = () => DATA && DATA.kind === "stock" && !DATA.fallback && STEP[S.tf] < 86400 && S.on.some(id => DEF[id]?.flow);
 function flowStatus() {
   if (!FLOW || FLOW.sym !== DATA?.sym) return flowWanted() ? "Loading order flow…" : "";
   if (FLOW.err) return `Order flow: ${FLOW.err}`;
-  if (!FLOW.done) return `Loading order flow… ${Math.round(FLOW.prog * 100)}%`;
+  if (!FLOW.done) return `Loading order flow… ${Math.round(FLOW.prog * 100)}%${FLOW.upto ? `, CVD up to ${new Date(FLOW.upto * 1000).toISOString().slice(11, 16)}` : ""}`;
   return "";
+}
+// CVD adds up from the start of the day, so while pieces are still loading only the minutes before the first missing
+// piece count (FLOW.upto, same clock as the candles); otherwise a later piece would start from the wrong total
+function flowMinutes() {
+  if (!FLOW || FLOW.sym !== DATA?.sym) return {};
+  if (FLOW.upto === null) return FLOW.m;
+  const out = {};
+  for (const k in FLOW.m) if (+k < FLOW.upto) out[k] = FLOW.m[k];
+  return out;
 }
 function flowStop() { if (FLOW) FLOW.dead = true; clearTimeout(FLOW?.timer); }
 function ensureFlow() {
@@ -1400,7 +1409,8 @@ function ensureFlow() {
   const off = Math.round((nyNow() - Date.now() / 1000) / 900) * 900;
   const startWall = day * 86400 + (DATA.ext ? 240 : 570) * 60, endWall = day * 86400 + (DATA.ext ? 1200 : 960) * 60;
   const from = (startWall - off) * 1000, end = Math.min(Date.now(), (endWall - off) * 1000);
-  const F = FLOW = { key, sym: DATA.sym, m: {}, big: [], done: false, prog: 0, err: null, dead: false, timer: 0, cursor: end, endAll: (endWall - off) * 1000 };
+  const F = FLOW = { key, sym: DATA.sym, m: {}, big: [], done: false, prog: 0, err: null, dead: false, timer: 0, cursor: end, endAll: (endWall - off) * 1000,
+    upto: startWall, off };
   const base = API.replace(/\/$/, ""), BIG = 100000;
   const add = js => {
     for (const k in js.m) { const r = js.m[k], a = F.m[k] || (F.m[k] = [0, 0, 0, 0, 0]); for (let j = 0; j < 5; j++) a[j] += r[j]; }
@@ -1434,13 +1444,16 @@ function ensureFlow() {
   const repaint = (force) => { if (F.dead || FLOW !== F) return; const t = Date.now(); if (!force && t - painted < 900) return; painted = t; VIEW?.flowUpdate?.(); };
   (async () => {
     const parts = [];
-    for (let a = from; a < end; a += 20 * 60e3) parts.push([a, Math.min(end, a + 20 * 60e3) - 1]);
+    // 10-minute pieces, loaded in time order eight at a time; the CVD grows from the open as the pieces come in
+    for (let a = from; a < end; a += 10 * 60e3) parts.push([a, Math.min(end, a + 10 * 60e3) - 1]);
+    const ok = new Array(parts.length).fill(false);
+    const advance = () => { let j = 0; while (j < parts.length && ok[j]) j++; F.upto = j >= parts.length ? null : Math.round(parts[j][0] / 1000) + off; };
     let i = 0, finished = 0;
-    const worker = async () => { while (i < parts.length && !F.dead) { const [a, b] = parts[i++]; await stretch(a, b); finished++; F.prog = finished / parts.length; repaint(); } };
-    try { await Promise.all(Array.from({ length: Math.min(6, parts.length) }, worker)); }
+    const worker = async () => { while (i < parts.length && !F.dead) { const k = i++, [a, b] = parts[k]; await stretch(a, b); ok[k] = true; advance(); finished++; F.prog = finished / parts.length; repaint(); } };
+    try { await Promise.all(Array.from({ length: Math.min(8, parts.length) }, worker)); }
     catch (e) { if (!F.dead) { F.err = e.message || String(e); F.done = true; repaint(true); } return; }
     if (F.dead) return;
-    F.done = true;
+    F.done = true; F.upto = null;
     if (DATA?.sym === F.sym) render(true);           // the full readings now that the day is in
     // live: the newest trades every 5 seconds until the session ends
     const poll = async () => {
