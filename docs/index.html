@@ -8742,8 +8742,9 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     A.at = A.levels.find(l => Math.abs(l.v / A.px - 1) <= .0005) || null;
     const big = l => l.w >= 3 || l.kinds.length >= 2;
     A.res = A.above.find(big) || A.above[0] || null; A.sup = A.below.find(big) || A.below[0] || null;
-    A.res2 = A.res ? A.above.filter(l => l.v > A.res.v).find(big) || A.above.find(l => l.v > A.res.v) || null : null;
-    A.sup2 = A.sup ? A.below.filter(l => l.v < A.sup.v).find(big) || A.below.find(l => l.v < A.sup.v) || null : null;
+    const step = (A.atr || A.px * .02) * .25;   // a target at least a quarter ATR past the first level
+    A.res2 = A.res ? A.above.filter(l => l.v >= A.res.v + step).find(big) || A.above.find(l => l.v >= A.res.v + step) || null : null;
+    A.sup2 = A.sup ? A.below.filter(l => l.v <= A.sup.v - step).find(big) || A.below.find(l => l.v <= A.sup.v - step) || null : null;
     // history: days like today (same gap bucket) and the time-of-day profile
     if (st && A.gap?.bk) {
       const g = st.by_gap?.[A.gap.bk];
@@ -8940,7 +8941,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     const f = A.flow, o = A.opt;
     if (f?.buy_pct != null) ps.push(`Buying vs selling last session (est.): <b class="${f.buy_pct >= 55 ? "up" : f.buy_pct <= 45 ? "down" : ""}">${Math.round(f.buy_pct)}% buying</b>${f.rel_vol != null ? `, volume ${tmNum(f.rel_vol, 1)}x usual` : ""}${f.cmf20 != null ? `, 20-day money flow ${f.cmf20 > 0 ? "+" : ""}${f.cmf20.toFixed(2)}` : ""}.`);
     if (o) ps.push(`Options: put/call ${o.pc_vol != null ? tmNum(o.pc_vol, 2) : "–"}${o.pc_vol != null ? (o.pc_vol <= .6 ? " (call-heavy)" : o.pc_vol >= 1.3 ? " (put-heavy)" : "") : ""}${o.atm_iv != null ? `, IV ${tmNum(o.atm_iv, 1)}%` : ""}${o.exp_move != null ? `, ±${tmNum(o.exp_move, 1)}% priced by ${esc(fmtDate(o.atm_exp, { day: "numeric", month: "short" }))}` : ""}${o.unusual?.length ? `, ${o.unusual.length} unusual contracts` : ""}.`);
-    if (A.maxpain?.v) ps.push(`Max pain ${dpPx(A.maxpain.v)} for ${esc(fmtDate(A.maxpain.exp, { day: "numeric", month: "short" }))} (${tmPct((A.maxpain.v / A.px - 1) * 100, 1)} away)${A.maxpain.exp === A.day ? ": expiry is today, the pull is strongest into the close" : ""}.`);
+    if (A.maxpain?.v) ps.push(`Max pain ${dpPx(A.maxpain.v)} for ${esc(fmtDate(A.maxpain.exp, { day: "numeric", month: "short" }))} (${tmPct((A.maxpain.v / A.px - 1) * 100, 1)} away)${A.maxpain.exp === A.day ? `: it expires ${A.day === A.N.d ? "today" : "this session"}, the pull is strongest into the close` : ""}.`);
     if (A.gex) ps.push(`Gamma: <b>${esc(A.gex.regime)}</b>, flip at ${dpPx(A.gex.flip)}. ${A.gex.regime === "negative" ? "Below the flip dealers chase the move: trends and big swings are more likely." : "Above the flip dealers lean against moves: ranges and mean reversion are more likely."}`);
     const dk = S.market === "stocks" ? tmLoadDark()?.by?.[t] : null;
     if (dk?.sig) ps.push(`Dark pools: ${esc(dk.sig)} (z ${tmNum(dk.z, 1)}).`);
