@@ -18,7 +18,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,7 +27,8 @@ jobs:
       - env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          ALPACA_RPM: "700"
+          ALPACA_RPM: "450"
+          PROCS: "20"
         run: python -u engine/flush_turn.py "${{ github.event.inputs.symbol }}" "${{ github.event.inputs.from }}" "${{ github.event.inputs.to }}"
       - run: |
           git config user.name "signal-desk-bot"

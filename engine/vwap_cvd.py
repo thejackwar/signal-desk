@@ -196,15 +196,17 @@ def _sec(t: str) -> int:
     return ((int(t[11:13]) * 60 + int(t[14:16])) * 60 + int(t[17:19])) * 1_000_000_000 + int((frac + "000000000")[:9] or 0)
 
 
-def day_cvd(sym: str, d: str, end_hm: str = "11:30") -> dict[int, float]:
+def day_cvd(sym: str, d: str, end_hm: str = "11:30", start_hm: str = "09:30") -> dict[int, float]:
     """Per minute 09:30-11:30: volume at/above the ask - volume at/below the bid (NBBO when the trade printed),
     every venue, auction/odd prints left out. Matches ATAS on dxFeed (see the module notes)."""
-    start, end = utc(d, "09:30"), utc(d, end_hm)
-    u = datetime.fromisoformat(start.replace("Z", "+00:00"))
+    start, end = utc(d, start_hm), utc(d, end_hm)
+    u = datetime.fromisoformat(utc(d, "09:30").replace("Z", "+00:00"))
     off = u.hour * 60 + u.minute - 570                                                 # UTC minus NY, in minutes
     qt, qb, qa = array("q"), array("d"), array("d")
     lb = la = 0.0
-    for rows in pages("quotes", "quotes", sym, {"start": utc(d, "09:29"), "end": end, "limit": "10000", "feed": "sip"}):
+    h, mm = divmod(int(start_hm[:2]) * 60 + int(start_hm[3:]) - 1, 60)          # quotes from one minute earlier
+    for rows in pages("quotes", "quotes", sym, {"start": utc(d, f"{h:02d}:{mm:02d}"), "end": end,
+                                                "limit": "10000", "feed": "sip"}):
         for q in rows:
             b, a = q.get("bp") or 0.0, q.get("ap") or 0.0
             if b <= 0 or a <= 0 or a < b or (b == lb and a == la):

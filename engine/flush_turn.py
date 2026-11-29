@@ -196,7 +196,7 @@ def main(sym: str, d0: str, d1: str) -> None:
     days = V.trading_days()
     win = [d for d in days if d0 <= d <= d1]
     prev_of = {d: days[days.index(d) - 1] for d in win}
-    with ProcessPoolExecutor(max_workers=11) as pool:
+    with ProcessPoolExecutor(max_workers=int(os.environ.get("PROCS", "11"))) as pool:
         cvds = dict(pool.map(_cvd, [(sym, d) for d in win]))
     out = []
     for d in win:
@@ -215,7 +215,7 @@ def main(sym: str, d0: str, d1: str) -> None:
         print(f"  {d}: " + (f"{'LONG' if t['side'] > 0 else 'SHORT'} {t['entry_m'] // 60}:{t['entry_m'] % 60:02d} "
                             f"-> {t['exit_m'] // 60}:{t['exit_m'] % 60:02d} {t['pct']:+.2f}% ({t['why']})" if t
                             else "no setup"), flush=True)
-    (V.OUT_DIR / f"flush_{sym}{'' if VERSION == 1 else f'_v{VERSION}'}.json").write_text(json.dumps(out, separators=(",", ":")))
+    (V.OUT_DIR / f"flush_{sym}{'' if VERSION == 1 else f'_v{VERSION}'}{'' if d0 == '2026-10-28' else '_' + d0}.json").write_text(json.dumps(out, separators=(",", ":")))
     tr = [x["trade"] for x in out if x["trade"]]
     if tr:
         print(f"{len(tr)} trades, {sum(t['pct'] > 0 for t in tr)} winners, total {sum(t['pct'] for t in tr):+.2f}%")
