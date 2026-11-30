@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flush scanner</title>
+<title>Reversal scanner</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#0d1117);--panel:light-dark(#fff,#161b22);--ink:light-dark(#111,#e6edf3);--soft:light-dark(#5b6370,#8b949e);--line:light-dark(#e1e4e8,#30363d);--up:#1baf7a;--dn:#e34948}
 *{box-sizing:border-box;min-width:0}
@@ -33,8 +33,8 @@ details{margin-top:20px;font-size:14px;color:var(--soft)}
 <body>
 <div class="wrap">
   <p style="margin:0 0 10px;font-size:14px"><a href="index.html#terminal" style="color:var(--soft)">← Terminal</a></p>
-  <h1>Flush + CVD turn scanner</h1>
-  <p class="sub">The 50 biggest, most traded S&amp;P 500 stocks, 09:30–10:30 New York (15:30–16:30 in Italy). A setup appears here and on your phone the minute it forms. Trade management is yours.</p>
+  <h1>Open move + CVD reversal scanner</h1>
+  <p class="sub">The 50 biggest, most traded S&amp;P 500 stocks, checked on every new 1-minute candle from the 09:30 open to 12:00 New York (15:30–18:00 in Italy). When a stock that moved one way from the open with CVD turns back with CVD the other way, it appears here and on your phone. You check if it's a proper trade.</p>
   <div class="status"><span id="st"><span class="dot"></span>Loading…</span><span id="upd"></span></div>
   <div id="list"></div>
   <details><summary>Rules and watch list</summary><p id="rules"></p><div class="chips" id="wl"></div></details>
@@ -58,8 +58,8 @@ async function load() {
         <span class="time">at ${esc(x.time)} New York</span>${x.tier === "STRONG" ? '<span class="side strong">STRONG</span>' : ''}</div>
       <div class="grid">
         <div><div class="k">Entry</div><div class="v">${esc(x.entry)}</div></div>
-        <div><div class="k">Stop (flush ${x.side === "LONG" ? "low" : "high"})</div><div class="v">${esc(x.stop)} <span class="k">${esc(x.risk_pct)}%</span></div></div>
-        <div><div class="k">Flush from the open</div><div class="v">${esc(x.flush_pct)}%</div></div>
+        <div><div class="k">Stop (${x.side === "LONG" ? "low" : "high"} of the move)</div><div class="v">${esc(x.stop)} <span class="k">${esc(x.risk_pct)}%</span></div></div>
+        <div><div class="k">Move from the open</div><div class="v">${esc(x.flush_pct)}%</div></div>
         <div><div class="k">Volume vs usual</div><div class="v">${esc(x.vol_x)}×</div></div>
         <div><div class="k">VWAP</div><div class="v">${esc(x.vwap)}</div></div>
         <div><div class="k">CVD so far</div><div class="v">${esc(x.cvd_k)}k</div></div>

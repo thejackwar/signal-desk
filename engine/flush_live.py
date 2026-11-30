@@ -1,4 +1,9 @@
-"""Live scanner: the opening flush + CVD turn on the 50 biggest, most traded S&P 500 stocks (09:30-10:30 New York).
+"""Live scanner: the opening move + CVD reversal on the 50 biggest, most traded S&P 500 stocks (from 09:30 New York).
+
+The stock moves away from the open - down with CVD falling, or up with CVD rising - and the scanner keeps checking
+every new 1-minute candle for the reversal: the price turns back the other way and CVD turns with it. That is the
+alert (down then up = LONG, up then down = SHORT); you check the chart and decide. Each stock can give one LONG
+and one SHORT a day. Scans until UNTIL_NY (default 12:00 New York).
 
 Started at 09:25 New York by the scheduler Worker (worker/README.md). It
   1) picks the watch list: the 50 S&P 500 stocks with the highest average dollar volume over the last 20 sessions
@@ -35,8 +40,13 @@ import vwap_cvd as V  # noqa: E402
 NY = ZoneInfo("America/New_York")
 TOP = int(os.environ.get("TOP", "50"))
 OUT = V.ROOT / "docs" / "data" / "flush" / "live.json"
-UNTIL = 630                                   # setups until the 10:29 candle closes (10:30 New York)
+_u = os.environ.get("UNTIL_NY", "12:00")
+UNTIL = int(_u[:2]) * 60 + int(_u[3:5])      # reversals until this minute closes (default 12:00 New York)
 NMIN = UNTIL - 570 + 1
+
+
+def hm(m: int) -> str:
+    return f"{m // 60:02d}:{m % 60:02d}"
 
 
 def ny_now() -> datetime:
@@ -111,7 +121,7 @@ def main() -> None:
     # normal first-30-minute range and volume (20 sessions), yesterday's bars for the levels
     hist: dict[str, list] = {s: [] for s in syms}
     for dd in days[-20:]:
-        for s, bb in bars_range(syms, dd, "09:30", "10:31").items():
+        for s, bb in bars_range(syms, dd, "09:30", hm(UNTIL + 1)).items():
             if len(bb) >= NMIN and bb[0][0] == 570:
                 f15 = [b for b in bb if b[0] < 585]
                 cum, cl = 0.0, []
@@ -125,11 +135,14 @@ def main() -> None:
     prev = bars_range(syms, days[-1], "09:30", "16:00")
     print(f"history ready ({time.time() - t0:.0f}s)", flush=True)
 
-    state = {"date": d, "watching": wl, "setups": [], "status": "watching", "updated": None,
-             "rules": "Every setup: the price drops at least 0.5% from the open with CVD falling too, the low comes at 09:35 or "
-                      "later and holds for 3 minutes (no new price or CVD low), then CVD climbs back at least 25% and the price "
-                      "closes above the last 3 minutes' highs (short: the mirror). STRONG also needs a drop of at least 1.5x the "
-                      "stock's usual first-15-minute range and volume at least 2x usual. Entries up to 10:30 New York."}
+    state = {"date": d, "watching": wl, "setups": [], "status": "watching", "updated": None, "until": hm(UNTIL),
+             "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price "
+                      "goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with "
+                      "CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, "
+                      "CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). "
+                      "Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also "
+                      "needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. "
+                      f"Scanning until {UNTIL // 60}:{UNTIL % 60:02d} New York."}
     cvd: dict[str, dict[int, float]] = {s: {} for s in syms}
     alerted: set[str] = set()
 
@@ -143,7 +156,7 @@ def main() -> None:
 
     save(True)
     if not replay:
-        notify("Flush scanner on", f"Watching {len(syms)} stocks from 09:30 to 10:30 New York.", True)
+        notify("Reversal scanner on", f"Watching {len(syms)} stocks from 09:30 to {UNTIL // 60}:{UNTIL % 60:02d} New York.", True)
 
     def minute_cvd(s: str, m: int) -> tuple[str, int, dict]:
         a_ = f"{m // 60:02d}:{m % 60:02d}"
@@ -169,18 +182,18 @@ def main() -> None:
                 cvd[s][k] = cvd[s].get(k, 0.0) + v
         bars = bars_range(syms, d, "09:30", f"{(m + 1) // 60:02d}:{(m + 1) % 60:02d}")
         new = []
-        for s in syms:
+        for s, want in [(s, w) for s in syms for w in (1, -1)]:   # both directions: up-then-down and down-then-up
             bb, rule = bars.get(s, []), rules.get(s)
-            if s in alerted or not rule or len(bb) < 5 or bb[0][0] != 570:
+            if (s, want) in alerted or not rule or len(bb) < 5 or bb[0][0] != 570:
                 continue
-            r = F.run_day(bb, cvd[s], prev.get(s, []), rule)            # strong: all the v3 rules
+            r = F.run_day(bb, cvd[s], prev.get(s, []), {**rule, "side": want})          # strong: all the v3 rules
             t, tier = r["trade"], "STRONG"
             if not t or t["entry_m"] < m - 1:
-                r = F.run_day(bb, cvd[s], prev.get(s, []), {"loose": True, "entry_until": UNTIL})   # watch: confirmed flush after 09:35
+                r = F.run_day(bb, cvd[s], prev.get(s, []), {"loose": True, "entry_until": UNTIL, "side": want})  # watch
                 t, tier = r["trade"], "WATCH"
             if not t or t["entry_m"] < m - 1:        # new this minute (or last, if a bar came in late)
                 continue
-            alerted.add(s)
+            alerted.add((s, want))
             side = t["side"]
             op = bb[0][1]
             vol = sum(b[5] for b in bb) / rule["vol"][len(bb) - 1]
@@ -192,7 +205,7 @@ def main() -> None:
             state["setups"].append(setup)
             new.append(setup)
             notify(f"{'STRONG ' if tier == 'STRONG' else ''}{setup['side']} {s} {setup['time']} at {setup['entry']}",
-                   f"Flush {setup['flush_pct']:+.1f}% from the open, CVD turned with the price. "
+                   f"{'Fell' if side > 0 else 'Rose'} {abs(setup['flush_pct']):.1f}% from the open with CVD, now reversing: price and CVD turned {'up' if side > 0 else 'down'}. "
                    f"Stop {setup['stop']} ({setup['risk_pct']}% away). Volume {setup['vol_x']}x usual. "
                    f"VWAP {setup['vwap']}. Next levels: {setup['levels']}.", side > 0)
         print(f"  {m // 60}:{m % 60:02d} done in {time.time() - tm:.1f}s" +
@@ -202,7 +215,7 @@ def main() -> None:
     save(True)
     n = len(state["setups"])
     if not replay:
-        notify("Flush scanner done", f"{n} setup{'s' if n != 1 else ''} today" +
+        notify("Reversal scanner done", f"{n} setup{'s' if n != 1 else ''} today" +
                (": " + ", ".join(f"{x['side']} {x['s']}" for x in state["setups"]) if n else "."), True)
     print(f"{n} setups, {time.time() - t0:.0f}s", flush=True)
 

@@ -113,6 +113,7 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
     # ---------------------------------------------------------------- entry
     sig = None
     lo_i = hi_i = 0
+    want = (rule or {}).get("side", 0)            # live scanner: 1 = only look for the long turn, -1 = only the short
     for i in range(1, n):
         m = mins[i]
         if m >= (rule or {}).get("entry_until", 600):     # entries in the first 30 minutes (live scanner: to 10:30)
@@ -136,14 +137,14 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
         L = bb[lo_i][3]
         big_l = not rule or loose or -cv[cmin_i] * L >= rule.get("min_cvd_usd", 0)
         big_h = not rule or loose or cv[cmax_i] * bb[hi_i][2] >= rule.get("min_cvd_usd", 0)
-        if v3_ok and big_l and (not rule or mins[lo_i] >= 575) and (op - L) / op >= need and cv[cmin_i] < 0 and abs(mins[cmin_i] - mins[lo_i]) <= NEAR and i > lo_i \
+        if want >= 0 and v3_ok and big_l and (not rule or mins[lo_i] >= 575) and (op - L) / op >= need and cv[cmin_i] < 0 and abs(mins[cmin_i] - mins[lo_i]) <= NEAR and i > lo_i \
                 and i - lo_i > CONFIRM and i - cmin_i > CONFIRM:
             back = cv[i] - cv[cmin_i]
             if back >= CVD_BACK * -cv[cmin_i] and cv[i] > cv[i - 3] and c > max(b[2] for b in bb[i - 3:i]):
                 sig = {"side": 1, "i": i, "entry": c, "stop": L * (1 - V.TICK), "flush_m": mins[lo_i]}
                 break
         H = bb[hi_i][2]
-        if v3_ok and big_h and (not rule or mins[hi_i] >= 575) and (H - op) / op >= need and cv[cmax_i] > 0 and abs(mins[cmax_i] - mins[hi_i]) <= NEAR and i > hi_i \
+        if want <= 0 and v3_ok and big_h and (not rule or mins[hi_i] >= 575) and (H - op) / op >= need and cv[cmax_i] > 0 and abs(mins[cmax_i] - mins[hi_i]) <= NEAR and i > hi_i \
                 and i - hi_i > CONFIRM and i - cmax_i > CONFIRM:
             back = cv[cmax_i] - cv[i]
             if back >= CVD_BACK * cv[cmax_i] and cv[i] < cv[i - 3] and c < min(b[3] for b in bb[i - 3:i]):
