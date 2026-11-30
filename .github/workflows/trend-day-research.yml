@@ -1,0 +1,55 @@
+name: Trend-day research
+
+# research/trend_days.py - what do big intraday trend days have in common? (gap, premarket volume,
+# RVOL, VWAP, volume delta / CVD proxy, news...) across the ~600 most liquid US stocks, SIP data.
+# Grades a scanner trained on older months against newer months. Commits research/trend-days/.
+on:
+  push:
+    branches: [trend-day-research]
+    paths: [".github/workflows/trend-day-research.yml", "research/trend_days.py"]
+  workflow_dispatch:
+    inputs:
+      days: {description: "Trading days to study", default: "180"}
+      max_symbols: {description: "Max stocks (most liquid first)", default: "600"}
+      cutoff: {description: "Trend low/high set before (ET)", default: "11:00"}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trend-day-research
+  cancel-in-progress: false
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy scikit-learn requests
+      - name: Run study
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          python -u research/trend_days.py \
+            --days "${{ github.event.inputs.days || '180' }}" \
+            --max-symbols "${{ github.event.inputs.max_symbols || '600' }}" \
+            --cutoff "${{ github.event.inputs.cutoff || '11:00' }}" \
+            --out research/trend-days
+      - name: Report to run summary
+        if: always()
+        run: test -f research/trend-days/report.md && cat research/trend-days/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Publish (research folder only)
+        if: always()
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          test -d research/trend-days || exit 0
+          git add research/trend-days
+          git diff --cached --quiet && exit 0
+          git commit -m "Trend-day research $(date -u +%F\ %H:%M)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
