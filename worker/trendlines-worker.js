@@ -73,7 +73,7 @@ const SP500 = new Set("A AAPL ABBV ABNB ABT ACGL ACN ADBE ADI ADM ADP ADSK AEE A
 // SP500-END
 // Extra stocks shown on the site but not in the index lists (engine/extra_tickers.json), e.g. new listings like ANT.
 // Live candles, quotes and order flow work for them too. Keep in step with that file.
-const EXTRA = new Set(["ANT"]);
+const EXTRA = new Set(["ANT", "SPCX"]);
 const isStock = sym => TICKERS.has(sym) || SP500.has(sym) || EXTRA.has(sym);
 
 // The coins of engine/crypto.txt (Yahoo-style names, as in the rest of the app).
