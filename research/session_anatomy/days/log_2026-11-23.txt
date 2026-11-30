@@ -3,53 +3,53 @@ bars 1Day …
 trades (CVD) …
   META: 424,805 trades
   BRK.B: 120,508 trades
-  TSLA: 1,000,217 trades
-  LLY: 154,310 trades
-  MSFT: 544,976 trades
-  AMZN: 727,214 trades
   AVGO: 683,770 trades
   JPM: 156,217 trades
-  MA: 89,735 trades
+  TSLA: 1,000,217 trades
+  LLY: 154,310 trades
   V: 148,931 trades
+  MSFT: 544,976 trades
+  AAPL: 807,286 trades
+  MA: 89,735 trades
+  AMZN: 727,214 trades
+  COST: 118,258 trades
   WMT: 251,260 trades
   XOM: 163,500 trades
-  JNJ: 196,453 trades
-  COST: 118,258 trades
   ABBV: 107,668 trades
+  JNJ: 196,453 trades
+  ORCL: 345,073 trades
   HD: 94,838 trades
   PLTR: 387,098 trades
-  ORCL: 345,073 trades
-  AAPL: 807,286 trades
-  NFLX: 314,355 trades
-  GE: 87,331 trades
   PG: 143,614 trades
   UNH: 212,771 trades
+  GE: 87,331 trades
+  NFLX: 314,355 trades
   CVX: 130,304 trades
+  WFC: 95,912 trades
   IBM: 84,413 trades
   AMD: 909,629 trades
+  MS: 100,694 trades
   CSCO: 230,723 trades
   BAC: 161,086 trades
-  MS: 100,694 trades
-  WFC: 95,912 trades
   CAT: 107,812 trades
   PM: 76,335 trades
   GS: 96,764 trades
-  AXP: 81,887 trades
-  GOOGL: 850,686 trades
   CRM: 88,667 trades
   TMUS: 70,813 trades
-  ABT: 81,143 trades
   MRK: 100,895 trades
-  MCD: 69,642 trades
-  KO: 359,528 trades
   RTX: 64,606 trades
+  GOOGL: 850,686 trades
+  ABT: 81,143 trades
+  MCD: 69,642 trades
   PEP: 117,730 trades
-  LIN: 58,440 trades
-  INTU: 110,374 trades
-  DIS: 111,958 trades
   AMAT: 228,757 trades
+  DIS: 111,958 trades
   LRCX: 254,224 trades
+  INTU: 110,374 trades
+  AXP: 81,887 trades
+  LIN: 58,440 trades
   MU: 1,375,171 trades
+  KO: 359,528 trades
   SPCX: 969,624 trades
   ANT: 2,077,295 trades
   NVDA: 7,600,939 trades
@@ -62,20 +62,20 @@ Strong trend days (|Trend Day Score| ≥ 60): SPCX (-66), LIN (+64), WMT (+66)
   trend days vs rest — pre-market change %: 1.06 vs 2.58
   trend days vs rest — share of volume in first 30 min: 20.69 vs 16.73
   trend days vs rest — % time on the trend side of VWAP: 97.18 vs 77.69
-  trend days vs rest — CVD as % of volume: 4.18 vs 3.44
-  trend days vs rest — CVD↔price correlation: -0.51 vs 0.08
+  trend days vs rest — CVD as % of volume: 1.48 vs 2.93
+  trend days vs rest — CVD↔price correlation: 0.33 vs 0.14
   trend days vs rest — efficiency ratio: 0.12 vs 0.04
   trend days vs rest — first-30-min return %: 0.30 vs 0.74
   trend days vs rest — VWAP crosses: 10.00 vs 16.00
 11 names reversed their first-30-min direction and went further the other way: NVDA, META, BRK.B, XOM, PLTR, HD, GE, CSCO, PM, RTX, INTU
-Absorption (CVD strongly against price — passive side won): V, COST, PG, UNH, CVX, KO, PM, CRM, LRCX, DIS
-Peak long confluence (above VWAP + CVD rising + price rising): 54% of names at 13:01 ET; peak short confluence 71% at 09:31 ET.
+Absorption (CVD strongly against price — passive side won): NVDA, AVGO, V, UNH, MRK, LRCX, ANT
+Peak long confluence (above VWAP + CVD rising + price rising): 62% of names at 11:12 ET; peak short confluence 71% at 09:31 ET.
 Shape cluster 1 (Open drive up, faded): MSFT, XOM, CVX, SPCX
 Shape cluster 2 (Open drive up, faded): ANT
 Shape cluster 3 (Mixed): TSLA, BRK.B, LLY, ORCL, PLTR, AMD, PM, ABT, LRCX
 Shape cluster 4 (Open flush down, recovered): GOOGL, AMZN, META, JPM, WMT, V, MA, COST, HD, BAC, PG, UNH, GE, CSCO, WFC, IBM, MU, MS, CAT, GS, AXP, CRM, RTX, MCD, AMAT, LIN, PEP, DIS, INTU
 Shape cluster 5 (Range / chop): NVDA, JNJ, ABBV
 Shape cluster 6 (Range / chop): AAPL, AVGO, NFLX, KO, TMUS, MRK
-ANT: -6.56% o→c, shape 'Open drive up, faded', RVOL 1.00, trend score -41, CVD -3.4% of vol, β 1.36, most similar: SPCX (0.77), ORCL (0.74), MSFT (0.73)
-SPCX: -4.81% o→c, shape 'Trend down', RVOL 0.77, trend score -66, CVD -1.0% of vol, β 1.33, most similar: MSFT (0.89), ANT (0.77), ORCL (0.7)
-done in 425s → day_out
+ANT: -6.56% o→c, shape 'Open drive up, faded', RVOL 1.00, trend score -41, CVD +6.6% of vol, β 1.36, most similar: SPCX (0.71), MSFT (0.7), ORCL (0.63)
+SPCX: -4.81% o→c, shape 'Trend down', RVOL 0.77, trend score -66, CVD +1.2% of vol, β 1.33, most similar: MSFT (0.89), ANT (0.71), ORCL (0.68)
+done in 516s → day_out

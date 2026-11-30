@@ -1,57 +1,57 @@
 bars 1Min …
 bars 1Day …
 trades (CVD) …
-  MSFT: 633,709 trades
   META: 506,502 trades
+  MSFT: 633,709 trades
   BRK.B: 110,584 trades
+  AVGO: 648,704 trades
   JPM: 142,630 trades
   LLY: 221,263 trades
   TSLA: 921,471 trades
-  AVGO: 648,704 trades
   V: 154,615 trades
+  AAPL: 936,352 trades
   MA: 114,397 trades
   WMT: 261,889 trades
-  ORCL: 379,832 trades
-  XOM: 261,997 trades
-  GOOGL: 1,483,807 trades
   JNJ: 149,400 trades
-  COST: 135,927 trades
-  ABBV: 108,286 trades
-  NFLX: 334,779 trades
   AMZN: 1,250,485 trades
+  COST: 135,927 trades
+  XOM: 261,997 trades
+  NFLX: 334,779 trades
+  GOOGL: 1,483,807 trades
+  ABBV: 108,286 trades
+  ORCL: 379,832 trades
   HD: 95,009 trades
-  PLTR: 410,301 trades
   PG: 149,509 trades
-  UNH: 106,941 trades
   GE: 116,172 trades
+  UNH: 106,941 trades
   CVX: 164,863 trades
+  BAC: 238,457 trades
   CSCO: 232,294 trades
-  IBM: 89,898 trades
+  PLTR: 410,301 trades
   AMD: 773,957 trades
+  IBM: 89,898 trades
   WFC: 103,886 trades
   MS: 96,421 trades
-  BAC: 238,457 trades
-  KO: 275,328 trades
   GS: 104,028 trades
+  AXP: 74,924 trades
   PM: 61,042 trades
   CAT: 158,321 trades
-  AXP: 74,924 trades
-  NVDA: 2,357,917 trades
   CRM: 118,107 trades
-  TMUS: 135,282 trades
-  MRK: 135,007 trades
   ABT: 107,597 trades
+  MRK: 135,007 trades
+  TMUS: 135,282 trades
   RTX: 125,402 trades
-  AMAT: 229,102 trades
+  NVDA: 2,357,917 trades
   MCD: 138,089 trades
-  INTU: 99,093 trades
-  PEP: 183,357 trades
-  DIS: 81,444 trades
-  LRCX: 253,222 trades
   LIN: 86,766 trades
+  KO: 275,328 trades
+  INTU: 99,093 trades
+  AMAT: 229,102 trades
+  LRCX: 253,222 trades
+  DIS: 81,444 trades
+  PEP: 183,357 trades
   MU: 831,860 trades
   SPCX: 1,398,748 trades
-  AAPL: 936,352 trades
   SPY: 986,734 trades
   QQQ: 1,336,085 trades
 API calls: 4656
@@ -62,19 +62,19 @@ Strong trend days (|Trend Day Score| ≥ 60): GE (-66), JNJ (-65), BAC (-63), PL
   trend days vs rest — pre-market change %: 0.83 vs 1.68
   trend days vs rest — share of volume in first 30 min: 15.81 vs 13.50
   trend days vs rest — % time on the trend side of VWAP: 96.92 vs 77.44
-  trend days vs rest — CVD as % of volume: 3.92 vs 4.83
-  trend days vs rest — CVD↔price correlation: 0.71 vs 0.34
+  trend days vs rest — CVD as % of volume: 3.36 vs 4.05
+  trend days vs rest — CVD↔price correlation: 0.16 vs 0.24
   trend days vs rest — efficiency ratio: 0.13 vs 0.04
   trend days vs rest — first-30-min return %: 1.99 vs 0.72
   trend days vs rest — VWAP crosses: 6.50 vs 16.00
 12 names reversed their first-30-min direction and went further the other way: GOOGL, LLY, ORCL, AMD, CAT, CRM, MRK, MCD, LRCX, AMAT, PEP, SPCX
-Absorption (CVD strongly against price — passive side won): XOM, COST, ABBV, HD, BAC, PG, CVX, IBM, RTX, ABT, MCD, LIN
-Peak long confluence (above VWAP + CVD rising + price rising): 29% of names at 10:01 ET; peak short confluence 59% at 09:32 ET.
+Absorption (CVD strongly against price — passive side won): MSFT, GOOGL, COST, HD, PG, KO, IBM, PM, CRM, TMUS, RTX, ABT, MCD, LIN
+Peak long confluence (above VWAP + CVD rising + price rising): 31% of names at 09:45 ET; peak short confluence 59% at 09:32 ET.
 Shape cluster 1 (Open flush down, recovered): WMT, V, COST, TMUS, ABT, LIN, PEP, INTU
 Shape cluster 2 (Mixed): MA
 Shape cluster 3 (Open flush down, recovered): XOM, CVX
 Shape cluster 4 (Trend down): BRK.B, JNJ, ABBV, HD, PG, UNH, KO, IBM, PM, MRK, RTX, MCD
 Shape cluster 5 (Open drive up, faded): NVDA, AAPL, GOOGL, META, AVGO, JPM, LLY, ORCL, NFLX, PLTR, BAC, AMD, GE, CSCO, WFC, MU, MS, CAT, GS, AXP, CRM, LRCX, AMAT, DIS, SPCX
 Shape cluster 6 (Open flush down, recovered): MSFT, AMZN, TSLA
-SPCX: -2.29% o→c, shape 'Inverted V (rally then sell-off)', RVOL 1.04, trend score -52, CVD -5.6% of vol, β 1.81, most similar: ORCL (0.85), CAT (0.77), AMAT (0.72)
-done in 243s → day_out
+SPCX: -2.29% o→c, shape 'Inverted V (rally then sell-off)', RVOL 1.04, trend score -52, CVD -1.6% of vol, β 1.81, most similar: ORCL (0.84), AMAT (0.73), AMD (0.65)
+done in 258s → day_out
