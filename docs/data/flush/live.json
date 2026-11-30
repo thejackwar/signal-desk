@@ -286,9 +286,79 @@
    "cvd_k": 1.3,
    "vwap": 315.32,
    "levels": "VWAP 315.32 (+0.8%), Half gap 317.97 (+1.7%)"
+  },
+  {
+   "s": "MRNA",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "10:06",
+   "entry": 218.19,
+   "stop": 215.61,
+   "flush_pct": -3.72,
+   "risk_pct": 1.19,
+   "vol_x": 0.5,
+   "cvd_k": -7.7,
+   "vwap": 222.61,
+   "levels": "Prev close 220.72 (+1.2%), Prev POC 221.21 (+1.4%), Half gap 222.33 (+1.9%), VWAP 222.61 (+2.0%)"
+  },
+  {
+   "s": "BE",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "10:11",
+   "entry": 157.23,
+   "stop": 153.03,
+   "flush_pct": -4.99,
+   "risk_pct": 2.74,
+   "vol_x": 0.7,
+   "cvd_k": 5.6,
+   "vwap": 157.1,
+   "levels": "none close"
+  },
+  {
+   "s": "AMD",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "10:14",
+   "entry": 404.7,
+   "stop": 398.39,
+   "flush_pct": -5.17,
+   "risk_pct": 1.58,
+   "vol_x": 0.6,
+   "cvd_k": 35.1,
+   "vwap": 406.96,
+   "levels": "Prev close 406.10 (+0.3%), VWAP 406.96 (+0.6%), Prev high 407.77 (+0.8%), Half gap 413.10 (+2.1%)"
+  },
+  {
+   "s": "GOOGL",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "10:18",
+   "entry": 271.97,
+   "stop": 269.89,
+   "flush_pct": -3.25,
+   "risk_pct": 0.77,
+   "vol_x": 0.6,
+   "cvd_k": 15.9,
+   "vwap": 273.72,
+   "levels": "Prev close 273.03 (+0.4%), Prev high 273.62 (+0.6%), VWAP 273.72 (+0.6%), Half gap 276.00 (+1.5%)"
+  },
+  {
+   "s": "DELL",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "10:20",
+   "entry": 311.62,
+   "stop": 315.12,
+   "flush_pct": 2.64,
+   "risk_pct": 1.11,
+   "vol_x": 1.7,
+   "cvd_k": 31.8,
+   "vwap": 308.02,
+   "levels": "VWAP 308.02 (-1.2%), Half gap 302.08 (-3.1%), Prev high 297.89 (-4.4%), Prev close 297.14 (-4.6%)"
   }
  ],
  "status": "done for today",
  "updated": "replay",
- "rules": "Every setup: the price drops at least 0.5% from the open with CVD falling too, the low comes at 09:35 or later and holds for 3 minutes (no new price or CVD low), then CVD climbs back at least 25% and the price closes above the last 3 minutes' highs (short: the mirror). STRONG also needs a drop of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Entries up to 10:00 New York."
+ "rules": "Every setup: the price drops at least 0.5% from the open with CVD falling too, the low comes at 09:35 or later and holds for 3 minutes (no new price or CVD low), then CVD climbs back at least 25% and the price closes above the last 3 minutes' highs (short: the mirror). STRONG also needs a drop of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Entries up to 10:30 New York."
 }
