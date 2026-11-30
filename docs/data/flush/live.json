@@ -1,0 +1,209 @@
+{
+ "date": "2026-11-27",
+ "watching": [
+  {
+   "s": "NVDA",
+   "adv": 57.64
+  },
+  {
+   "s": "MU",
+   "adv": 26.77
+  },
+  {
+   "s": "AMD",
+   "adv": 22.78
+  },
+  {
+   "s": "AAPL",
+   "adv": 17.98
+  },
+  {
+   "s": "MSFT",
+   "adv": 16.0
+  },
+  {
+   "s": "AMZN",
+   "adv": 14.16
+  },
+  {
+   "s": "TSLA",
+   "adv": 13.58
+  },
+  {
+   "s": "GOOGL",
+   "adv": 12.89
+  },
+  {
+   "s": "SNDK",
+   "adv": 12.49
+  },
+  {
+   "s": "META",
+   "adv": 11.27
+  },
+  {
+   "s": "AVGO",
+   "adv": 10.51
+  },
+  {
+   "s": "INTC",
+   "adv": 9.64
+  },
+  {
+   "s": "GOOG",
+   "adv": 8.44
+  },
+  {
+   "s": "MRVL",
+   "adv": 5.52
+  },
+  {
+   "s": "ORCL",
+   "adv": 4.86
+  },
+  {
+   "s": "LLY",
+   "adv": 4.67
+  },
+  {
+   "s": "PLTR",
+   "adv": 4.3
+  },
+  {
+   "s": "LITE",
+   "adv": 3.94
+  },
+  {
+   "s": "GEV",
+   "adv": 3.59
+  },
+  {
+   "s": "DELL",
+   "adv": 3.46
+  },
+  {
+   "s": "BE",
+   "adv": 3.26
+  },
+  {
+   "s": "AMAT",
+   "adv": 3.24
+  },
+  {
+   "s": "WMT",
+   "adv": 3.18
+  },
+  {
+   "s": "BRK.B",
+   "adv": 3.12
+  },
+  {
+   "s": "LRCX",
+   "adv": 3.1
+  },
+  {
+   "s": "V",
+   "adv": 3.09
+  },
+  {
+   "s": "STX",
+   "adv": 2.88
+  },
+  {
+   "s": "COST",
+   "adv": 2.88
+  },
+  {
+   "s": "UNH",
+   "adv": 2.82
+  },
+  {
+   "s": "PANW",
+   "adv": 2.8
+  },
+  {
+   "s": "TXN",
+   "adv": 2.78
+  },
+  {
+   "s": "CRWD",
+   "adv": 2.66
+  },
+  {
+   "s": "XOM",
+   "adv": 2.6
+  },
+  {
+   "s": "QCOM",
+   "adv": 2.59
+  },
+  {
+   "s": "NFLX",
+   "adv": 2.49
+  },
+  {
+   "s": "CAT",
+   "adv": 2.47
+  },
+  {
+   "s": "JPM",
+   "adv": 2.46
+  },
+  {
+   "s": "WDC",
+   "adv": 2.34
+  },
+  {
+   "s": "ADI",
+   "adv": 2.33
+  },
+  {
+   "s": "CSCO",
+   "adv": 2.3
+  },
+  {
+   "s": "JNJ",
+   "adv": 2.3
+  },
+  {
+   "s": "KLAC",
+   "adv": 2.29
+  },
+  {
+   "s": "COHR",
+   "adv": 2.22
+  },
+  {
+   "s": "APP",
+   "adv": 2.22
+  },
+  {
+   "s": "MRNA",
+   "adv": 2.22
+  },
+  {
+   "s": "GS",
+   "adv": 2.19
+  },
+  {
+   "s": "MA",
+   "adv": 2.13
+  },
+  {
+   "s": "NOW",
+   "adv": 2.11
+  },
+  {
+   "s": "KO",
+   "adv": 2.0
+  },
+  {
+   "s": "CVX",
+   "adv": 1.88
+  }
+ ],
+ "setups": [],
+ "status": "done for today",
+ "updated": "replay",
+ "rules": "Flush low/high from 09:35, drop >= 1.5x the stock's usual first-15-min range, volume >= 2x usual, CVD falls with the price then turns up with it (short: the mirror). Entries 09:39-10:00 New York."
+}
