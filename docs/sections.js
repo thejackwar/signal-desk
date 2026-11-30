@@ -7,7 +7,7 @@
   // and strategy pages (Alerts, Live trades, Strategy Lab, Board, Pairs, VIX, Practice, Learn, Brokers …) are hidden,
   // not deleted: their routes send you to the Terminal (index.html HIDDEN_ROUTES) and their workflows are switched off.
   const SECTIONS = [
-    { id: "terminal", name: "Terminal", items: [["Terminal", "#terminal", /^terminal/]] },
+    { id: "terminal", name: "Terminal", items: [["Terminal", "#terminal", /^terminal/], ["Flush scanner", "flush.html"]] },
     { id: "markets", name: "Markets", items: [
       ["Markets", "#stocks", /^(stocks|stock-.*)$/], ["Heatmap", "#heatmap", /^heatmap$/],
       ["News & calendar", "#news", /^(news|buzz|mood|earnings.*|calendar.*)$/], ["Crypto dashboard", "#crypto", /^crypto/, "crypto-only"]] },

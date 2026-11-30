@@ -32,6 +32,7 @@ details{margin-top:20px;font-size:14px;color:var(--soft)}
 </head>
 <body>
 <div class="wrap">
+  <p style="margin:0 0 10px;font-size:14px"><a href="index.html#terminal" style="color:var(--soft)">← Terminal</a></p>
   <h1>Flush + CVD turn scanner</h1>
   <p class="sub">The 50 biggest, most traded S&amp;P 500 stocks, 09:30–10:00 New York (15:30–16:00 in Italy). A setup appears here and on your phone the minute it forms. Trade management is yours.</p>
   <div class="status"><span id="st"><span class="dot"></span>Loading…</span><span id="upd"></span></div>
@@ -48,7 +49,7 @@ async function load() {
   if (!js) { el("st").innerHTML = '<span class="dot"></span>No scan yet. It starts at 09:25 New York on market days.'; return; }
   const live = js.status === "watching";
   el("st").innerHTML = `<span class="dot${live ? " on" : ""}"></span>${esc(js.date)}: ${live ? "watching now" : esc(js.status)}`;
-  el("upd").textContent = js.updated ? "updated " + js.updated + " New York" : "";
+  el("upd").textContent = js.updated === "replay" ? "(a replay of a past morning, as a preview)" : js.updated ? "updated " + js.updated + " New York" : "";
   const S = js.setups || [];
   el("list").innerHTML = S.length ? S.slice().reverse().map(x => `
     <div class="card">
