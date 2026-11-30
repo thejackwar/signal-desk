@@ -286,10 +286,52 @@
    "cvd_k": 13.8,
    "vwap": 273.99,
    "levels": "VWAP 273.99 (+0.1%), Prev VAL 274.82 (+0.4%), Prev close 275.50 (+0.6%), Prev POC 275.52 (+0.7%)"
+  },
+  {
+   "s": "SNDK",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:52",
+   "entry": 91.72,
+   "stop": 94.56,
+   "flush_pct": 4.17,
+   "risk_pct": 3.0,
+   "vol_x": 1.3,
+   "cvd_k": 487.8,
+   "vwap": 92.9,
+   "levels": "Half gap 87.95 (-4.1%), Prev high 86.49 (-5.7%), Prev VAH 86.32 (-5.9%), Prev POC 85.36 (-6.9%)"
+  },
+  {
+   "s": "META",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:52",
+   "entry": 630.71,
+   "stop": 642.17,
+   "flush_pct": 1.83,
+   "risk_pct": 1.78,
+   "vol_x": 1.0,
+   "cvd_k": 48.2,
+   "vwap": 634.62,
+   "levels": "Half gap 630.06 (-0.1%), Prev close 629.50 (-0.2%), Prev POC 628.99 (-0.3%), Prev VAL 627.13 (-0.6%)"
+  },
+  {
+   "s": "APP",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:52",
+   "entry": 404.42,
+   "stop": 407.88,
+   "flush_pct": 1.21,
+   "risk_pct": 0.85,
+   "vol_x": 0.4,
+   "cvd_k": 1.2,
+   "vwap": 402.78,
+   "levels": "VWAP 402.78 (-0.4%), Half gap 401.27 (-0.8%), Prev close 399.54 (-1.2%), Prev VAH 398.60 (-1.4%)"
   }
  ],
  "status": "watching",
- "updated": "09:50:05",
+ "updated": "09:52:05",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
