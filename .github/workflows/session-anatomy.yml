@@ -1,15 +1,12 @@
 name: Session Anatomy
 
+# Push a change to research/session_anatomy/run_days.txt (one YYYY-MM-DD per line, full sessions only)
+# -> every day is analysed in parallel (trades + NBBO quotes for CVD), then pooled into the trend-day study.
 on:
   push:
     branches: [session-anatomy]
-    paths: ["research/session_anatomy/run.txt"]
+    paths: ["research/session_anatomy/run_days.txt"]
   workflow_dispatch:
-    inputs:
-      date:
-        description: "Session date (YYYY-MM-DD, New York). Empty = date in run.txt"
-        required: false
-        default: ""
 
 permissions:
   contents: write
@@ -19,28 +16,70 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  run:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    outputs:
+      days: ${{ steps.d.outputs.days }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: d
+        run: echo "days=$(grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}' research/session_anatomy/run_days.txt | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+
+  day:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        date: ${{ fromJson(needs.plan.outputs.days) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pandas numpy scipy requests
-      - name: Analyse session
+      - run: pip install pandas numpy scipy requests orjson
+      - name: Analyse ${{ matrix.date }}
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: |
           cd research/session_anatomy
-          D="${{ inputs.date }}"; [ -z "$D" ] && D=$(head -1 run.txt | tr -d '[:space:]')
-          python analyze_session.py --date "$D" --workers 12 --out out 2>&1 | tee out_log.txt
-          mv out_log.txt out/log_$D.txt
+          mkdir -p day_out
+          python analyze_session.py --date "${{ matrix.date }}" --workers 8 --out day_out 2>&1 | tee day_out/log_${{ matrix.date }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: day-${{ matrix.date }}
+          path: research/session_anatomy/day_out/
+          retention-days: 30
+
+  study:
+    needs: day
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy scipy
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: day-*
+          path: research/session_anatomy/out_days
+      - name: Pool sessions
+        run: |
+          cd research/session_anatomy
+          python aggregate.py --days out_days --out study 2>&1 | tee study/log.txt || true
+          mkdir -p days && cp out_days/*/metrics_*.csv out_days/*/log_*.txt days/ 2>/dev/null || true
+          LAST=$(ls out_days | sort | tail -1)
+          mkdir -p out && cp out_days/$LAST/* out/ || true
       - name: Commit results
         run: |
+          cd research/session_anatomy
           git config user.name "session-anatomy-bot"
           git config user.email "actions@github.com"
-          git add research/session_anatomy/out
-          git commit -m "Session Anatomy results" || echo "nothing to commit"
-          git push
+          git add study days out
+          git commit -m "Session Anatomy: trend-day study" || echo "nothing to commit"
+          git pull --rebase && git push

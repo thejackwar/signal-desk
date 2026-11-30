@@ -64,7 +64,11 @@ class Alpaca:
             if r.status_code >= 500:
                 time.sleep(1 + attempt); continue
             r.raise_for_status()
-            return r.json()
+            try:
+                import orjson
+                return orjson.loads(r.content)
+            except ImportError:
+                return r.json()
         r.raise_for_status()
 
     def bars(self, symbols, tf, start, end):
@@ -90,30 +94,86 @@ class Alpaca:
             frames[sym] = df.set_index("time").sort_index()
         return frames
 
-    def trade_flow(self, sym, start, end, big_usd=1_000_000, big_shares=10_000):
-        """Stream every trade; aggregate per minute with the tick rule. Never holds all trades in memory."""
-        agg = {}          # minute(UTC 'YYYY-MM-DDTHH:MM') -> [buy, sell, n, big_buy, big_sell, big_buy_usd, big_sell_usd]
-        bigs = []         # individual large prints
-        last_px, last_sign, tok, total = None, 0, None, 0
+    def pages(self, path, params, key):
+        """Yield pages of records with one page prefetched in the background."""
+        import queue
+        q = queue.Queue(maxsize=3)
+        def run():
+            tok = None
+            try:
+                while True:
+                    p = dict(params, limit=10000)
+                    if tok: p["page_token"] = tok
+                    j = self.get(path, p)
+                    q.put(j.get(key) or [])
+                    tok = j.get("next_page_token")
+                    if not tok: break
+            except Exception as e:
+                q.put(e)
+            q.put(None)
+        threading.Thread(target=run, daemon=True).start()
         while True:
-            p = {"start": start, "end": end, "limit": 10000, "feed": "sip"}
-            if tok: p["page_token"] = tok
-            j = self.get(f"/v2/stocks/{sym}/trades", p)
-            for t in j.get("trades") or []:
+            x = q.get()
+            if x is None: return
+            if isinstance(x, Exception): raise x
+            yield x
+
+    def trade_flow(self, sym, start, end, big_usd=1_000_000, big_shares=10_000, use_quotes=True):
+        """Stream every trade (and every NBBO quote) and aggregate per minute.
+        Quote rule: price >= ask -> buy, <= bid -> sell, above/below mid -> buy/sell, at mid -> tick rule.
+        Tick-rule CVD is kept alongside so the two can be compared."""
+        agg = {}  # minute -> [buy, sell, n, big_buy, big_sell, big_buy_usd, big_sell_usd, tbuy, tsell, at_ask, at_bid, at_mid]
+        bigs = []
+        last_px, last_sign, total = None, 0, 0
+        bid = ask = 0.0
+        qit = self.pages(f"/v2/stocks/{sym}/quotes", {"start": start, "end": end, "feed": "sip"}, "quotes") if use_quotes else iter(())
+        qpage, qi, qdone, qt = [], 0, not use_quotes, ""
+        def nt(t):  # normalise RFC3339 to fixed 9-digit fraction so string compare == time compare
+            if len(t) == 30: return t
+            b, f = t[:19], t[20:-1] if "." in t else ""
+            return b + "." + f.ljust(9, "0") + "Z"
+        def adv():
+            nonlocal qpage, qi, qdone
+            qi += 1
+            if qi >= len(qpage):
+                try:
+                    qpage, qi = next(qit), 0
+                    while not qpage: qpage, qi = next(qit), 0
+                except StopIteration:
+                    qdone = True
+        if use_quotes:
+            qi = -1; adv()
+        for tpage in self.pages(f"/v2/stocks/{sym}/trades", {"start": start, "end": end, "feed": "sip"}, "trades"):
+            for t in tpage:
+                tt = nt(t["t"])
+                while not qdone:
+                    q = qpage[qi]
+                    if nt(q["t"]) >= tt: break
+                    bp, ap = q.get("bp", 0), q.get("ap", 0)
+                    if bp > 0 and ap > 0 and ap >= bp: bid, ask = bp, ap
+                    adv()
                 px, sz, cond = t["p"], t["s"], t.get("c") or []
                 key = t["t"][:16]
                 a = agg.get(key)
-                if a is None:
-                    a = agg[key] = [0, 0, 0, 0, 0, 0.0, 0.0]
-                a[2] += 1
-                total += 1
-                if any(c in SKIP_COND for c in cond):
-                    continue
+                if a is None: a = agg[key] = [0, 0, 0, 0, 0, 0.0, 0.0, 0, 0, 0, 0, 0]
+                a[2] += 1; total += 1
+                if any(c in SKIP_COND for c in cond): continue
                 if last_px is not None:
                     if px > last_px: last_sign = 1
                     elif px < last_px: last_sign = -1
                 last_px = px
-                sign = last_sign or 1
+                tsign = last_sign or 1
+                if tsign > 0: a[7] += sz
+                else: a[8] += sz
+                if use_quotes and ask > 0:
+                    mid = (bid + ask) / 2
+                    if px >= ask: sign = 1; a[9] += 1
+                    elif px <= bid: sign = -1; a[10] += 1
+                    elif px > mid + 1e-9: sign = 1
+                    elif px < mid - 1e-9: sign = -1
+                    else: sign = tsign; a[11] += 1
+                else:
+                    sign = tsign
                 if sign > 0: a[0] += sz
                 else: a[1] += sz
                 usd = px * sz
@@ -122,17 +182,16 @@ class Alpaca:
                     else: a[4] += 1; a[6] += usd
                     if len(bigs) < 400:
                         bigs.append({"t": t["t"][:19], "p": px, "sz": sz, "usd": round(usd), "side": "buy" if sign > 0 else "sell"})
-            tok = j.get("next_page_token")
-            if not tok: break
         df = pd.DataFrame.from_dict(agg, orient="index",
-                                    columns=["buy", "sell", "n", "big_buy", "big_sell", "big_buy_usd", "big_sell_usd"])
+                                    columns=["buy", "sell", "n", "big_buy", "big_sell", "big_buy_usd", "big_sell_usd",
+                                             "tbuy", "tsell", "at_ask", "at_bid", "at_mid"])
         df.index = pd.to_datetime(df.index + ":00Z", utc=True)
         return df.sort_index(), sorted(bigs, key=lambda b: -b["usd"])[:60], total
 
 
 # ───────────────────────────── synthetic data (offline test) ─────────────────────────────
 def synthetic(symbols, date):
-    rng = np.random.default_rng(7)
+    rng = np.random.default_rng(int(date.replace("-", "")))
     d0 = pd.Timestamp(date, tz=ET)
     idx = pd.date_range(d0 + pd.Timedelta(hours=4), d0 + pd.Timedelta(hours=20), freq="1min", inclusive="left").tz_convert("UTC")
     mkt = rng.normal(0, 0.0004, len(idx)).cumsum()
@@ -155,7 +214,9 @@ def synthetic(symbols, date):
         pressure = np.clip(0.5 + np.sign(r[rth]) * 0.15 + rng.normal(0, 0.08, rth.sum()), 0.05, 0.95)
         flows[s] = (pd.DataFrame({"buy": (fr.volume * pressure).round(), "sell": (fr.volume * (1 - pressure)).round(),
                                   "n": fr.trades, "big_buy": rng.poisson(0.3, len(fr)), "big_sell": rng.poisson(0.3, len(fr)),
-                                  "big_buy_usd": 0.0, "big_sell_usd": 0.0}, index=fr.index), [], int(fr.trades.sum()))
+                                  "big_buy_usd": 0.0, "big_sell_usd": 0.0,
+                                  "tbuy": (fr.volume * 0.48).round(), "tsell": (fr.volume * 0.52).round(),
+                                  "at_ask": fr.trades * 0.4, "at_bid": fr.trades * 0.4, "at_mid": fr.trades * 0.1}, index=fr.index), [], int(fr.trades.sum()))
         didx = pd.bdate_range(end=d0.tz_localize(None) - pd.Timedelta(days=1), periods=60, tz="UTC")
         dc = px[330] * np.exp(np.cumsum(rng.normal(0, 0.015, 60)))[::-1]
         daily[s] = pd.DataFrame({"open": dc, "high": dc * 1.012, "low": dc * 0.988, "close": dc * (1 + rng.normal(0, 0.003, 60)),
@@ -195,8 +256,8 @@ def analyse(sym, bars, flow, daily, date, spy_ret=None):
     pm = bars[(bars.index >= (d0 + pd.Timedelta(hours=4)).tz_convert("UTC")) & (bars.index < rth_s.tz_convert("UTC"))]
     ah = bars[bars.index >= rth_e.tz_convert("UTC")]
     df = bars[(bars.index >= rth_s.tz_convert("UTC")) & (bars.index < rth_e.tz_convert("UTC"))].copy()
-    if len(df) < 30:
-        return None, None
+    if len(df) < 30 or df.index[0] > (rth_s + pd.Timedelta(minutes=5)).tz_convert("UTC"):
+        return None, None   # no data or listing day (IPO opens midday)
     # fill missing minutes so every stock aligns 1:1
     full = pd.date_range(rth_s.tz_convert("UTC"), rth_e.tz_convert("UTC"), freq="1min", inclusive="left")
     df = df.reindex(full)
@@ -230,12 +291,15 @@ def analyse(sym, bars, flow, daily, date, spy_ret=None):
         df["delta"] = f.buy - f.sell
         df["big_buy"], df["big_sell"] = f.big_buy, f.big_sell
         df["big_net_usd"] = f.big_buy_usd - f.big_sell_usd
-        cvd_source = "trades (tick rule)"
+        df["delta_tick"] = f.tbuy - f.tsell
+        aggr = float(f.at_ask.sum() + f.at_bid.sum()); nn = float(f.n.sum()) or 1
+        cvd_source = "trades vs NBBO (quote rule)" if aggr > 0 else "trades (tick rule)"
     else:
         # bar approximation: volume * close-location
         clv = ((df.close - df.low) - (df.high - df.close)) / (df.high - df.low).replace(0, np.nan)
         df["delta"] = (clv.fillna(0) * df.volume)
         df["big_buy"] = df["big_sell"] = df["big_net_usd"] = 0
+        df["delta_tick"] = df["delta"]; aggr, nn = 0.0, 1.0
         cvd_source = "bar approximation"
     df["cvd"] = df.delta.cumsum()
     # WVAD (Williams Variable Accumulation/Distribution)
@@ -313,6 +377,11 @@ def analyse(sym, bars, flow, daily, date, spy_ret=None):
     tot_delta = float(df.delta.sum())
     m["cvd_source"] = cvd_source
     m["cvd_total"] = tot_delta
+    m["cvd_tick_pct_of_volume"] = float(df.delta_tick.sum()) / vol * 100 if vol else np.nan
+    if flow is not None and len(flow):
+        m["pct_trades_at_ask"] = float(flow.at_ask.sum()) / nn * 100
+        m["pct_trades_at_bid"] = float(flow.at_bid.sum()) / nn * 100
+        m["pct_trades_at_mid"] = float(flow.at_mid.sum()) / nn * 100
     m["cvd_pct_of_volume"] = tot_delta / vol * 100 if vol else np.nan
     m["cvd_r2"], _ = trend_r2(df.cvd.values)
     m["cvd_first30"] = float(df.delta.iloc[:30].sum())
@@ -346,6 +415,26 @@ def analyse(sym, bars, flow, daily, date, spy_ret=None):
             if cc is not None and cc > bestc: best, bestc = lag, cc
         m["lead_lag_vs_spy_5m"] = best   # >0 : stock lags SPY by N*5min ; <0 : stock leads
         m["rel_strength_vs_spy_pct"] = m["open_to_close_pct"] - float((np.exp(sr.sum()) - 1) * 100)
+
+    # ─── early-session features (what a scanner can know at 10:00 / 10:30 ET) ───
+    sret = spy_ret.reindex(df.index).fillna(0) if spy_ret is not None else None
+    for k in (15, 30, 60):
+        e = df.iloc[:k]; ck = float(e.close.iloc[-1]); vk = float(e.volume.sum()) or 1.0
+        ab = (e.close > e.vwap)
+        m[f"r{k}"] = (ck / o - 1) * 100
+        m[f"after{k}"] = (c / ck - 1) * 100
+        m[f"vol{k}"] = vk
+        m[f"vwapx{k}"] = int((ab.astype(int).diff().abs() == 1).sum())
+        m[f"above{k}"] = float(ab.mean() * 100)
+        m[f"dvwap{k}"] = (ck - float(e.vwap.iloc[-1])) / atr if atr else np.nan
+        m[f"cvd{k}"] = float(e.delta.sum()) / vk * 100
+        m[f"cvdcorr{k}"] = float(np.corrcoef(e.close.values, e.cvd.values)[0, 1]) if e.cvd.std() > 0 and e.close.std() > 0 else 0.0
+        m[f"rng{k}"] = (float(e.high.max()) - float(e.low.min())) / atr if atr else np.nan
+        m[f"eff{k}"] = abs(ck - o) / max(e.close.diff().abs().sum(), 1e-9)
+        m[f"loc{k}"] = (ck - float(e.low.min())) / max(float(e.high.max()) - float(e.low.min()), 1e-9)
+        m[f"rs{k}"] = m[f"r{k}"] - (float(np.exp(sret.iloc[:k].sum()) - 1) * 100 if sret is not None else 0.0)
+        m[f"hodlod_open{k}"] = int(np.argmax(e.high.values) == 0 or np.argmin(e.low.values) == 0)
+    m["atr"] = atr; m["adv"] = adv
 
     # ─── custom indicators ───
     side = np.sign(c - o) or 1
