@@ -22,16 +22,21 @@ jobs:
       days: ${{ steps.d.outputs.days }}
     steps:
       - uses: actions/checkout@v4
+      - run: pip install requests
       - id: d
-        run: echo "days=$(grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}' research/session_anatomy/run_days.txt | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: echo "days=$(python research/session_anatomy/plan_days.py)" >> "$GITHUB_OUTPUT"
 
   day:
     needs: plan
+    if: needs.plan.outputs.days != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 8
       matrix:
         date: ${{ fromJson(needs.plan.outputs.days) }}
     steps:
@@ -51,7 +56,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: day-${{ matrix.date }}
-          path: research/session_anatomy/day_out/
+          path: |
+            research/session_anatomy/day_out/metrics_*.csv
+            research/session_anatomy/day_out/log_*.txt
           retention-days: 30
 
   study:
@@ -71,15 +78,15 @@ jobs:
       - name: Pool sessions
         run: |
           cd research/session_anatomy
+          mkdir -p out_days/committed && cp days/metrics_*.csv out_days/committed/ 2>/dev/null || true
           python aggregate.py --days out_days --out study 2>&1 | tee log_study.txt || true; mv log_study.txt study/ || true
           mkdir -p days && cp out_days/*/metrics_*.csv out_days/*/log_*.txt days/ 2>/dev/null || true
-          LAST=$(ls out_days | sort | tail -1)
-          mkdir -p out && cp out_days/$LAST/* out/ || true
+          # (out/ keeps the latest full single-day dashboard; backfilled days only add metrics)
       - name: Commit results
         run: |
           cd research/session_anatomy
           git config user.name "session-anatomy-bot"
           git config user.email "actions@github.com"
-          git add study days out
+          git add study days
           git commit -m "Session Anatomy: trend-day study" || echo "nothing to commit"
           git pull --rebase && git push

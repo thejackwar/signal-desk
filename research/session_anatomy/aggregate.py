@@ -154,6 +154,38 @@ def main():
                                "feature_freq": pd.Series([f for fs in bt.features for f in fs]).value_counts().to_dict()}
     out["early"] = {str(k): v for k, v in early.items()}
 
+    # 2b) stability: does each early trait keep its edge month by month?
+    st["month"] = st.date.str[:7]
+    stab = {}
+    for k in (30, 60):
+        F = features(st, k)
+        top = [r["feature"] for r in early[k][:6]]
+        stab[str(k)] = {c: {mo: auc(F.loc[st.month == mo, c], y[st.month == mo]) for mo in sorted(st.month.unique())} for c in top}
+        sc = pd.DataFrame(out[f"scanner_{k}"]["by_day"]); sc["month"] = sc.date.str[:7]
+        out[f"scanner_{k}"]["by_month"] = sc.groupby("month")[["hit_rate", "base_rate", "pick_ret_with_move"]].mean().round(2).reset_index().to_dict("records")
+    out["stability"] = stab
+
+    # 2c) lift tables: trend-day rate by bucket of the strongest early traits (for scanner thresholds)
+    lift = {}
+    for col, lab in [("rvol30", "RVOL first 30m"), ("rvol60", "RVOL first 60m"), ("rng30", "range/ATR first 30m"),
+                     ("rng60", "range/ATR first 60m"), ("pm_rvol", "pre-market RVOL")]:
+        v = pd.to_numeric(st[col], errors="coerce")
+        ok = v.notna()
+        if ok.sum() < 50: continue
+        q = pd.qcut(v[ok], 10, duplicates="drop")
+        g = pd.DataFrame({"b": q, "y": y[ok], "after": st.loc[ok, "after30" if "30" in col or col == "pm_rvol" else "after60"].abs()}).groupby("b", observed=True)
+        lift[lab] = [{"bucket": f"{iv.left:.2f}–{iv.right:.2f}", "n": int(n), "trend_rate": round(float(r) * 100, 1),
+                      "avg_abs_rest_of_day": round(float(a), 2)}
+                     for (iv, n), r, a in zip(g.size().items(), g.y.mean(), g.after.mean())]
+    # 2-D: RVOL30 x range/ATR30 terciles
+    a3 = pd.qcut(pd.to_numeric(st.rvol30, errors="coerce"), 3, labels=["low", "mid", "high"])
+    b3 = pd.qcut(pd.to_numeric(st.rng30, errors="coerce"), 3, labels=["low", "mid", "high"])
+    tab = pd.crosstab(a3, b3, values=y.astype(float), aggfunc="mean").mul(100).round(1)
+    cnt = pd.crosstab(a3, b3)
+    out["lift"] = lift
+    out["grid_rvol30_x_range30"] = {"rows": tab.index.astype(str).tolist(), "cols": tab.columns.astype(str).tolist(),
+                                    "rate": tab.values.tolist(), "n": cnt.values.tolist(), "base": round(float(y.mean() * 100), 1)}
+
     # 3) per-day context
     days = []
     for d, g in st.groupby("date"):

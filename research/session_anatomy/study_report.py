@@ -13,7 +13,7 @@ header{padding:20px 22px 6px}h1{font-size:24px;margin:0 0 4px}h2{font-size:15px;
 table{border-collapse:collapse;width:100%;font-size:12px}th,td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th{background:#16202b;color:var(--mut);position:sticky;top:0}td:first-child,th:first-child{text-align:left}.tbl{max-height:460px;overflow:auto}
 .pos{color:var(--up)}.neg{color:var(--dn)}button{background:#0f151d;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;min-height:34px}
-button.on{border-color:var(--acc);color:var(--acc)}td.wrap{white-space:normal;text-align:left}
+select{background:#0f151d;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px}button.on{border-color:var(--acc);color:var(--acc)}td.wrap{white-space:normal;text-align:left}
 </style></head><body>
 <header><h1 id="title"></h1><div class="mut" id="sub"></div></header>
 <div class="wrap">
@@ -23,6 +23,10 @@ button.on{border-color:var(--acc);color:var(--acc)}td.wrap{white-space:normal;te
  <div><div class="mut">On trend days, how often did the final direction match…</div><div id="dir" style="height:260px"></div>
  <div class="mut" style="margin-top:10px">Scanner, out-of-sample (each day scored with rules learned on the other days): top-5 picks</div><div id="hit" style="height:240px"></div></div></div></div>
 <div class="card"><h2>Scanner picks per day (out-of-sample)</h2><div class="tbl" id="bt"></div></div>
+<div class="grid2"><div class="card"><h2>Does the edge hold month by month? (AUC of the top traits, 0.5 = no edge)</h2><div id="stab" style="height:380px"></div></div>
+<div class="card"><h2>Scanner by month (top-5 picks vs random)</h2><div id="mon" style="height:380px"></div></div></div>
+<div class="grid2"><div class="card"><h2>Trend-day rate by bucket <select id="lsel"></select></h2><div id="lift" style="height:340px"></div></div>
+<div class="card"><h2>RVOL first 30m × range/ATR first 30m → % trend days</h2><div id="grid" style="height:340px"></div></div></div>
 <div class="grid2"><div class="card"><h2>Whole-day anatomy: trend up vs trend down vs the rest (medians)</h2><div class="tbl" id="whole"></div></div>
 <div class="card"><h2>Days</h2><div class="tbl" id="days"></div></div></div>
 <div class="grid2"><div class="card"><h2>Every trend day and what it looked like at 10:00</h2><div class="tbl" id="tl"></div></div>
@@ -53,6 +57,18 @@ function draw(k){const E=D.early[k].slice(0,16).reverse();
  document.getElementById('bt').innerHTML='<table><tr><th>Date</th><th>Picks (top-5 score)</th><th>Hit %</th><th>Random %</th><th>Picks rest-of-day %</th><th>All %</th><th>Actual trend days</th></tr>'+
   S.map(s=>`<tr><td>${esc(s.date)}</td><td class="wrap">${esc(s.picks)}</td><td>${f(s.hit_rate,0)}</td><td>${f(s.base_rate,0)}</td><td class="${sg(s.pick_ret_with_move)}">${f(s.pick_ret_with_move)}</td><td class="${sg(s.all_ret_with_move)}">${f(s.all_ret_with_move)}</td><td class="wrap">${esc(s.trend_days)}</td></tr>`).join('')+'</table>';}
 document.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{document.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b));draw(b.dataset.k)});draw('30');
+const ST=D.stability||{};function drawStab(k){const t=ST[k]||{};Plotly.react('stab',Object.entries(t).map(([n,m])=>({x:Object.keys(m),y:Object.values(m),name:n,mode:'lines+markers'})),
+ L({showlegend:true,legend:{orientation:'h',y:-0.25,font:{size:10}},margin:{l:40,r:10,t:6,b:90},yaxis:{range:[0.3,0.9],gridcolor:C.grid},shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:.5,y1:.5,line:{color:C.mut,dash:'dot'}}]}),{responsive:true,displaylogo:false});
+ const M=(D['scanner_'+k]||{}).by_month||[];Plotly.react('mon',[{type:'bar',x:M.map(m=>m.month),y:M.map(m=>m.hit_rate),name:'picks',marker:{color:C.up}},{type:'scatter',mode:'lines+markers',x:M.map(m=>m.month),y:M.map(m=>m.base_rate),name:'random',line:{color:C.mut}}],
+ L({showlegend:true,legend:{orientation:'h',y:1.12},yaxis:{title:{text:'% trend days'},gridcolor:C.grid}}),{responsive:true,displaylogo:false});}
+drawStab('30');document.querySelectorAll('button[data-k]').forEach(b=>b.addEventListener('click',()=>drawStab(b.dataset.k)));
+const LF=D.lift||{};const ls=document.getElementById('lsel');ls.innerHTML=Object.keys(LF).map(k=>`<option>${esc(k)}</option>`).join('');
+function drawLift(){const r=LF[ls.value]||[];Plotly.react('lift',[{type:'bar',x:r.map(b=>b.bucket),y:r.map(b=>b.trend_rate),marker:{color:C.acc},customdata:r.map(b=>[b.n,b.avg_abs_rest_of_day]),
+ hovertemplate:'%{x}<br>%{y:.1f}% trend days<br>n=%{customdata[0]} · avg |rest-of-day| %{customdata[1]:.2f}%<extra></extra>'}],
+ L({yaxis:{title:{text:'% trend days'},gridcolor:C.grid},xaxis:{tickangle:-30,gridcolor:C.grid},margin:{l:45,r:10,t:6,b:70},shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:(D.grid_rvol30_x_range30||{}).base,y1:(D.grid_rvol30_x_range30||{}).base,line:{color:C.mut,dash:'dot'}}]}),{responsive:true,displaylogo:false});}
+ls.onchange=drawLift;drawLift();
+const G=D.grid_rvol30_x_range30;if(G)Plotly.newPlot('grid',[{type:'heatmap',z:G.rate,x:G.cols.map(c=>'range '+c),y:G.rows.map(r=>'RVOL '+r),colorscale:[[0,'#0b0f14'],[1,'#3ddc97']],
+ text:G.rate.map((row,i)=>row.map((v,j)=>`${v}%<br>n=${G.n[i][j]}`)),texttemplate:'%{text}',hoverinfo:'skip',showscale:false}],L({margin:{l:80,r:10,t:6,b:40}}),{responsive:true,displaylogo:false});
 document.getElementById('whole').innerHTML='<table><tr><th>Metric</th><th>Trend up</th><th>Trend down</th><th>Other days</th></tr>'+D.whole_day.map(r=>`<tr><td>${esc(r.metric)}</td><td>${f(r.trend_up_median)}</td><td>${f(r.trend_down_median)}</td><td>${f(r.other_median)}</td></tr>`).join('')+'</table>';
 document.getElementById('days').innerHTML='<table><tr><th>Date</th><th>SPY o→c %</th><th>SPY trend</th><th>SPY shape</th><th>↑</th><th>↓</th><th>Trend names</th></tr>'+D.days.map(r=>`<tr><td>${esc(r.date)}</td><td class="${sg(r.spy_o2c)}">${f(r.spy_o2c)}</td><td>${f(r.spy_tds,0)}</td><td>${esc(r.spy_shape)}</td><td>${r.n_trend_up}</td><td>${r.n_trend_down}</td><td class="wrap">${esc(r.trend_names)}</td></tr>`).join('')+'</table>';
 const tc=[['date','Date'],['ticker','Ticker'],['trend_day_score','Trend'],['open_to_close_pct','O→C %'],['gap_pct','Gap %'],['pm_change_pct','PM %'],['pm_rvol','PM RVOL'],['rvol30','RVOL 30m'],['r30','30m %'],['vwapx30','VWAP x'],['above30','%>VWAP'],['dvwap30','VWAP dist ATR'],['cvd30','CVD 30m %'],['rs30','RS 30m'],['after30','After 10:00 %'],['shape','Shape']];
