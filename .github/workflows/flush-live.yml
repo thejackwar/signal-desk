@@ -1,0 +1,52 @@
+name: Flush scanner live
+
+# engine/flush_live.py - the opening flush + CVD turn scanner on the 50 biggest, most traded S&P 500 stocks.
+# Starts 09:25 New York, scans every minute 09:30-10:00, phone alerts on the ntfy topic <NTFY_PREFIX>-flush and
+# docs/data/flush/live.json (page: docs/flush.html). Started on time by the scheduler Worker; GitHub's timer is
+# the backup. The script exits when it isn't the New York morning, so both UTC hours below are fine.
+on:
+  schedule:
+    - cron: "25 13,14 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      replay:
+        description: "A past date (YYYY-MM-DD) to replay at full speed, no phone alerts. Empty = live."
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: flush-live
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.event_name != 'schedule' || vars.EXTERNAL_SCHEDULER != 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scan
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "6000"
+          NTFY_PREFIX: ${{ vars.NTFY_PREFIX }}
+          GIT_PUSH: "1"
+          REPLAY: ${{ inputs.replay }}
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          echo "phone alerts: $([ -n "$NTFY_PREFIX" ] && echo "on (topic ${NTFY_PREFIX}-flush)" || echo "OFF - repository variable NTFY_PREFIX is not set")"
+          python -u engine/flush_live.py ${REPLAY:+--replay $REPLAY}
+      - name: Publish
+        if: always()
+        run: |
+          git add docs/data/flush/live.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Flush scanner $(date -u +%F\ %H:%M)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

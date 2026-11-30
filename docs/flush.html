@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flush scanner</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#0d1117);--panel:light-dark(#fff,#161b22);--ink:light-dark(#111,#e6edf3);--soft:light-dark(#5b6370,#8b949e);--line:light-dark(#e1e4e8,#30363d);--up:#1baf7a;--dn:#e34948}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:26px;margin:0 0 4px}
+.sub{color:var(--soft);font-size:14px;margin:0 0 16px}
+.status{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px;margin-bottom:16px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--soft);display:inline-block;margin-right:6px}
+.dot.on{background:var(--up)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.side{font-weight:700;font-size:15px;padding:2px 10px;border-radius:6px;color:#fff}
+.side.LONG{background:var(--up)}.side.SHORT{background:var(--dn)}
+.sym{font-size:24px;font-weight:700}
+.sym a{color:inherit;text-decoration:none}.sym a:hover{text-decoration:underline}
+.time{color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
+.k{font-size:12px;color:var(--soft)}.v{font-size:17px;font-variant-numeric:tabular-nums}
+.lv{margin-top:8px;font-size:14px;color:var(--soft)}
+.empty{color:var(--soft);padding:24px;text-align:center;border:1px dashed var(--line);border-radius:10px}
+details{margin-top:20px;font-size:14px;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips span{border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Flush + CVD turn scanner</h1>
+  <p class="sub">The 50 biggest, most traded S&amp;P 500 stocks, 09:30–10:00 New York (15:30–16:00 in Italy). A setup appears here and on your phone the minute it forms. Trade management is yours.</p>
+  <div class="status"><span id="st"><span class="dot"></span>Loading…</span><span id="upd"></span></div>
+  <div id="list"></div>
+  <details><summary>Rules and watch list</summary><p id="rules"></p><div class="chips" id="wl"></div></details>
+</div>
+<script>
+{
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const el = id => document.getElementById(id);
+async function load() {
+  let js = null;
+  try { const r = await fetch("data/flush/live.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) js = await r.json(); } catch (e) {}
+  if (!js) { el("st").innerHTML = '<span class="dot"></span>No scan yet. It starts at 09:25 New York on market days.'; return; }
+  const live = js.status === "watching";
+  el("st").innerHTML = `<span class="dot${live ? " on" : ""}"></span>${esc(js.date)}: ${live ? "watching now" : esc(js.status)}`;
+  el("upd").textContent = js.updated ? "updated " + js.updated + " New York" : "";
+  const S = js.setups || [];
+  el("list").innerHTML = S.length ? S.slice().reverse().map(x => `
+    <div class="card">
+      <div class="top"><span class="side ${esc(x.side)}">${esc(x.side)}</span>
+        <span class="sym"><a href="index.html#terminal">${esc(x.s)}</a></span>
+        <span class="time">at ${esc(x.time)} New York</span></div>
+      <div class="grid">
+        <div><div class="k">Entry</div><div class="v">${esc(x.entry)}</div></div>
+        <div><div class="k">Stop (flush ${x.side === "LONG" ? "low" : "high"})</div><div class="v">${esc(x.stop)} <span class="k">${esc(x.risk_pct)}%</span></div></div>
+        <div><div class="k">Flush from the open</div><div class="v">${esc(x.flush_pct)}%</div></div>
+        <div><div class="k">Volume vs usual</div><div class="v">${esc(x.vol_x)}×</div></div>
+        <div><div class="k">VWAP</div><div class="v">${esc(x.vwap)}</div></div>
+        <div><div class="k">CVD so far</div><div class="v">${esc(x.cvd_k)}k</div></div>
+      </div>
+      <div class="lv">Next levels: ${esc(x.levels)}</div>
+    </div>`).join("") : `<div class="empty">${live ? "No setup yet. Watching…" : "No setups this morning."}</div>`;
+  el("rules").textContent = js.rules || "";
+  el("wl").innerHTML = (js.watching || []).map(w => `<span>${esc(w.s)}</span>`).join("");
+}
+load(); setInterval(load, 15000);
+}
+</script>
+</body>
+</html>
