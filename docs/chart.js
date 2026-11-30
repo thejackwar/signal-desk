@@ -671,10 +671,28 @@ function baseOptions(showTime, logo = false) {
   };
 }
 
+// a finger or mouse button held down on the chart: live rebuilds wait for it (render), then run once on release
+const GESTURE = { on: false, pending: false };
+{
+  const st = document.getElementById("stage");
+  st?.addEventListener("pointerdown", () => { GESTURE.on = true; }, { passive: true });
+  st?.addEventListener("touchstart", () => { GESTURE.on = true; }, { passive: true });
+}
+for (const ev of ["pointerup", "pointercancel", "touchend", "touchcancel", "blur"]) addEventListener(ev, e => {
+  if (!GESTURE.on || e.touches?.length) return;                    // still a finger on the screen (pinch)
+  GESTURE.on = false;
+  if (GESTURE.pending) setTimeout(() => { if (!GESTURE.on && GESTURE.pending) render(true); }, 0);
+}, { passive: true });
+
 function render(keepRange) {
   if (!DATA) return;
+  // a rebuild while you're dragging or pinching the chart would cut the gesture off: wait until you let go
+  if (keepRange && VIEW && GESTURE.on) { GESTURE.pending = true; return; }
+  GESTURE.pending = false;
   drawTfs(); drawTitle(); drawPicker();
-  const prevRange = keepRange && VIEW ? VIEW.main.timeScale().getVisibleLogicalRange() : null;
+  // where you had the chart (zoom, scroll and any price-axis drag), so a rebuild for a new candle or fresh data
+  // puts it back exactly there instead of jumping to the latest candles
+  const prevView = keepRange && VIEW?.snapshot ? (() => { try { return VIEW.snapshot(); } catch { return null; } })() : null;
   let patFocus = null;     // set when a tapped pattern should be zoomed to
   if (VIEW) VIEW.destroy();
   VIEW = null;
@@ -711,6 +729,12 @@ function render(keepRange) {
   }
   const mainLg = document.createElement("div"); mainLg.className = "lg"; mainEl.appendChild(mainLg);
   const main = LW.createChart(mainEl, baseOptions(!panesOn.length, true));   // TradingView credit once, on the price chart
+  // keep a list of every series on the price chart, so a saved price-axis zoom can be put back (see restoreView)
+  const mainSeries = [];
+  for (const k of ["addCandlestickSeries", "addLineSeries", "addHistogramSeries", "addAreaSeries", "addBaselineSeries", "addBarSeries"]) {
+    const f = main[k]?.bind(main);
+    if (f) main[k] = o => { const s = f(o); mainSeries.push(s); return s; };
+  }
   // ATAS-style shading and the volume profile sit behind the candles (a canvas under a transparent chart); big-trade
   // bubbles on top of them. Both are repainted whenever the view moves (paintOvl below).
   mainEl.style.background = "var(--c-bg)"; mainEl.style.isolation = "isolate";
@@ -1304,7 +1328,58 @@ function render(keepRange) {
     : sigAt != null && !keepRange
     ? main.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(sigAt - SHOW[tf] * 0.7, n - SHOW[tf])), to: Math.max(last, sigAt + SHOW[tf] * 0.3) + fut })
     : main.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - SHOW[tf]), to: last + fut });
-  if (patFocus) main.timeScale().setVisibleLogicalRange(patFocus); else if (prevRange) main.timeScale().setVisibleLogicalRange(prevRange); else showRecent();
+  // the view as it is now, by time rather than candle number (a new candle or fresh data shifts the numbers)
+  const paneH = () => mainEl.clientHeight - (panesOn.length ? 0 : main.timeScale().height());
+  const snapshot = () => {
+    const ts = main.timeScale(), r = ts.getVisibleLogicalRange();
+    if (!r) return null;
+    const at = Math.floor(r.to), frac = r.to - at;
+    const out = { sym: DATA.sym, tf, bs: ts.options().barSpacing, span: r.to - r.from,
+      live: r.to >= last - 0.5, fromLast: r.to - last,             // following the newest candle: keep the same gap to it
+      toT: T(at), frac, price: null };                             // looking back: keep the same candles in view
+    const ps = main.priceScale("right").options();
+    if (!ps.autoScale && !ps.mode) {                               // you dragged / zoomed the price axis yourself
+      const h = paneH(), m = ps.scaleMargins || { top: 0, bottom: 0 };
+      const hi = cs.coordinateToPrice(h * m.top), lo = cs.coordinateToPrice(h * (1 - m.bottom));
+      if (isFinite(hi) && isFinite(lo) && hi > lo) {
+        // unchanged since the last rebuild: reuse the exact numbers, so pixel rounding can't creep a little every candle
+        const near = restored && Math.abs(hi - restored.hi) + Math.abs(lo - restored.lo) < (hi - lo) * 0.01;
+        out.price = near ? restored : { lo, hi };
+      }
+    }
+    return out;
+  };
+  let restored = null;
+  const restoreView = v => {
+    const ts = main.timeScale();
+    let to;
+    if (v.live) to = last + v.fromLast;
+    else {
+      let a = 0, b = n - 1;                                        // last candle at or before the saved time
+      if (v.toT > lastT) to = last + (v.toT - lastT) / step + v.frac;
+      else { while (a < b) { const m = (a + b + 1) >> 1; if (c[m].time <= v.toT) a = m; else b = m - 1; } to = a + v.frac; }
+    }
+    // bar spacing + offset from the right edge don't depend on the chart's width, so the zoom survives the rebuild exactly
+    if (v.bs > 0) { ts.applyOptions({ barSpacing: v.bs }); ts.scrollToPosition(to - last, false); }   // offset counts from the newest real candle
+    else ts.setVisibleLogicalRange({ from: to - v.span, to });
+    if (v.price) {
+      // lightweight-charts 4 has no "set price range": let autoscale land on the saved range once, then freeze it there
+      restored = v.price;
+      const { lo, hi } = v.price, keep = mainSeries.map(s => [s, s.options().autoscaleInfoProvider]);
+      const onRight = s => { const id = s.options().priceScaleId; return !id || id === "right"; };
+      for (const [s] of keep) if (onRight(s)) s.applyOptions({ autoscaleInfoProvider: () => s === cs ? { priceRange: { minValue: lo, maxValue: hi } } : null });
+      requestAnimationFrame(() => {
+        if (VIEW?.main !== main) return;
+        main.priceScale("right").applyOptions({ autoScale: false });
+        for (const [s, p] of keep) if (onRight(s)) s.applyOptions({ autoscaleInfoProvider: p });
+        askOvl();
+      });
+    }
+  };
+  const sameView = prevView && prevView.sym === DATA.sym && prevView.tf === tf;
+  if (patFocus) main.timeScale().setVisibleLogicalRange(patFocus);
+  else if (sameView) { try { restoreView(prevView); } catch { showRecent(); } }
+  else showRecent();
   S.patFocus = false;
 
   requestAnimationFrame(placeMarks);
@@ -1318,7 +1393,7 @@ function render(keepRange) {
   // live prices: redraw the candles in place (indicators catch up when a new candle opens)
   const setCandles = () => { cs.setData([...c.map(candleRow), ...ws]); askOvl(); };
   const flowUpdate = () => { for (const f of flowHooks) f(); updateLegends(); askOvl(); };
-  VIEW = { main, showRecent, setCandles, flowUpdate, destroy() { ro.disconnect(); if (ovlQ) cancelAnimationFrame(ovlQ); layer.destroy(); for (const a of charts) a.chart.remove(); } };
+  VIEW = { main, showRecent, setCandles, flowUpdate, snapshot, destroy() { ro.disconnect(); if (ovlQ) cancelAnimationFrame(ovlQ); layer.destroy(); for (const a of charts) a.chart.remove(); } };
   ensureFlow();
   drawReads(reads);
   $("note").textContent = `${DATA.source} ${c.length} candles. ${STEP[tf] < 86400 && DATA.kind === "stock" ? "Times are New York time." : DATA.kind === "crypto" && STEP[tf] < 86400 ? "Times are UTC." : ""}`;
