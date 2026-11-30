@@ -127,14 +127,15 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
         cmax_i = max(range(i), key=lambda k: cv[k])
         c = bb[i][4]
         v3_ok = True
-        if rule:
+        loose = bool(rule and rule.get("loose"))       # live scanner "watch" tier: only the flush-after-09:35 rule
+        if rule and not loose:
             cum_v = sum(b[5] for b in bb[:i + 1])
             v3_ok = rule["vol"].get(i, 0) > 0 and cum_v >= 2 * rule["vol"][i]
-        need = max(DROP, 1.5 * rule["range15"]) if rule else DROP
+        need = max(DROP, 1.5 * rule["range15"]) if rule and not loose else DROP
         # long: flush down with CVD, then the turn
         L = bb[lo_i][3]
-        big_l = not rule or -cv[cmin_i] * L >= rule.get("min_cvd_usd", 0)
-        big_h = not rule or cv[cmax_i] * bb[hi_i][2] >= rule.get("min_cvd_usd", 0)
+        big_l = not rule or loose or -cv[cmin_i] * L >= rule.get("min_cvd_usd", 0)
+        big_h = not rule or loose or cv[cmax_i] * bb[hi_i][2] >= rule.get("min_cvd_usd", 0)
         if v3_ok and big_l and (not rule or mins[lo_i] >= 575) and (op - L) / op >= need and cv[cmin_i] < 0 and abs(mins[cmin_i] - mins[lo_i]) <= NEAR and i > lo_i \
                 and i - lo_i > CONFIRM and i - cmin_i > CONFIRM:
             back = cv[i] - cv[cmin_i]

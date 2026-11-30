@@ -18,7 +18,7 @@ h1{font-size:26px;margin:0 0 4px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
 .top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
 .side{font-weight:700;font-size:15px;padding:2px 10px;border-radius:6px;color:#fff}
-.side.LONG{background:var(--up)}.side.SHORT{background:var(--dn)}
+.side.LONG{background:var(--up)}.side.SHORT{background:var(--dn)}.side.strong{background:#6250d6}
 .sym{font-size:24px;font-weight:700}
 .sym a{color:inherit;text-decoration:none}.sym a:hover{text-decoration:underline}
 .time{color:var(--soft)}
@@ -54,7 +54,7 @@ async function load() {
     <div class="card">
       <div class="top"><span class="side ${esc(x.side)}">${esc(x.side)}</span>
         <span class="sym"><a href="index.html#terminal">${esc(x.s)}</a></span>
-        <span class="time">at ${esc(x.time)} New York</span></div>
+        <span class="time">at ${esc(x.time)} New York</span>${x.tier === "STRONG" ? '<span class="side strong">STRONG</span>' : ''}</div>
       <div class="grid">
         <div><div class="k">Entry</div><div class="v">${esc(x.entry)}</div></div>
         <div><div class="k">Stop (flush ${x.side === "LONG" ? "low" : "high"})</div><div class="v">${esc(x.stop)} <span class="k">${esc(x.risk_pct)}%</span></div></div>

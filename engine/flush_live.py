@@ -124,8 +124,10 @@ def main() -> None:
     print(f"history ready ({time.time() - t0:.0f}s)", flush=True)
 
     state = {"date": d, "watching": wl, "setups": [], "status": "watching", "updated": None,
-             "rules": "Flush low/high from 09:35, drop >= 1.5x the stock's usual first-15-min range, volume >= 2x usual, "
-                      "CVD falls with the price then turns up with it (short: the mirror). Entries 09:39-10:00 New York."}
+             "rules": "Every setup: the price drops at least 0.5% from the open with CVD falling too, the low comes at 09:35 or "
+                      "later and holds for 3 minutes (no new price or CVD low), then CVD climbs back at least 25% and the price "
+                      "closes above the last 3 minutes' highs (short: the mirror). STRONG also needs a drop of at least 1.5x the "
+                      "stock's usual first-15-minute range and volume at least 2x usual. Entries up to 10:00 New York."}
     cvd: dict[str, dict[int, float]] = {s: {} for s in syms}
     alerted: set[str] = set()
 
@@ -169,22 +171,25 @@ def main() -> None:
             bb, rule = bars.get(s, []), rules.get(s)
             if s in alerted or not rule or len(bb) < 5 or bb[0][0] != 570:
                 continue
-            r = F.run_day(bb, cvd[s], prev.get(s, []), rule)
-            t = r["trade"]
+            r = F.run_day(bb, cvd[s], prev.get(s, []), rule)            # strong: all the v3 rules
+            t, tier = r["trade"], "STRONG"
+            if not t or t["entry_m"] < m - 1:
+                r = F.run_day(bb, cvd[s], prev.get(s, []), {"loose": True})   # watch: confirmed flush after 09:35
+                t, tier = r["trade"], "WATCH"
             if not t or t["entry_m"] < m - 1:        # new this minute (or last, if a bar came in late)
                 continue
             alerted.add(s)
             side = t["side"]
             op = bb[0][1]
             vol = sum(b[5] for b in bb) / rule["vol"][len(bb) - 1]
-            setup = {"s": s, "side": "LONG" if side > 0 else "SHORT", "time": f"{(m + 1) // 60}:{(m + 1) % 60:02d}",
+            setup = {"s": s, "tier": tier, "side": "LONG" if side > 0 else "SHORT", "time": f"{(m + 1) // 60}:{(m + 1) % 60:02d}",
                      "entry": round(t["entry"], 2), "stop": round(t["stop"], 2),
                      "flush_pct": round((t["stop"] / op - 1) * 100, 2), "risk_pct": round(abs(t["entry"] / t["stop"] - 1) * 100, 2),
                      "vol_x": round(vol, 1), "cvd_k": round(sum(cvd[s].values()) / 1e3, 1),
                      "vwap": round(r["vwap"][-1], 2), "levels": levels_text(r["static"], r["vwap"][-1], t["entry"], side)}
             state["setups"].append(setup)
             new.append(setup)
-            notify(f"{setup['side']} {s} {setup['time']} at {setup['entry']}",
+            notify(f"{'STRONG ' if tier == 'STRONG' else ''}{setup['side']} {s} {setup['time']} at {setup['entry']}",
                    f"Flush {setup['flush_pct']:+.1f}% from the open, CVD turned with the price. "
                    f"Stop {setup['stop']} ({setup['risk_pct']}% away). Volume {setup['vol_x']}x usual. "
                    f"VWAP {setup['vwap']}. Next levels: {setup['levels']}.", side > 0)
