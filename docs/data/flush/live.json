@@ -356,9 +356,24 @@
    "cvd_k": 31.8,
    "vwap": 308.02,
    "levels": "VWAP 308.02 (-1.2%), Half gap 302.08 (-3.1%), Prev high 297.89 (-4.4%), Prev close 297.14 (-4.6%)"
+  },
+  {
+   "s": "JNJ",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "10:50",
+   "entry": 275.08,
+   "stop": 275.69,
+   "flush_pct": 1.04,
+   "risk_pct": 0.22,
+   "vol_x": 0.6,
+   "cvd_k": 16.7,
+   "vwap": 274.21,
+   "levels": "VWAP 274.21 (-0.3%), Prev POC 274.12 (-0.3%), Prev VAL 273.98 (-0.4%), Prev close 273.94 (-0.4%)"
   }
  ],
  "status": "done for today",
  "updated": "replay",
- "rules": "Every setup: the price drops at least 0.5% from the open with CVD falling too, the low comes at 09:35 or later and holds for 3 minutes (no new price or CVD low), then CVD climbs back at least 25% and the price closes above the last 3 minutes' highs (short: the mirror). STRONG also needs a drop of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Entries up to 10:30 New York."
+ "until": "12:00",
+ "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:00 New York."
 }
