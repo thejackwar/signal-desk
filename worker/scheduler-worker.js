@@ -19,7 +19,7 @@ const SCHEDULE = [
   ["gex.yml",              "30 7 * * 1-5",         "Gamma levels (European morning: last session's open interest)", { job: "intraday" }],
   ["gex.yml",              "15,45 14-20 * * 1-5",  "Gamma levels at the live price: every 30 min while the US market is open", { job: "intraday" }],
   ["maxpain.yml",          "20 13 * * 1-5",        "Max pain (backup, in case the gamma levels didn't run)"],
-  ["flush-live.yml",       "25 13,14 * * 1-5",     "Flush + CVD turn scanner: 09:25 New York, scans the 50 biggest S&P 500 stocks to 10:00 (phone alerts)"],
+  ["flush-live.yml",       "25 13,14 * * 1-5",     "Flush + CVD turn scanner: 09:25 New York, scans the 50 biggest S&P 500 stocks to 10:30 (phone alerts)"],
   // OFF ["gamma-setup.yml",      "1-59/5 13-21 * * 1-5", "Gamma rejection setup: every 5 min while the US market is open", { job: "live" }],
   // OFF ["session-momentum.yml", "2-59/5 13-21 * * 1-5", "Session Momentum (QQQ first 5-min candle): every 5 min while the US market is open", { job: "live" }],
   // OFF ["premarket-live.yml",   "25 13,14 * * 1-5",     "Premarket Momentum: morning scan at 09:25 New York (phone alert with the picks)"],

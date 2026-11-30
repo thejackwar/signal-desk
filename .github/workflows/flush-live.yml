@@ -1,7 +1,7 @@
 name: Flush scanner live
 
 # engine/flush_live.py - the opening flush + CVD turn scanner on the 50 biggest, most traded S&P 500 stocks.
-# Starts 09:25 New York, scans every minute 09:30-10:00, phone alerts on the ntfy topic <NTFY_PREFIX>-flush and
+# Starts 09:25 New York, scans every minute 09:30-10:30, phone alerts on the ntfy topic <NTFY_PREFIX>-flush and
 # docs/data/flush/live.json (page: docs/flush.html). Started on time by the scheduler Worker; GitHub's timer is
 # the backup. The script exits when it isn't the New York morning, so both UTC hours below are fine.
 on:

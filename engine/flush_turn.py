@@ -115,7 +115,7 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
     lo_i = hi_i = 0
     for i in range(1, n):
         m = mins[i]
-        if m >= 600:
+        if m >= (rule or {}).get("entry_until", 600):     # entries in the first 30 minutes (live scanner: to 10:30)
             break
         if bb[i - 1][3] < bb[lo_i][3]:
             lo_i = i - 1

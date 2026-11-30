@@ -1,10 +1,10 @@
-"""Live scanner: the opening flush + CVD turn on the 50 biggest, most traded S&P 500 stocks (09:30-10:00 New York).
+"""Live scanner: the opening flush + CVD turn on the 50 biggest, most traded S&P 500 stocks (09:30-10:30 New York).
 
 Started at 09:25 New York by the scheduler Worker (worker/README.md). It
   1) picks the watch list: the 50 S&P 500 stocks with the highest average dollar volume over the last 20 sessions
      (the biggest companies are also the most traded, so this is market cap and liquidity together),
   2) loads each stock's normal first-30-minute range and volume (20 sessions) and yesterday's levels,
-  3) every minute from 09:31 to 10:00 fetches the last minute's 1-minute bars and SIP trades + NBBO quotes,
+  3) every minute from 09:31 to 10:30 fetches the last minute's 1-minute bars and SIP trades + NBBO quotes,
      adds that minute's CVD (trade at/above the ask = buy, at/below the bid = sell, as ATAS does it) and runs the
      setup rules (engine/flush_turn.py, v3 entry: flush low/high from 09:35, drop >= 1.5x the usual first-15-min
      range, volume >= 2x usual, CVD down with price and then turning up with price - short is the mirror),
@@ -35,6 +35,8 @@ import vwap_cvd as V  # noqa: E402
 NY = ZoneInfo("America/New_York")
 TOP = int(os.environ.get("TOP", "50"))
 OUT = V.ROOT / "docs" / "data" / "flush" / "live.json"
+UNTIL = 630                                   # setups until the 10:29 candle closes (10:30 New York)
+NMIN = UNTIL - 570 + 1
 
 
 def ny_now() -> datetime:
@@ -109,16 +111,16 @@ def main() -> None:
     # normal first-30-minute range and volume (20 sessions), yesterday's bars for the levels
     hist: dict[str, list] = {s: [] for s in syms}
     for dd in days[-20:]:
-        for s, bb in bars_range(syms, dd, "09:30", "10:01").items():
-            if len(bb) >= 31 and bb[0][0] == 570:
+        for s, bb in bars_range(syms, dd, "09:30", "10:31").items():
+            if len(bb) >= NMIN and bb[0][0] == 570:
                 f15 = [b for b in bb if b[0] < 585]
                 cum, cl = 0.0, []
-                for b in bb[:31]:
+                for b in bb[:NMIN]:
                     cum += b[5]
                     cl.append(cum)
                 hist[s].append(((max(b[2] for b in f15) - min(b[3] for b in f15)) / bb[0][1], cl))
     rules = {s: {"range15": sum(x[0] for x in h) / len(h),
-                 "vol": {k: sum(x[1][k] for x in h if len(x[1]) > k) / len(h) for k in range(31)}}
+                 "vol": {k: sum(x[1][k] for x in h if len(x[1]) > k) / len(h) for k in range(NMIN)}, "entry_until": UNTIL}
              for s, h in hist.items() if len(h) >= 10}
     prev = bars_range(syms, days[-1], "09:30", "16:00")
     print(f"history ready ({time.time() - t0:.0f}s)", flush=True)
@@ -127,7 +129,7 @@ def main() -> None:
              "rules": "Every setup: the price drops at least 0.5% from the open with CVD falling too, the low comes at 09:35 or "
                       "later and holds for 3 minutes (no new price or CVD low), then CVD climbs back at least 25% and the price "
                       "closes above the last 3 minutes' highs (short: the mirror). STRONG also needs a drop of at least 1.5x the "
-                      "stock's usual first-15-minute range and volume at least 2x usual. Entries up to 10:00 New York."}
+                      "stock's usual first-15-minute range and volume at least 2x usual. Entries up to 10:30 New York."}
     cvd: dict[str, dict[int, float]] = {s: {} for s in syms}
     alerted: set[str] = set()
 
@@ -141,7 +143,7 @@ def main() -> None:
 
     save(True)
     if not replay:
-        notify("Flush scanner on", f"Watching {len(syms)} stocks from 09:30 to 10:00 New York.", True)
+        notify("Flush scanner on", f"Watching {len(syms)} stocks from 09:30 to 10:30 New York.", True)
 
     def minute_cvd(s: str, m: int) -> tuple[str, int, dict]:
         a_ = f"{m // 60:02d}:{m % 60:02d}"
@@ -156,7 +158,7 @@ def main() -> None:
         return s, m, {}
 
     pool = ThreadPoolExecutor(max_workers=24)
-    for m in range(570, 600):                    # the minute that just closed: 09:30 ... 09:59
+    for m in range(570, UNTIL):                  # the minute that just closed: 09:30 ... 10:29
         if not replay:
             ready = datetime(*map(int, d.split("-")), m // 60, m % 60, tzinfo=NY) + timedelta(minutes=1, seconds=4)
             while ny_now() < ready:
@@ -174,7 +176,7 @@ def main() -> None:
             r = F.run_day(bb, cvd[s], prev.get(s, []), rule)            # strong: all the v3 rules
             t, tier = r["trade"], "STRONG"
             if not t or t["entry_m"] < m - 1:
-                r = F.run_day(bb, cvd[s], prev.get(s, []), {"loose": True})   # watch: confirmed flush after 09:35
+                r = F.run_day(bb, cvd[s], prev.get(s, []), {"loose": True, "entry_until": UNTIL})   # watch: confirmed flush after 09:35
                 t, tier = r["trade"], "WATCH"
             if not t or t["entry_m"] < m - 1:        # new this minute (or last, if a bar came in late)
                 continue
