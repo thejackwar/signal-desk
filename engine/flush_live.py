@@ -3,7 +3,7 @@
 The stock moves away from the open - down with CVD falling, or up with CVD rising - and the scanner keeps checking
 every new 1-minute candle for the reversal: the price turns back the other way and CVD turns with it. That is the
 alert (down then up = LONG, up then down = SHORT); you check the chart and decide. Each stock can give one LONG
-and one SHORT a day. Scans until UNTIL_NY (default 12:00 New York).
+and one SHORT a day. Scans until UNTIL_NY (default 12:30 New York).
 
 Started at 09:25 New York by the scheduler Worker (worker/README.md). It
   1) picks the watch list: the 50 S&P 500 stocks with the highest average dollar volume over the last 20 sessions
@@ -40,8 +40,8 @@ import vwap_cvd as V  # noqa: E402
 NY = ZoneInfo("America/New_York")
 TOP = int(os.environ.get("TOP", "50"))
 OUT = V.ROOT / "docs" / "data" / "flush" / "live.json"
-_u = os.environ.get("UNTIL_NY", "12:00")
-UNTIL = int(_u[:2]) * 60 + int(_u[3:5])      # reversals until this minute closes (default 12:00 New York)
+_u = os.environ.get("UNTIL_NY", "12:30")
+UNTIL = int(_u[:2]) * 60 + int(_u[3:5])      # reversals until this minute closes (default 12:30 New York)
 NMIN = UNTIL - 570 + 1
 
 

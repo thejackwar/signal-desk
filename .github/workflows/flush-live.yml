@@ -1,7 +1,7 @@
 name: Flush scanner live
 
 # engine/flush_live.py - the opening flush + CVD turn scanner on the 50 biggest, most traded S&P 500 stocks.
-# Starts 09:25 New York, scans every new minute candle 09:30-12:00 (UNTIL_NY) for the reversal of the opening move, phone alerts on the ntfy topic <NTFY_PREFIX>-flush and
+# Starts 09:25 New York, scans every new minute candle 09:30-12:30 (UNTIL_NY) for the reversal of the opening move, phone alerts on the ntfy topic <NTFY_PREFIX>-flush and
 # docs/data/flush/live.json (page: docs/flush.html). Started on time by the scheduler Worker; GitHub's timer is
 # the backup. The script exits when it isn't the New York morning, so both UTC hours below are fine.
 on:
@@ -24,7 +24,7 @@ jobs:
   run:
     if: github.event_name != 'schedule' || vars.EXTERNAL_SCHEDULER != 'on'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,7 +37,7 @@ jobs:
           ALPACA_RPM: "6000"
           NTFY_PREFIX: ${{ vars.NTFY_PREFIX }}
           GIT_PUSH: "1"
-          UNTIL_NY: ${{ vars.FLUSH_UNTIL_NY || '12:00' }}
+          UNTIL_NY: ${{ vars.FLUSH_UNTIL_NY || '12:30' }}
           REPLAY: ${{ inputs.replay }}
         run: |
           git config user.name "signal-desk-bot"
