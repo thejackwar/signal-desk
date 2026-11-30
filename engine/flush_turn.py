@@ -42,6 +42,9 @@ import os  # noqa: E402
 VERSION = int(os.environ.get("VERSION", "2"))
 CONFIRM = 3 if VERSION >= 2 else 0      # minutes with no new price low and no new CVD low before entering
 BANDS_FROM = 600 if VERSION >= 2 else 0  # VWAP +-1/+-2 sd count as levels only from 10:00
+# EXITS=v5: Giacomo's management - stop to breakeven at +1R, then trail under each finished 5-minute candle;
+# out when CVD makes a new 10-minute low against a long (high against a short) after 5+ minutes; no level exits.
+EXITS_V5 = os.environ.get("EXITS") == "v5"
 
 
 def profile(bars: list[tuple]) -> dict:
@@ -154,14 +157,30 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
     touched: dict[str, int] = {}
     passed: set[str] = set()
     ex = None
+    risk, be, st0 = abs(e - st), False, st
     for i in range(i0 + 1, n):
         m, o, h, l, c, v, vw = bb[i]
         if m >= EOD:
             ex = (i, o, "15:55 close")
             break
         if (l <= st) if side > 0 else (h >= st):
-            ex = (i, (o if (o < st if side > 0 else o > st) else st), "stop")
+            ex = (i, (o if (o < st if side > 0 else o > st) else st),
+                  "trailing stop" if be and st != e else "breakeven stop" if be else "stop")
             break
+        if EXITS_V5:
+            if not be and ((h >= e + risk) if side > 0 else (l <= e - risk)):
+                be, st = True, e
+            if m - mins[i0] >= 5 and i >= 10:
+                w = cv[i - 10:i]
+                if (cv[i] < min(w)) if side > 0 else (cv[i] > max(w)):
+                    ex = (i, c, "CVD turned against")
+                    break
+            if be and (m - 570) % 5 == 4:
+                k = (m - 570) // 5
+                cur = [b for b in bb[:i + 1] if (b[0] - 570) // 5 == k]
+                if cur:
+                    st = max(st, min(b[3] for b in cur)) if side > 0 else min(st, max(b[2] for b in cur))
+            continue
         for name, lv in levels(i).items():
             if name in passed or (side > 0 and lv <= e * (1 + 0.001)) or (side < 0 and lv >= e * (1 - 0.001)):
                 continue
@@ -194,9 +213,9 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
         ex = (n - 1, bb[-1][4], "close")
     xi, xp, why = ex
     pct = side * (xp / e - 1) * 100
-    trade = {"side": side, "entry_m": mins[i0], "entry": e, "stop": st, "flush_m": sig["flush_m"],
+    trade = {"side": side, "entry_m": mins[i0], "entry": e, "stop": st0, "flush_m": sig["flush_m"],
              "exit_m": mins[xi], "exit": xp, "why": why, "pct": round(pct, 3),
-             "r": round(side * (xp - e) / abs(e - st), 2)}
+             "r": round(side * (xp - e) / risk, 2)}
     return {**out, "trade": trade, "vwap": vwap, "sd": sd, "cvd": cv}
 
 

@@ -25,7 +25,8 @@ import flush_turn as F  # noqa: E402
 import vwap_cvd as V  # noqa: E402
 
 OUT = V.OUT_DIR / ("flush_scan" if os.environ.get("V3") != "1" else
-                   "flush_scan_v4" if float(os.environ.get("MIN_CVD_USD", "0")) > 0 else "flush_scan_v3")
+                   "flush_scan_v4" if float(os.environ.get("MIN_CVD_USD", "0")) > 0 else
+                   "flush_scan_v5" if os.environ.get("EXITS") == "v5" else "flush_scan_v3")
 
 
 def _pm(job):
