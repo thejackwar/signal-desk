@@ -1,0 +1,46 @@
+name: Session Anatomy
+
+on:
+  push:
+    branches: [session-anatomy]
+    paths: ["research/session_anatomy/run.txt"]
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Session date (YYYY-MM-DD, New York). Empty = date in run.txt"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: session-anatomy
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy scipy requests
+      - name: Analyse session
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          cd research/session_anatomy
+          D="${{ inputs.date }}"; [ -z "$D" ] && D=$(head -1 run.txt | tr -d '[:space:]')
+          python analyze_session.py --date "$D" --workers 12 --out out 2>&1 | tee out_log.txt
+          mv out_log.txt out/log_$D.txt
+      - name: Commit results
+        run: |
+          git config user.name "session-anatomy-bot"
+          git config user.email "actions@github.com"
+          git add research/session_anatomy/out
+          git commit -m "Session Anatomy results" || echo "nothing to commit"
+          git push
