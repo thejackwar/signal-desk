@@ -37,7 +37,7 @@ EXTRA = ["ANT", "SPCX"]
 BENCH = ["SPY", "QQQ"]
 
 # trade conditions that are not real-time auction prints (excluded from CVD sign logic)
-SKIP_COND = {"W", "C", "N", "Z", "U", "4", "7", "9", "B", "G", "H", "M", "P", "Q", "V"}
+SKIP_COND = {"W", "C", "N", "Z", "U", "4", "7", "9", "B", "G", "H", "M", "P", "Q", "V", "O", "5", "6"}  # incl. opening/closing auction prints
 
 
 # ───────────────────────────── data access ─────────────────────────────
@@ -126,6 +126,7 @@ class Alpaca:
         bigs = []
         last_px, last_sign, total = None, 0, 0
         bid = ask = 0.0
+        open_hms = start[11:19]   # RTH open in UTC (handles DST)
         qit = self.pages(f"/v2/stocks/{sym}/quotes", {"start": start, "end": end, "feed": "sip"}, "quotes") if use_quotes else iter(())
         qpage, qi, qdone, qt = [], 0, not use_quotes, ""
         def nt(t):  # normalise RFC3339 to fixed 9-digit fraction so string compare == time compare
@@ -158,6 +159,7 @@ class Alpaca:
                 if a is None: a = agg[key] = [0, 0, 0, 0, 0, 0.0, 0.0, 0, 0, 0, 0, 0]
                 a[2] += 1; total += 1
                 if any(c in SKIP_COND for c in cond): continue
+                if tt[11:19] == open_hms and sz >= 20000: continue   # opening-cross block reported without auction flag
                 if last_px is not None:
                     if px > last_px: last_sign = 1
                     elif px < last_px: last_sign = -1
@@ -171,17 +173,17 @@ class Alpaca:
                     elif px <= bid: sign = -1; a[10] += 1
                     elif px > mid + 1e-9: sign = 1
                     elif px < mid - 1e-9: sign = -1
-                    else: sign = tsign; a[11] += 1
+                    else: sign = 0; a[11] += 1      # midpoint print (mostly dark-pool cross): no aggressor -> neutral
                 else:
                     sign = tsign
                 if sign > 0: a[0] += sz
-                else: a[1] += sz
+                elif sign < 0: a[1] += sz
                 usd = px * sz
                 if usd >= big_usd or sz >= big_shares:
                     if sign > 0: a[3] += 1; a[5] += usd
-                    else: a[4] += 1; a[6] += usd
+                    elif sign < 0: a[4] += 1; a[6] += usd
                     if len(bigs) < 400:
-                        bigs.append({"t": t["t"][:19], "p": px, "sz": sz, "usd": round(usd), "side": "buy" if sign > 0 else "sell"})
+                        bigs.append({"t": t["t"][:19], "p": px, "sz": sz, "usd": round(usd), "side": "buy" if sign > 0 else "sell" if sign < 0 else "mid"})
         df = pd.DataFrame.from_dict(agg, orient="index",
                                     columns=["buy", "sell", "n", "big_buy", "big_sell", "big_buy_usd", "big_sell_usd",
                                              "tbuy", "tsell", "at_ask", "at_bid", "at_mid"])
@@ -293,7 +295,7 @@ def analyse(sym, bars, flow, daily, date, spy_ret=None):
         df["big_net_usd"] = f.big_buy_usd - f.big_sell_usd
         df["delta_tick"] = f.tbuy - f.tsell
         aggr = float(f.at_ask.sum() + f.at_bid.sum()); nn = float(f.n.sum()) or 1
-        cvd_source = "trades vs NBBO (quote rule)" if aggr > 0 else "trades (tick rule)"
+        cvd_source = "trades vs NBBO (quote rule, auctions & midpoint excluded)" if aggr > 0 else "trades (tick rule)"
     else:
         # bar approximation: volume * close-location
         clv = ((df.close - df.low) - (df.high - df.close)) / (df.high - df.low).replace(0, np.nan)

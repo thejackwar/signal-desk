@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
 
-THRESH = 55
+THRESH = 65   # ≈ top 10% of stock-days by |Trend Day Score|
 BENCH = {"SPY", "QQQ"}
 
 

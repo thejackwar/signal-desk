@@ -71,7 +71,7 @@ jobs:
       - name: Pool sessions
         run: |
           cd research/session_anatomy
-          python aggregate.py --days out_days --out study 2>&1 | tee study/log.txt || true
+          python aggregate.py --days out_days --out study 2>&1 | tee log_study.txt || true; mv log_study.txt study/ || true
           mkdir -p days && cp out_days/*/metrics_*.csv out_days/*/log_*.txt days/ 2>/dev/null || true
           LAST=$(ls out_days | sort | tail -1)
           mkdir -p out && cp out_days/$LAST/* out/ || true

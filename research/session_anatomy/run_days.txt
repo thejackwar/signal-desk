@@ -1,3 +1,4 @@
+# v2: auction prints excluded, midpoint prints neutral
 2026-10-30
 2026-11-02
 2026-11-03
