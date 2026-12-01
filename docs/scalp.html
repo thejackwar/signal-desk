@@ -46,9 +46,10 @@ button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:
     <h1>AI scalp alerts</h1>
   <p class="sub">32 AI stocks streamed live (every trade and quote) from the 09:30 open; entries 09:35–11:30 New York (15:35–17:30 in Italy). Rules are checked a fraction of a second after each 1-minute candle closes. <b>Tier A</b> (phone) = the two setups that held up in the backtest: pullback SHORT on one of the day's 3 highest-relative-volume stocks, and VWAP held 3+ times then broken UP (long). Plan: $2,000 × 5 split into <b>2 positions of $5,000</b>, so two trades can run at once; each wins +$25 (0.5%) or stops −$50 (1%). <b>★</b> = best time (pullback shorts 10:00–11:00 New York, VWAP longs except 10:00–10:30).</p>
   <div class="status"><span id="st"><span class="dot"></span>Loading…</span><span id="upd"></span><span id="feed" class="tag">live channel: off</span></div>
+  <div id="openbar" class="card" style="display:none;border-color:var(--acc)"></div>
   <div id="top3"></div>
   <div id="flashbox"></div>
-  <h2>Tier A today</h2>
+  <h2 id="hA">Tier A today</h2>
   <div id="listA"></div>
   <details id="bwrap"><summary id="bsum">Tier B (no edge in the backtest)</summary><div id="listB" style="margin-top:10px"></div></details>
   <h2>Paper record (tier A, settled after each close)</h2>
@@ -88,19 +89,45 @@ function card(x) {
       <div><div class="k">Result</div><div class="v">${res}</div></div>
     </div><div class="k" style="margin-top:8px">Tap to open it on the chart ›</div></div>`;
 }
+// New York clock: today's date and minutes since midnight, whatever the viewer's time zone
+function nyNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short"}).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return {date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute, wd: p.weekday};
+}
+const niceDay = d => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return d || "";
+  return new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", timeZone: "UTC"}); };
+// banner before the open (and on weekends) so a past session is never read as today
+function openBar(ny, isToday) {
+  const b = el("openbar"), wkend = ny.wd === "Sat" || ny.wd === "Sun";
+  let msg = "";
+  if (wkend) msg = "Market closed for the weekend. Below: the last session the scanner recorded.";
+  else if (ny.min < 570) {
+    const left = 570 - ny.min, at = new Date(Date.now() + left * 60000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+    msg = `<b>Market opens in ${left >= 60 ? Math.floor(left / 60) + "h " : ""}${left % 60}m</b> (09:30 New York, ${at} your time). `
+      + (isToday ? "Scanner is warming up." : "Nothing from today yet. Below: a past session, not today's signals.");
+  } else if (!isToday) msg = "No scan from today yet. Below: a past session, not today's signals.";
+  b.style.display = msg ? "" : "none";
+  b.innerHTML = msg;
+}
 async function load() {
   let js = null;
   try { const r = await fetch("data/scalp/live.json?t=" + Date.now(), {cache: "no-store"}); if (r.ok) js = await r.json(); } catch (e) {}
   if (!js) { el("st").innerHTML = '<span class="dot"></span>No scan yet. It starts at 09:25 New York on market days.'; return; }
   const live = js.status === "watching";
   DAY = js.date || "";
-  el("st").innerHTML = `<span class="dot${live ? " on" : ""}"></span>${esc(js.date)}: ${live ? "streaming now" : esc(js.status)}`;
-  el("upd").textContent = js.updated === "replay" ? "(a replay of a past morning, as a preview)" : js.updated ? "page data " + js.updated + " New York" : "";
-  el("top3").innerHTML = (js.top3 || []).length ? `<div class="chips"><span style="border:0;padding-left:0;color:var(--soft)">Today's top 3 (relative volume):</span>${js.top3.map(t => `<span><b>${esc(t.s)}</b> ${esc(t.rvol)}×</span>`).join("")}</div>` : "";
+  const ny = nyNow(), isToday = DAY === ny.date, replay = js.updated === "replay";
+  const when = isToday ? "today" : niceDay(DAY);
+  openBar(ny, isToday);
+  el("st").innerHTML = `<span class="dot${live ? " on" : ""}"></span>${esc(niceDay(DAY))}: ${live ? "streaming now"
+    : replay ? '<span class="tag A">REPLAY</span> a past morning, shown as a preview' : isToday ? esc(js.status) : "past session (" + esc(js.status) + ")"}`;
+  el("upd").textContent = !replay && js.updated ? (isToday ? "page data " : "last update ") + js.updated + " New York" : "";
+  el("hA").textContent = isToday ? "Tier A today" : `Tier A on ${when}${replay ? " (replay)" : ""}`;
+  el("top3").innerHTML = (js.top3 || []).length ? `<div class="chips"><span style="border:0;padding-left:0;color:var(--soft)">${isToday ? "Today's top 3" : "Top 3 on " + esc(when)} (relative volume):</span>${js.top3.map(t => `<span><b>${esc(t.s)}</b> ${esc(t.rvol)}×</span>`).join("")}</div>` : "";
   const al = js.alerts || [];
   const A = al.filter(a => a.tier === "A").reverse(), B = al.filter(a => a.tier !== "A").reverse();
-  el("listA").innerHTML = A.length ? A.map(card).join("") : `<div class="empty">${live ? "No tier-A setup yet. Watching…" : "No tier-A setups this morning."}</div>`;
-  el("bsum").textContent = `Tier B: ${B.length} other signal${B.length === 1 ? "" : "s"} today (no edge in the backtest)`;
+  el("listA").innerHTML = A.length ? A.map(card).join("") : `<div class="empty">${live ? "No tier-A setup yet. Watching…" : isToday ? "No tier-A setups this morning." : "No tier-A setups on " + esc(when) + "."}</div>`;
+  el("bsum").textContent = `Tier B: ${B.length} other signal${B.length === 1 ? "" : "s"} ${isToday ? "today" : "on " + when} (no edge in the backtest)`;
   el("listB").innerHTML = B.map(card).join("");
   el("rules").textContent = js.rules || "";
   el("basket").innerHTML = (js.basket || []).map(s => `<span>${esc(s)}</span>`).join("");
