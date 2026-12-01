@@ -72,7 +72,17 @@ if UNIVERSE == "sp500":
     OUT = OUT / "sp500"
 FROM = os.environ.get("WINDOW_FROM", "2026-05-28")          # first session with CVD in the cache
 WARM = 20                                                    # sessions before FROM for relative volume
-SETUPS = ["pullback", "orb", "absorption", "levelbreak"]
+SETUPS = ["pullback", "orb", "absorption", "levelbreak", "flushbase", "retest_abs", "retest_div"]
+# flushbase (2 Dec 2026, Giacomo's SNDK and MU longs on 1 Dec): a 2%+ flush to a new session low, then a base of
+#   5-25 minutes that holds it (no new low, base at most 2% tall) while CVD is back above its level at the low,
+#   then a close above the base on buying. Short = mirror at a new session high.
+# retest_abs / retest_div (his SNDK double top at 90.30 vs 90.36): price comes back to within 0.15% of the session
+#   high (low) set 15+ minutes earlier, after a 1%+ pullback, without going 0.1% beyond it; then a close below the
+#   previous candle's low on selling = short (above the high on buying = long at a retested low).
+#   abs = CVD at the retest is BEYOND its level at the first extreme (aggressive buyers absorbed at a top, sellers
+#   at a bottom); div = the classic divergence (CVD weaker at the retest).
+FB_MIN, FB_MAX, FB_FLUSH, FB_ROOM = 5, 25, 0.02, 0.02
+RT_GAP, RT_NEAR, RT_OVER, RT_PULL = 15, 0.0015, 0.001, 0.01
 TPS = ["1", "1.5", "2"]
 HOLDS = [10, 20, 45]
 HARD = 705                                                   # 11:45 New York
@@ -192,6 +202,10 @@ def signals(bb, delta, prev=None):
                     "stretch": round((e / vwap[i] - 1) * 100, 3), "r_ok": MIN_RISK <= risk <= MAX_RISK,
                     **(extra or {})})
 
+    hiix, loix = [0] * len(bb), [0] * len(bb)        # index of the session high / low up to each bar
+    for k in range(1, len(bb)):
+        hiix[k] = k if H[k] > H[hiix[k - 1]] else hiix[k - 1]
+        loix[k] = k if L[k] < L[loix[k - 1]] else loix[k - 1]
     lo_i = hi_i = 0                                   # index of the running session low / high
     pend = []                                         # absorption bars waiting for their trigger
     cmax = cmin = cvd[0]                              # CVD extremes before bar i
@@ -237,6 +251,38 @@ def signals(bb, delta, prev=None):
         if (above <= 2 and vwap[i] < vwap[i - 10] and C[i] < vwap[i] and hi4 >= vwap[i] * 0.9985
                 and d3 > 0 > D[i] and C[i] < L[i - 1]):
             add("pullback", -1, i, hi4 + tick)
+        # --- flush, then base, then breakout
+        for side, k in ((1, lo_i), (-1, hi_i)):
+            if not FB_MIN <= i - k <= FB_MAX:
+                continue
+            ext = L[k] if side > 0 else H[k]
+            pre = H[max(0, k - 30):k + 1] if side > 0 else L[max(0, k - 30):k + 1]
+            if ((max(pre) / ext - 1) if side > 0 else (1 - min(pre) / ext)) < FB_FLUSH:
+                continue
+            top = max(H[k + 1:i]) if side > 0 else min(L[k + 1:i])
+            if ((top / ext - 1) if side > 0 else (1 - top / ext)) > FB_ROOM or side * (cvd[i] - cvd[k]) <= 0:
+                continue
+            if (C[i] > top >= C[i - 1] and D[i] > 0) if side > 0 else (C[i] < top <= C[i - 1] and D[i] < 0):
+                add("flushbase", side, i, ext - side * C[i] * 0.0002)
+        # --- retest of the session high (short) / low (long)
+        if i >= RT_GAP + 2:
+            for side in (-1, 1):
+                a = (hiix if side < 0 else loix)[i - RT_GAP]
+                ext = H[a] if side < 0 else L[a]
+                win = range(max(a + RT_GAP, i - 5), i)
+                if not win:
+                    continue
+                r = max(win, key=lambda q: H[q]) if side < 0 else min(win, key=lambda q: L[q])
+                if side < 0:
+                    ok = (H[r] >= ext * (1 - RT_NEAR) and max(H[a + 1:i + 1]) <= ext * (1 + RT_OVER)
+                          and min(L[a + 1:r]) <= ext * (1 - RT_PULL) and C[i] < L[i - 1] and D[i] < 0)
+                else:
+                    ok = (L[r] <= ext * (1 + RT_NEAR) and min(L[a + 1:i + 1]) >= ext * (1 - RT_OVER)
+                          and max(H[a + 1:r]) >= ext * (1 + RT_PULL) and C[i] > H[i - 1] and D[i] > 0)
+                if ok:
+                    beyond = (cvd[r] >= cvd[a]) if side < 0 else (cvd[r] <= cvd[a])
+                    stp = (max(H[a], H[r]) + C[i] * 0.0002) if side < 0 else (min(L[a], L[r]) - C[i] * 0.0002)
+                    add("retest_abs" if beyond else "retest_div", side, i, stp)
         # --- level hold, then breakout (both sides): volume 1.5x the last 20 minutes, CVD with the move
         if i >= 20:
             avg20 = sum(Vo[i - 20:i]) / 20

@@ -300,7 +300,9 @@ class Scanner:
             self.state["alerts"].append(a)
             setup = {"pullback": "Pullback to VWAP + CVD turn", "orb": "Opening-range breakout + CVD",
                      "absorption": "Absorption at a new extreme",
-                     "levelbreak": f"Level held, then breakout ({a.get('level', 'level')})"}[a["setup"]]
+                     "levelbreak": f"Level held, then breakout ({a.get('level', 'level')})",
+                     "flushbase": "Flush, base, then breakout", "retest_abs": "Retest of the high/low, CVD absorbed",
+                     "retest_div": "Retest of the high/low, CVD divergence"}[a["setup"]]
             if a["tier"] == "A" or PUSH_ALL:
                 w, st_ = round(a["pos"] * WIN_PCT), round(a["pos"] * STOP_PCT)
                 head = ("BOTH POSITIONS BUSY - " if a["tier"] == "A" and not a.get("taken") else "") + \
@@ -478,7 +480,7 @@ def replay(d: str) -> Scanner:
     cache = V.load_cache()
     for s in BASKET:
         dl = cache.get(f"{s}|{d}")
-        if dl is None:
+        if dl is None or min(dl, default=999) >= 690:          # no morning CVD cached (late window only)
             try:
                 dl = V.day_cvd(s, d, "11:30", "09:30")
             except Exception as e:                                   # noqa: BLE001
