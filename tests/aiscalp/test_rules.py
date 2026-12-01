@@ -73,3 +73,16 @@ late = {"side": 1, "entry": 100.0, "stop": 99.5, "at": 700}
 r = A.simulate(late, [(700 + k, 100, 100.1, 99.9, 100, 1, 100) for k in range(30)], "2", 45)
 assert r["min"] == A.HARD - 700, "hard close at 11:45 New York"
 print("ai_scalp rules: all checks passed")
+
+# ---- the dollar rule: $10,000 position, +$50 (0.5%) = win, -$100 (1%) = loss, first touch decides
+s = {"side": 1, "entry": 100.0, "stop": 99.5, "at": 600}
+r = A.simulate_usd(s, [(600, 100, 100.3, 99.8, 100.2, 1, 100), (601, 100.2, 100.55, 100.1, 100.4, 1, 100)])
+assert r["why"] == "target" and r["usd"] == 50.0, r
+r = A.simulate_usd(s, [(600, 100, 100.6, 98.9, 100, 1, 100)])
+assert r["why"] == "stop" and r["usd"] == -100.0, "both touched in one minute: stop first"
+sh = {"side": -1, "entry": 100.0, "stop": 100.5, "at": 600}
+r = A.simulate_usd(sh, [(600, 100, 100.1, 99.45, 99.6, 1, 100)])
+assert r["why"] == "target" and r["usd"] == 50.0, "short wins when price falls 0.5%"
+r = A.simulate_usd(sh, [(600 + k, 100, 100.2, 99.9, 100.1, 1, 100) for k in range(400)])
+assert r["why"] == "time" and r["usd"] == 0 and r["min"] == 355, "neither touched: out at 15:55"
+print("ai_scalp dollar rule: all checks passed")

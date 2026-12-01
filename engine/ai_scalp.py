@@ -27,7 +27,8 @@ Setups (signal on a 1-minute close, entry at that close, 09:36-11:15 New York)
               entry when one of the next 3 bars closes above that bar's high with net buying.
               Stop under the new low. SHORT = mirror at a new high.
   Max 2 signals per setup, side, stock and day, at least 15 minutes apart. Risk must be 0.10%-1.0% of price.
-Exits  target 1R / 1.5R / 2R, time stop 10 / 20 / 45 minutes, hard close 11:45. 1-minute bars; stop first if a
+Exits  DEFAULT (Giacomo, 1 Dec 2026): $2,000 x 5 leverage; +$50 at any moment = win, -$100 = loss, else 15:55.
+       Older grid kept: target 1R / 1.5R / 2R, time stop 10 / 20 / 45 minutes, hard close 11:45. 1-minute bars; stop first if a
        bar hits both (cautious); a gap through a level fills at the bar's open.
 Costs  none, as Giacomo asked (added once the broker is chosen). Because scalps are small, the report also
        shows the break-even cost: the round-trip cost (fees + spread + slippage, in basis points) that would
@@ -70,7 +71,15 @@ HARD = 705                                                   # 11:45 New York
 FIRST, LAST = 575, 675                                       # signal bars 09:35..11:15 (entry at their close)
 MIN_RISK, MAX_RISK = 0.001, 0.01
 GAP_MIN = 15
-DEFAULT = "1.5|20"
+DEFAULT = "usd"
+# Giacomo's rule (1 Dec 2026): $2,000 account, 5x leverage = $10,000 position. A trade is a WIN as soon as it is
+# $50 in profit at any moment, a LOSS as soon as it is $100 down; if neither happens it closes at 15:55.
+ACCOUNT = float(os.environ.get("ACCOUNT_USD", "2000"))
+LEVERAGE = float(os.environ.get("LEVERAGE", "5"))
+WIN_USD = float(os.environ.get("WIN_USD", "50"))
+STOP_USD = float(os.environ.get("STOP_USD", "100"))
+SIZE = ACCOUNT * LEVERAGE
+EOD = 955
 
 
 # ===================================================================== per-minute series
@@ -106,14 +115,15 @@ def signals(bb, delta):
         e = C[i]
         risk = abs(e - stop) / e
         key = (setup, side)
-        if not (MIN_RISK <= risk <= MAX_RISK) or count[key] >= 2:
+        if count[key] >= 2:
             return
         if key in last and M[i] - last[key] < GAP_MIN:
             return
         count[key] += 1
         last[key] = M[i]
         out.append({"setup": setup, "side": side, "at": M[i] + 1, "entry": e, "stop": stop,
-                    "stretch": round((e / vwap[i] - 1) * 100, 3), **(extra or {})})
+                    "stretch": round((e / vwap[i] - 1) * 100, 3), "r_ok": MIN_RISK <= risk <= MAX_RISK,
+                    **(extra or {})})
 
     lo_i = hi_i = 0                                   # index of the running session low / high
     pend = []                                         # absorption bars waiting for their trigger
@@ -169,6 +179,35 @@ def signals(bb, delta):
             if hot and C[i] < orl <= C[i - 1] and cvd[i] < 0 and cvd[i] <= prev_min:
                 add("orb", -1, i, max(H[i], H[i - 1]) + tick)
     return out
+
+
+def simulate_usd(sig, bb, win_usd=None, stop_usd=None, end=EOD):
+    """The dollar rule: +WIN_USD at any moment = win, -STOP_USD = loss (stop first if one bar hits both;
+    a gap through the stop fills at the open, so a loss can be bigger than STOP_USD). Else out at 15:55."""
+    e, side = sig["entry"], sig["side"]
+    up = (win_usd or WIN_USD) / SIZE
+    dn = (stop_usd or STOP_USD) / SIZE
+    tgt, s = e * (1 + side * up), e * (1 - side * dn)
+    out, why, mins = None, "time", 0
+    for m, o, h, l, c, v, vw in bb:
+        if m < sig["at"]:
+            continue
+        if m >= end:
+            out, mins = o, m - sig["at"]
+            break
+        mins = m - sig["at"] + 1
+        if (l <= s) if side > 0 else (h >= s):
+            out, why = (o if ((o < s) if side > 0 else (o > s)) else s), "stop"
+            break
+        if (h >= tgt) if side > 0 else (l <= tgt):
+            out, why = (o if ((o > tgt) if side > 0 else (o < tgt)) else tgt), "target"
+            break
+        out = c
+    if out is None:
+        return None
+    pct = side * (out / e - 1)
+    return {"r": round(pct / dn, 3), "pct": round(pct * 100, 4), "usd": round(pct * SIZE, 2), "why": why,
+            "min": mins}
 
 
 def simulate(sig, bb, tp: str, hold: int):
@@ -235,20 +274,40 @@ def pick(rows, key):
     return [{"d": r["d"], **r["res"][key]} for r in rows if key in r["res"]]
 
 
+def ust(rows):
+    """Stats under the dollar rule: rows carry usd / why from simulate_usd."""
+    if not rows:
+        return {"n": 0}
+    n = len(rows)
+    usd = [r["usd"] for r in rows]
+    mean = sum(usd) / n
+    sd = (sum((x - mean) ** 2 for x in usd) / max(1, n - 1)) ** 0.5
+    w = sum(r["why"] == "target" for r in rows)
+    lo = sum(r["why"] == "stop" for r in rows)
+    gw = sum(x for x in usd if x > 0)
+    gl = -sum(x for x in usd if x < 0)
+    return {"n": n, "win": round(100 * w / n, 1), "loss": round(100 * lo / n, 1),
+            "open": round(100 * (n - w - lo) / n, 1), "avg_usd": round(mean, 2), "total_usd": round(sum(usd), 0),
+            "pf": round(gw / gl, 2) if gl else None, "t": round(mean / (sd / n ** 0.5), 2) if sd else None,
+            "avg_min": round(sum(r["min"] for r in rows) / n, 1)}
+
+
 def build_report(trades, days, split, title):
     IS = [t for t in trades if t["d"] < split]
     OS = [t for t in trades if t["d"] >= split]
-    keys = [f"{tp}|{h}" for tp in TPS for h in HOLDS]
-    grid = {}
+    need = 100 * STOP_USD / (WIN_USD + STOP_USD)
+    grid, rgrid = {}, {}
+    rkeys = [f"{tp}|{h}" for tp in TPS for h in HOLDS]
     for setup in SETUPS:
         for side in ("both", "long", "short"):
             for fname, f in FILTERS.items():
                 sel = lambda rows: [t for t in rows if t["setup"] == setup and f(t)  # noqa: E731
                                     and (side == "both" or t["side"] == (1 if side == "long" else -1))]
                 a, b = sel(IS), sel(OS)
-                for k in keys:
-                    grid[f"{setup}|{side}|{fname}|{k}"] = {"is": st(pick(a, k)), "oos": st(pick(b, k))}
-    # best in-sample cell per setup (at least 60 trades), then how it did out of sample
+                grid[f"{setup}|{side}|{fname}"] = {"is": ust(pick(a, "usd")), "oos": ust(pick(b, "usd")),
+                                                   "all": ust(pick(a + b, "usd"))}
+                for k in rkeys:
+                    rgrid[f"{setup}|{side}|{fname}|{k}"] = {"is": st(pick(a, k)), "oos": st(pick(b, k))}
     best = {}
     for setup in SETUPS:
         cands = [(k, v) for k, v in grid.items() if k.startswith(setup + "|")
@@ -257,45 +316,67 @@ def build_report(trades, days, split, title):
             k, v = max(cands, key=lambda kv: kv[1]["is"]["t"])
             best[setup] = {"cell": k, **v}
     L = [f"# AI scalping - 1-minute VWAP + CVD + volume ({title})", "",
-         f"Basket: {len(BASKET)} AI stocks. Sessions {days[0]} to {days[-1]}; in-sample before {split}, "
-         f"out-of-sample from {split}. No costs (your setting). **Break-even** = round-trip cost in basis points "
-         "(fees + spread + slippage) that would wipe out the average trade; liquid AI names usually cost "
-         "1-4 bps round trip in spread alone, more on fast moves.", "",
-         f"## Default exit ({DEFAULT.replace('|', 'R target, ')} min time stop), every setup x filter", "",
-         "| Setup | Filter | IS trades | IS win % | IS avg % | IS PF | IS t | OOS trades | OOS win % | OOS avg % "
-         "| OOS PF | OOS t | OOS break-even bps |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+         f"**Rule:** ${ACCOUNT:,.0f} account x {LEVERAGE:g} leverage = ${SIZE:,.0f} a trade. WIN as soon as the trade is "
+         f"+${WIN_USD:g} (price {100 * WIN_USD / SIZE:.2f}% your way) at any moment; LOSS as soon as it is "
+         f"-${STOP_USD:g} ({100 * STOP_USD / SIZE:.2f}% against). Stop first if one minute touches both. Neither by "
+         f"15:55 = closed at the market (\"open\" column). No costs (your setting).", "",
+         f"**Break-even win rate: {need:.1f}%.** Winning ${WIN_USD:g} and losing ${STOP_USD:g} means you need to win "
+         f"{need:.0f} trades in 100 just to stay flat.", "",
+         f"Basket: {len(BASKET)} AI stocks, sessions {days[0]} to {days[-1]}. In-sample before {split}, "
+         f"out-of-sample (unseen) from {split}.", "",
+         "## Every setup x filter (both sides)", "",
+         "| Setup | Filter | Trades | Win % | Loss % | Open % | Avg $ | Total $ | IS win % | IS avg $ "
+         "| OOS trades | OOS win % | OOS avg $ | OOS total $ |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for setup in SETUPS:
-        for fname in FILTERS:
-            g = grid[f"{setup}|both|{fname}|{DEFAULT}"]
-            a, b = g["is"], g["oos"]
-            L.append(f"| {setup} | {fname} | {a['n']} | {a.get('win', '-')} | {a.get('avg_pct', '-')} | "
-                     f"{a.get('pf', '-')} | {a.get('t', '-')} | {b['n']} | {b.get('win', '-')} | "
-                     f"{b.get('avg_pct', '-')} | {b.get('pf', '-')} | {b.get('t', '-')} | "
-                     f"{b.get('breakeven_bps', '-')} |")
-    L += ["", "## Best in-sample setting per setup, and what it did afterwards", "",
-          "| Setup | Cell (side / filter / target R / time stop) | IS trades | IS avg % | IS t | OOS trades "
-          "| OOS win % | OOS avg % | OOS PF | OOS t | OOS break-even bps |",
-          "|---|---|---|---|---|---|---|---|---|---|---|"]
+        for side in ("both", "long", "short"):
+            for fname in FILTERS:
+                if side != "both" and fname not in ("all", "mkt"):
+                    continue
+                g = grid[f"{setup}|{side}|{fname}"]
+                x, a, b = g["all"], g["is"], g["oos"]
+                if not x["n"]:
+                    continue
+                name = setup if side == "both" else f"{setup} ({side})"
+                L.append(f"| {name} | {fname} | {x['n']} | {x['win']} | {x['loss']} | {x['open']} | "
+                         f"{x['avg_usd']} | {x['total_usd']:,.0f} | {a.get('win', '-')} | {a.get('avg_usd', '-')} | "
+                         f"{b['n']} | {b.get('win', '-')} | {b.get('avg_usd', '-')} | "
+                         f"{b.get('total_usd', 0):,.0f} |")
+    L += ["", "## Best in-sample cell per setup, then the unseen months", "",
+          "| Setup | Side / filter | IS trades | IS win % | IS avg $ | OOS trades | OOS win % | OOS avg $ | OOS total $ |",
+          "|---|---|---|---|---|---|---|---|---|"]
     for setup, v in best.items():
         a, b = v["is"], v["oos"]
-        L.append(f"| {setup} | {v['cell'].split('|', 1)[1]} | {a['n']} | {a['avg_pct']} | {a['t']} | {b['n']} | "
-                 f"{b.get('win', '-')} | {b.get('avg_pct', '-')} | {b.get('pf', '-')} | {b.get('t', '-')} | "
-                 f"{b.get('breakeven_bps', '-')} |")
-    # per stock, default exit, all sessions
-    L += ["", f"## Per stock (all sessions, every setup, {DEFAULT})", "", "| Stock | Trades | Win % | Avg % | t |",
-          "|---|---|---|---|---|"]
+        L.append(f"| {setup} | {v['cell'].split('|', 1)[1]} | {a['n']} | {a['win']} | {a['avg_usd']} | {b['n']} | "
+                 f"{b.get('win', '-')} | {b.get('avg_usd', '-')} | {b.get('total_usd', 0):,.0f} |")
     per = defaultdict(list)
     for t in trades:
-        if DEFAULT in t["res"]:
-            per[t["s"]].append({"d": t["d"], **t["res"][DEFAULT]})
-    for s, rows in sorted(per.items(), key=lambda kv: -V.stats(kv[1])["avg_pct"]):
-        x = V.stats(rows)
-        L.append(f"| {s} | {x['n']} | {x['win']} | {x['avg_pct']} | {x['t']} |")
+        if "usd" in t["res"]:
+            per[t["s"]].append({"d": t["d"], **t["res"]["usd"]})
+    L += ["", "## Per stock (every setup, all sessions)", "", "| Stock | Trades | Win % | Loss % | Avg $ | Total $ |",
+          "|---|---|---|---|---|---|"]
+    for s_, rows in sorted(per.items(), key=lambda kv: -ust(kv[1])["avg_usd"]):
+        x = ust(rows)
+        L.append(f"| {s_} | {x['n']} | {x['win']} | {x['loss']} | {x['avg_usd']} | {x['total_usd']:,.0f} |")
+    mon = defaultdict(list)
+    for t in trades:
+        if "usd" in t["res"]:
+            mon[(t["d"][:7], t["setup"])].append({"d": t["d"], **t["res"]["usd"]})
+    L += ["", "## By month (all filters off)", "", "| Month | " + " | ".join(f"{s_} win % / total $" for s_ in SETUPS)
+          + " |", "|---|" + "---|" * len(SETUPS)]
+    for mo in sorted({k[0] for k in mon}):
+        cells = []
+        for s_ in SETUPS:
+            x = ust(mon.get((mo, s_), []))
+            cells.append(f"{x.get('win', '-')} / {x.get('total_usd', 0):,.0f}" if x["n"] else "-")
+        L.append(f"| {mo} | " + " | ".join(cells) + " |")
     L += ["", "Filters: mkt = QQQ on the trade's side of its VWAP; semis = same for SMH; inplay = first-5-minute "
           "volume >= 1.5x its 20-session average or a 2%+ gap; top3 = one of the day's 3 basket stocks with the "
-          "highest first-5-minute relative volume.", "Full grid (every side, filter, target, time stop) in "
-          "backtest.json; every trade in trades.json.gz."]
-    return {"grid": grid, "best": best, "split": split, "sessions": [days[0], days[-1]]}, "\n".join(L) + "\n"
+          "highest first-5-minute relative volume. A gap through the stop fills at the open, so a few losses are "
+          "bigger than the stop. Every trade in trades.json.gz; the older R-multiple grid is in backtest.json (\"r_grid\")."]
+    return {"grid": grid, "r_grid": rgrid, "best": best, "split": split, "sessions": [days[0], days[-1]],
+            "rule": {"account": ACCOUNT, "leverage": LEVERAGE, "win_usd": WIN_USD, "stop_usd": STOP_USD}}, \
+        "\n".join(L) + "\n"
 
 
 # ===================================================================== main
@@ -358,7 +439,10 @@ def main() -> None:
                        "rvol": round(rvol, 2) if rvol else None, "gap": round(gap * 100, 2) if gap else None,
                        "inplay": bool((rvol and rvol >= 1.5) or (gap and abs(gap) >= 0.02)),
                        "top3": s in top3, "mkt": al("QQQ"), "semi": al("SMH"), "res": {}}
-                for tp in TPS:
+                r = simulate_usd(sig, bb)
+                if r:
+                    row["res"]["usd"] = r
+                for tp in (TPS if sig["r_ok"] else []):
                     for hd in HOLDS:
                         r = simulate(sig, bb, tp, hd)
                         if r:
@@ -367,7 +451,7 @@ def main() -> None:
                     trades.append(row)
         print(f"  {d}: +{len(trades) - n0} signals, {len(trades)} total ({time.time() - t0:.0f}s)", flush=True)
     live_days = sorted({t["d"] for t in trades}) or [win]
-    all_days = [d for d in days if d >= win]
+    all_days = sorted({t["d"] for t in trades}) or [d for d in days if d >= win]
     split = all_days[len(all_days) * 2 // 3] if len(all_days) >= 3 else all_days[-1]
     js, md = build_report(trades, all_days, split, "demo, synthetic data" if a.demo else
                           f"{all_days[0]} to {all_days[-1]}")
