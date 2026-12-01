@@ -678,6 +678,7 @@ def main() -> None:
                                  else side_of[ix][sig["at"]] == (sig["side"] > 0))
                 row = {"s": s, "d": d, "setup": sig["setup"], "side": sig["side"], "at": sig["at"],
                        "entry": round(sig["entry"], 4), "stop": round(sig["stop"], 4), "stretch": sig["stretch"],
+                       "level": sig.get("level"),
                        "rvol": round(rvol, 2) if rvol else None, "gap": round(gap * 100, 2) if gap else None,
                        "inplay": bool((rvol and rvol >= 1.5) or (gap and abs(gap) >= 0.02)),
                        "top3": s in top3, "mkt": al("QQQ"), "semi": al("SMH"), "res": {}}
