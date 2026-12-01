@@ -167,13 +167,13 @@ def write_bars(d: str, bars: dict[str, list[tuple]]) -> None:
     f.write_text(json.dumps(old, separators=(",", ":")))
 
 
-def notify(title: str, msg: str, tags: str, urgent: bool) -> None:
+def notify(title: str, msg: str, tags: str, urgent: bool, quiet: bool = False) -> None:
     prefix = os.environ.get("NTFY_PREFIX", "").strip()
     if not prefix or os.environ.get("NO_PUSH"):
         print(f"  (no phone push) {title}: {msg}", flush=True)
         return
     req = urllib.request.Request(f"https://ntfy.sh/{prefix}-scalp", data=msg.encode(), method="POST",
-                                 headers={"Title": title, "Tags": tags, "Priority": "5" if urgent else "3",
+                                 headers={"Title": title, "Tags": tags, "Priority": "5" if urgent else "2" if quiet else "3",
                                           "Click": SITE + "scalp.html"})
     try:
         urllib.request.urlopen(req, timeout=10).read()
@@ -185,13 +185,24 @@ def best_time(setup: str, at: int) -> bool:
     """The times that carried the tier-A profit in the backtest (found on the same data: being checked live).
     Pullback shorts 10:00-11:00 New York; VWAP breakout longs any time but 10:00-10:30."""
     m = at - 1
-    return 600 <= m < 660 if setup == "pullback" else not 600 <= m < 630
+    if setup == "pullback":
+        return 600 <= m < 660
+    if setup == "levelbreak":
+        return not 600 <= m < 630
+    return None                                   # no time rule tested for the other setups
 
 
 def tier_a(sig: dict, top3: bool) -> bool:
     """The backtest cells that made money in both halves (research/ai_scalp/report.md, 1 Dec 2026)."""
     return ((sig["setup"] == "pullback" and sig["side"] < 0 and top3)
-            or (sig["setup"] == "levelbreak" and sig["side"] > 0 and sig.get("level") == "VWAP"))
+            or (sig["setup"] == "levelbreak" and sig["side"] > 0 and sig.get("level") == "VWAP")
+            # 2 Dec 2026: flush to a new extreme, a tight base, CVD kept pushing into it while price held (absorbed);
+            # both sides; 649 trades, 70.0% wins, +$2.62 at $5,000, positive in both halves
+            or (sig["setup"] == "flushbase" and sig.get("cvd_rel") is not None and sig["cvd_rel"] <= -0.02))
+
+
+WATCH_SETUPS = {"flushbase", "cvdbase", "retest_abs", "retest_div"}   # Giacomo's chart patterns without a tested edge
+WATCH_PUSH = os.environ.get("WATCH_PUSH", "0") == "1"     # off: as rules they fire ~100 times a day (2 Dec 2026)
 
 
 # ===================================================================== the scanner (stream or replay)
@@ -221,6 +232,11 @@ class Scanner:
                                "once; an alert that comes while both are in use is marked 'both positions busy' and left out "
                                "of the paper record. * = best time: pullback shorts 10:00-11:00 New York, VWAP longs any time "
                                "but 10:00-10:30 (found on the backtest data, being checked live). "
+                               "Since 2 Dec also tier A: flush to a new high/low, a tight base, CVD kept pushing into it "
+                               "while price held (absorbed), then the break back the other way (70% wins, +$2.6 at $5,000). "
+                               "WATCH (page only, tagged in tier B): your chart patterns without a tested edge - flush and "
+                               "base, flat base with CVD building, retest of the high/low; as rules they fire ~100 times a "
+                               "day, so they are not pushed. "
                                "Tier B = everything else (no edge in the backtest), on this page only."}
         self.pool = ThreadPoolExecutor(max_workers=16)
         self._pushing = threading.Lock()
@@ -269,6 +285,7 @@ class Scanner:
                      "target": round(e * (1 + side * WIN_PCT), 2),
                      "stop": round(e * (1 - side * STOP_PCT), 2),
                      "pos": POSITION, "best_time": best_time(sig["setup"], m + 1) if tier == "A" else None,
+                     "watch": tier == "B" and sig["setup"] in WATCH_SETUPS, "cvd_rel": sig.get("cvd_rel"),
                      "structure_stop": round(sig["stop"], 2), "vwap_pct": sig["stretch"], "level": sig.get("level"),
                      "rvol": round(self.rvol[s], 2) if s in self.rvol else None, "top3": s in self.top3,
                      "detected": None, "result": "open", "usd": None}
@@ -304,17 +321,17 @@ class Scanner:
                      "flushbase": "Flush, base, then breakout", "retest_abs": "Retest of the high/low, CVD absorbed",
                      "retest_div": "Retest of the high/low, CVD divergence",
                      "cvdbase": "Flat base with CVD building, then breakout"}[a["setup"]]
-            if a["tier"] == "A" or PUSH_ALL:
+            if a["tier"] == "A" or PUSH_ALL or (a.get("watch") and WATCH_PUSH):
                 w, st_ = round(a["pos"] * WIN_PCT), round(a["pos"] * STOP_PCT)
                 head = ("BOTH POSITIONS BUSY - " if a["tier"] == "A" and not a.get("taken") else "") + \
-                       ("* " if a.get("best_time") else "")
+                       ("WATCH (no tested edge) - " if a.get("watch") else "") + ("* " if a.get("best_time") else "")
                 notify(f"{head}{a['side']} {a['s']} {a['entry']}  ({a['time']} NY)",
-                       f"{setup}{(' - TOP-3 SHORT (tested)' if a['setup'] == 'pullback' else ' - VWAP BREAKOUT LONG (tested)') if a['tier'] == 'A' else ' (tier B: no edge in the test)'}"
+                       f"{setup}{({'pullback': ' - TOP-3 SHORT (tested)', 'levelbreak': ' - VWAP BREAKOUT LONG (tested)', 'flushbase': ' - SELLERS ABSORBED (tested)' if a['side'] == 'LONG' else ' - BUYERS ABSORBED (tested)'}.get(a['setup'], '')) if a['tier'] == 'A' else ' (no edge in the test: your call)'}"
                        f"{' - best time' if a.get('best_time') else ''}."
                        f" ${a['pos']:,.0f} position: win +${w} at {a['target']}, stop -${st_} at {a['stop']}. Structure stop {a['structure_stop']}."
                        f" {a['vwap_pct']:+.2f}% from VWAP. Rel. volume {a['rvol']}x.",
                        "chart_with_downwards_trend" if a["side"] == "SHORT" else "chart_with_upwards_trend",
-                       a["tier"] == "A")
+                       a["tier"] == "A", quiet=a.get("watch", False))
             print(f"  {hm(m + 1)} {a['tier']} {a['side']} {a['s']} {a['setup']} at {a['entry']}"
                   + (f" (+{a['detected']}s)" if a["detected"] is not None else ""), flush=True)
 

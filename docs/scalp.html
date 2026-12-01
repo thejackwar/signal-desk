@@ -44,7 +44,7 @@ button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:
 <body>
 <div class="wrap">
     <h1>AI scalp alerts</h1>
-  <p class="sub">32 AI stocks streamed live (every trade and quote) from the 09:30 open; entries 09:35–11:30 New York (15:35–17:30 in Italy). Rules are checked a fraction of a second after each 1-minute candle closes. <b>Tier A</b> (phone) = the two setups that held up in the backtest: pullback SHORT on one of the day's 3 highest-relative-volume stocks, and VWAP held 3+ times then broken UP (long). Plan: $2,000 × 5 split into <b>2 positions of $5,000</b>, so two trades can run at once; each wins +$25 (0.5%) or stops −$50 (1%). <b>★</b> = best time (pullback shorts 10:00–11:00 New York, VWAP longs except 10:00–10:30).</p>
+  <p class="sub">32 AI stocks streamed live (every trade and quote) from the 09:30 open; entries 09:35–11:30 New York (15:35–17:30 in Italy). Rules are checked a fraction of a second after each 1-minute candle closes. <b>Tier A</b> (phone) = the setups that held up in the backtest: pullback SHORT on one of the day's 3 highest-relative-volume stocks, VWAP held 3+ times then broken UP (long), and a flush to a new high/low where CVD kept pushing but price held (absorbed), then the break back. Tier B tagged <b>WATCH</b> = your chart patterns (flush and base, flat base with CVD building, retest of a high/low) without a tested edge: page only, your call. Plan: $2,000 × 5 split into <b>2 positions of $5,000</b>, so two trades can run at once; each wins +$25 (0.5%) or stops −$50 (1%). <b>★</b> = best time (pullback shorts 10:00–11:00 New York, VWAP longs except 10:00–10:30).</p>
   <div class="status"><span id="st"><span class="dot"></span>Loading…</span><span id="upd"></span><span id="feed" class="tag">live channel: off</span></div>
   <div id="openbar" class="card" style="display:none;border-color:var(--acc)"></div>
   <div id="top3"></div>
@@ -80,7 +80,7 @@ function card(x) {
   return `<div class="card ${esc(x.tier)} go" data-href="${esc(chartUrl(x))}" title="Open on the chart">
     <div class="top"><span class="side ${esc(x.side)}">${esc(x.side)}</span><span class="sym"><a href="${esc(chartUrl(x))}">${esc(x.s)}</a></span>
       <span class="time">${esc(x.time)} New York</span><span class="tag ${esc(x.tier)}">tier ${esc(x.tier)}</span><span class="tag">${esc(SETUP[x.setup] || x.setup)}</span>
-      ${x.best_time ? '<span class="tag A">★ best time</span>' : ""}${x.tier === "A" && x.taken === false ? '<span class="tag">both positions busy: not in the record</span>' : ""}
+      ${x.best_time ? '<span class="tag A">★ best time</span>' : ""}${x.watch ? '<span class="tag">WATCH: your pattern, no tested edge</span>' : ""}${x.tier === "A" && x.taken === false ? '<span class="tag">both positions busy: not in the record</span>' : ""}
       ${x.detected != null ? `<span class="tag">sent ${esc(x.detected)}s after the close</span>` : ""}</div>
     <div class="grid">
       <div><div class="k">Entry</div><div class="v">${esc(x.entry)}</div></div>
@@ -159,6 +159,9 @@ async function record() {
   const days = new Set(A.map(x => x.date)).size;
   el("rec").innerHTML = row("All taken", A) + row("★ Best time", A.filter(x => x.best_time)) + row("Other times", A.filter(x => x.best_time === false))
     + `<div><div class="k">Days</div><div class="v">${days}</div></div><div><div class="k">Needed</div><div class="v">66.7% wins</div></div>`
+    + (() => { const W = h.filter(x => x.watch && x.usd != null); if (!W.length) return "";
+        const w = W.filter(x => x.usd > 0).length, tot = W.reduce((s, x) => s + x.usd, 0);
+        return `<div><div class="k">WATCH alerts (not in the totals)</div><div class="v">${W.length} · ${(100 * w / W.length).toFixed(1)}% · ${usd(tot)}</div></div>`; })()
     + (edge ? `<div><div class="k">Edge check (last ${edge.n})</div><div class="v" style="color:${edge.status === "warning" ? "var(--dn)" : edge.status === "ok" ? "var(--up)" : "inherit"}">${edge.status === "too few" ? `waiting (${edge.n}/30 trades)` : `${edge.win}% · ${edge.status === "ok" ? "OK" : "WARNING"}`}</div></div>` : "");
 }
 // ---- instant channel (ntfy), sound and notification
