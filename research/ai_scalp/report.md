@@ -74,7 +74,7 @@ Win = closed in profit. Held % = trades that reached +$50 and looked promising, 
 | pullback short top3 | run: candles+room, floor +$50 | 228 | 69.7 | 49.9 | 5.6 | 1,277 | 54.4 | 48.5 | 7.32 | 578 |
 | pullback short top3 | run: candles+room, floor +$25 | 228 | 69.7 | 49.0 | 4.91 | 1,120 | 54.4 | 47.3 | 4.71 | 372 |
 
-How held trades ended: run: candles+CVD+room, floor +$50: floor 2330, level 210, momentum 152, time 3; run: candles+CVD+room, floor +$25: floor 917, level 455, momentum 1319, time 4; run: candles+room, floor +$50: floor 2929, level 272, momentum 188, time 3; run: candles+room, floor +$25: floor 1216, level 583, momentum 1589, time 4
+How held trades ended: run: candles+room, floor +$50: floor 2929, level 272, momentum 188, time 3; run: candles+room, floor +$25: floor 1216, level 583, momentum 1589, time 4; run: candles+CVD+room, floor +$50: floor 2330, level 210, momentum 152, time 3; run: candles+CVD+room, floor +$25: floor 917, level 455, momentum 1319, time 4
 
 ## Focus: pullback shorts on the top-3 stocks (entries 09:30-11:30 New York)
 
