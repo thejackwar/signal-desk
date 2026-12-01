@@ -166,6 +166,9 @@ const LP_ID = PAT_ID ? null : Q.get("lp");
 // Strategy trade view: chart.html?st=<Lab strategy>&m=<market>&t=<ticker>&side=1|-1&d0=&d1=&p0=&p1=&why=&r=&n=<name>#TICKER/D draws one
 // trade from Strategy Trades (trades.html, the Strategy Lab's rules on lab.json): entry, exit and the result, as editable drawings.
 const ST_ID = PAT_ID || LP_ID ? null : Q.get("st");
+// Scalp alert view: chart.html?sc=<YYYY-MM-DD>&t=<TICKER>&at=<entry minute, NY>&side=1|-1#TICKER/1m draws one alert from the
+// AI scalp scanner (docs/scalp.html) on 1-minute candles: entry, the +$50 win and -$100 stop prices, and what it did
+const SC_D = PAT_ID || LP_ID || ST_ID ? null : Q.get("sc");
 const SIG_ID = Q.get("sig"), EMBED = Q.get("embed") === "1", SIG_M = ["stocks", "crypto", "commodities"].includes(Q.get("m")) ? Q.get("m") : "stocks";
 const SIG_BASE = SIG_M === "crypto" ? "data/crypto/" : SIG_M === "commodities" ? "data/commodities/" : Q.get("u") === "sp500" ? "data/sp500/" : "data/";
 let SIG = null;                  // {a: the alert, chart: its chart file, trade: its paper trade, strat: the strategy text}
@@ -319,6 +322,12 @@ async function load(sym) {
       try { await labBack(d, SIG.a.ticker); } catch (e) { console.warn("lab history", e); }
       if (id !== loadId) return;
     }
+    if (SIG?.pat?.sc && SIG.pat.bars.length && sym === SIG.a.ticker) {   // a scalp alert: that morning's 1-minute bars (saved by the scanner)
+      if (SIG.pat.today && can1m(DATA)) { try { await load1m(DATA); } catch {} if (id !== loadId) return; }
+      const m = new Map((DATA.frames["1m"] || []).map(b => [b.time, b]));
+      for (const b of SIG.pat.bars) if (!m.has(b.time)) m.set(b.time, b);
+      DATA.frames["1m"] = [...m.values()].sort((x, y) => x.time - y.time);
+    }
     if (S.tf === "1m" && can1m(DATA)) { try { await load1m(DATA); } catch {} if (id !== loadId) return; }
     if (!DATA.frames[S.tf]?.length) S.tf = "D";
     $("status").textContent = "";
@@ -362,7 +371,7 @@ function writeHash() {
 
 // ------------------------------------------------------------------ picker UI
 function availability(d, c) {
-  if (d.id === "tlv" && (!SIG?.pat || SIG.pat.st || SIG.pat.lv)) return "Only on a pattern trade's chart (open one from Chart Patterns).";
+  if (d.id === "tlv" && (!SIG?.pat || SIG.pat.st || SIG.pat.lv || SIG.pat.sc)) return "Only on a pattern trade's chart (open one from Chart Patterns).";
   if (d.intra && STEP[S.tf] >= 86400) return d.flow || d.id === "vprof" || d.id === "dlines" ? "Intraday charts only (1 min to 4 hours)." : "Intraday charts only (VWAP restarts every day).";
   if (d.flow && DATA && !flowSource()) return DATA.kind === "stock" ? "Needs the live data server (it didn't answer)." : DATA.kind === "crypto" ? "Needs Binance data, and this coin isn't on Binance." : "Stocks and crypto only: it needs every trade with its buyer or seller side.";
   if (d.vol && c && !L.hasVolume(c)) return DATA?.kind === "commodity" ? "No volume data for commodities yet." : "No volume data for this chart yet.";
@@ -371,7 +380,7 @@ function availability(d, c) {
 
 function drawPicker() {
   const c = DATA?.frames[S.tf];
-  $("groups").innerHTML = GROUPS.map(g => `<div class="grp"><em>${g}</em><div class="chips">${DEFS.filter(d => d.grp === g && (d.id !== "tlv" || (SIG?.pat && !SIG.pat.st && !SIG.pat.lv))).map(d => {
+  $("groups").innerHTML = GROUPS.map(g => `<div class="grp"><em>${g}</em><div class="chips">${DEFS.filter(d => d.grp === g && (d.id !== "tlv" || (SIG?.pat && !SIG.pat.st && !SIG.pat.lv && !SIG.pat.sc))).map(d => {
     const on = S.on.includes(d.id), why = availability(d, c), p = params(d.id);
     const cls = `chip${on && !why ? " on" : ""}${why ? " off" : ""}`;
     return `<span class="${cls}" style="--c:${d.c}"><button type="button" data-id="${d.id}" ${why ? `title="${esc(why)}"` : `title="${esc(d.info)}"`} aria-pressed="${on}"><i></i>${esc(d.name(p))}</button>${on && !why && d.p.length ? `<button type="button" class="gear" data-gear="${d.id}" aria-label="Settings for ${esc(d.name(p))}">⚙</button>` : ""}</span>`;
@@ -1725,6 +1734,7 @@ function liveStop() { LIVE?.stop(); LIVE = null; }
 function liveStart() {
   liveStop();
   if (!DATA) return;
+  if (SIG?.pat?.sc && !SIG.pat.today) return;                // a past scalp alert: that morning only
   const sym = DATA.sym;
   if (DATA.kind === "crypto") {
     const coin = sym.replace("-USD", "").toLowerCase(), tf = S.tf;
@@ -1847,9 +1857,11 @@ function patShapes(c) {
   for (const [t1, p1, t2, p2] of sh.lines || []) out.push({ type: "trend", pts: [{ t: t1, p: p1 }, { t: t2, p: p2 }], color: alpha(COL.white, .7), w: 1.5, dash: 1, label: "" });
   const tEnd = Math.max(T.tx, T.te) + step * 3;
   out.push({ type: long ? "long" : "short", pts: [{ t: T.te, p: T.entry }, { t: tEnd, p: T.target }, { t: tEnd, p: T.stop }],
-    tpLabel: T.tr === "2R" ? "Take profit (2R)" : "Take profit", slLabel: "Stop loss", now: { t: T.tx, p: T.exit },
-    nowLabel: `${T.why === "open" ? "now" : { stop: "stopped", target: "target hit", time: "time exit" }[T.why]} ${T.ret >= 0 ? "+" : "−"}${Math.abs(T.ret).toFixed(2)}%` });
-  out.push({ type: "vline", pts: [{ t: T.ts, p: T.entry }], color: alpha(COL.white, .35), w: 1, dash: 2, label: T.lv ? "Confirmed" : "Breakout" });
+    tpLabel: T.sc ? "Win +$50" : T.tr === "2R" ? "Take profit (2R)" : "Take profit", slLabel: T.sc ? "Stop −$100" : "Stop loss", now: { t: T.tx, p: T.exit },
+    nowLabel: T.sc ? `${{ open: "now", stop: "LOSS", target: "WIN", time: "closed 15:55" }[T.why]} ${(T.usd ?? T.ret * 100) >= 0 ? "+" : "−"}$${Math.abs(Math.round(T.usd ?? T.ret * 100))}`
+      : `${T.why === "open" ? "now" : { stop: "stopped", target: "target hit", time: "time exit" }[T.why]} ${T.ret >= 0 ? "+" : "−"}${Math.abs(T.ret).toFixed(2)}%` });
+  out.push({ type: "vline", pts: [{ t: T.ts, p: T.entry }], color: alpha(COL.white, .35), w: 1, dash: 2, label: T.sc ? "Entry" : T.lv ? "Confirmed" : "Breakout" });
+  if (T.sc && T.X.structure_stop) out.push({ type: "hray", pts: [{ t: T.ts, p: T.X.structure_stop }], color: alpha(COL.grey, .9), w: 1, dash: 2, label: "Structure stop" });
   return out;
 }
 const ST_WHY = { rule: "Exit signal", tp: "Take profit", sl: "Stop loss", trail: "Trailing stop", be: "Break-even stop", time: "Time exit" };
@@ -1939,6 +1951,19 @@ function drawSigCard() {
         <div><span>Since</span><b class="${T.ret >= 0 ? "up" : "down"}">${T.ret > 0 ? "+" : ""}${T.ret.toFixed(2)}%</b><small>${why[T.why] || why.open} · ${esc(edge(T.dir))}</small></div></div>
         <p class="dim sgfoot">From the live pattern scanner (every 30 minutes while the US market is open). The pattern and the trade are ordinary drawings you can move or delete. <button type="button" class="btn ghost sm" id="patReset">↺ Reset</button></p>`;
     }
+    $("patReset").onclick = resetPat;
+    return;
+  }
+  if (SIG.sc) {
+    const T = SIG.pat, X = T.X, long = T.dir === "LONG";
+    const SN = { pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme" };
+    const res = T.why === "open" ? "still open" : T.why === "target" ? `WIN +$50 at ${esc(X.closed || "")}` : T.why === "stop" ? `LOSS −$100 at ${esc(X.closed || "")}` : `closed at 15:55, ${X.usd >= 0 ? "+" : "−"}$${Math.abs(Math.round(X.usd))}`;
+    box.hidden = false;
+    box.innerHTML = `<div class="sghd"><span class="pill ${long ? "bull" : "bear"}">${long ? "▲ Long" : "▼ Short"}</span><h2>${esc(label(SIG.a.ticker))} · ${esc(SN[X.setup] || X.setup)}</h2><span class="dim">${esc(SIG.a.date)} · ${esc(X.time)} New York · tier ${esc(X.tier)} · 1-minute chart</span></div>
+      <div class="sggrid"><div><span>Entry</span><b>${fmt(X.entry)}</b><small>the close of the signal candle</small></div><div><span>Win +$50</span><b class="up">${fmt(X.target)}</b><small>0.5% your way ($10,000 position)</small></div>
+      <div><span>Stop −$100</span><b class="down">${fmt(X.stop)}</b><small>1% against · structure stop ${fmt(X.structure_stop)}</small></div>
+      <div><span>Result</span><b class="${T.why === "open" ? "" : (X.usd ?? 0) >= 0 ? "up" : "down"}">${T.why === "open" ? "open" : (X.usd >= 0 ? "+" : "−") + "$" + Math.abs(Math.round(X.usd))}</b><small>${res}</small></div></div>
+      <p class="dim sgfoot">From the AI scalp scanner. VWAP, volume and CVD are on; the trade box and lines are ordinary drawings you can move or delete. <button type="button" class="btn ghost sm" id="patReset">↺ Reset</button></p>`;
     $("patReset").onclick = resetPat;
     return;
   }
@@ -2035,11 +2060,34 @@ function openTrade(sym, backHref, backText, backLabel) {
   const bk = document.querySelector("nav.bar .back");
   if (bk && !EMBED) { bk.href = backHref; bk.textContent = backText; bk.setAttribute("aria-label", backLabel); }
   S.on = S.on.filter(id => (id !== "sr" || SIG.pat.lv) && id !== "cpat");    // today's levels and forming patterns would only clutter an old trade (not saved); a live pattern keeps today's levels
-  if (!SIG.pat.st && !SIG.pat.lv && !S.on.includes("tlv")) S.on.push("tlv"); // a pattern trade: the support/resistance as it stood when it opened
+  if (!SIG.pat.st && !SIG.pat.lv && !SIG.pat.sc && !S.on.includes("tlv")) S.on.push("tlv"); // a pattern trade: the support/resistance as it stood when it opened
   drawSigCard();
   load(sym);
 }
-if (ST_ID) {
+if (SC_D) {
+  $("status").textContent = "Loading the alert…";
+  const get = u => fetch(u, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const sym = (Q.get("t") || "").toUpperCase(), at = parseInt(Q.get("at"), 10), side = Q.get("side") === "1" ? "LONG" : "SHORT";
+  Promise.all([get("data/scalp/live.json"), get("data/scalp/history.json"), get(`data/scalp/bars/${SC_D}.json`)]).then(([lv, hs, bars]) => {
+    const pool = [...(lv?.date === SC_D ? lv.alerts || [] : []), ...(hs || []).filter(x => x.date === SC_D)];
+    const X = pool.find(x => x.s === sym && x.at === at && x.side === side);
+    if (!X) { $("status").className = "status err"; $("status").textContent = "That alert isn't in the scalp files."; load(sym || S.sym); return; }
+    const day = dayTime(SC_D), long = side === "LONG", open = !X.result || X.result === "open";
+    const clos = X.closed ? day + (parseInt(X.closed.slice(0, 2), 10) * 60 + parseInt(X.closed.slice(3, 5), 10)) * 60 : null;
+    const exit = X.usd != null ? X.entry * (1 + (long ? 1 : -1) * X.usd / 10000) : X.entry;
+    const B = (bars?.[sym] || []).map(r => ({ time: day + r[0] * 60, open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] }));
+    const lastT = B.length ? B[B.length - 1].time : day + (X.at + 1) * 60;
+    const T = { sc: true, X, bars: B, today: SC_D === new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10),
+      id: `sc.${SC_D}.${sym}.${X.at}.${side}`, tf: "1m", dir: side, name: X.setup, ts: day + (X.at - 1) * 60, te: day + (X.at - 1) * 60,
+      tx: clos ?? lastT, entry: X.entry, exit: open ? (B.length ? B[B.length - 1].close : X.entry) : exit, stop: X.stop, target: X.target,
+      why: open ? "open" : X.result === "WIN" ? "target" : X.result === "LOSS" ? "stop" : "time", usd: X.usd, shape: {} };
+    T.ret = (long ? 1 : -1) * (T.exit / T.entry - 1) * 100;
+    SIG = { a: { id: T.id, ticker: sym, side: long ? "bullish" : "bearish", price: X.entry, stop: X.stop, date: SC_D, tf: "1m", t: T.te, note: X.setup },
+      pat: T, sc: true, chart: null, trade: null, strat: null };
+    for (const id of ["vwap", "vol", "cvd"]) if (!S.on.includes(id)) S.on.push(id);
+    openTrade(sym, "scalp.html", "‹ Scalp alerts", "Back to the scalp alerts");
+  });
+} else if (ST_ID) {
   const num = k => { const v = parseFloat(Q.get(k)); return Number.isFinite(v) ? v : null; };
   const sym = (Q.get("t") || decodeURIComponent(location.hash.slice(1)).split("/")[0] || "").toUpperCase(), d0 = Q.get("d0") || "", d1 = Q.get("d1") || "";
   const side = Q.get("side") === "-1" ? -1 : 1, p0 = num("p0"), p1 = num("p1"), ret = num("r");

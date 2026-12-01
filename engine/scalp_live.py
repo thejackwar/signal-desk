@@ -51,6 +51,7 @@ NY = ZoneInfo("America/New_York")
 STREAM = os.environ.get("ALPACA_STREAM", "wss://stream.data.alpaca.markets/v2/sip")
 OUT_DIR = V.ROOT / "docs" / "data" / "scalp"
 LIVE, HIST = OUT_DIR / "live.json", OUT_DIR / "history.json"
+BARS_DIR = OUT_DIR / "bars"                    # bars/<date>.json: each alerted stock's 1-minute candles, for the chart
 BASKET = A.BASKET
 ENTRY_UNTIL = A.LAST + 1                      # 690 = 11:30, last entry
 TRACK_UNTIL = int(os.environ.get("TRACK_UNTIL", "720"))   # follow outcomes live to 12:00, then --resolve
@@ -146,6 +147,17 @@ def first5_history(days: list[str]) -> dict[str, list[float]]:
             if bb and bb[0][0] == 570:
                 h[s].append(sum(b[5] for b in bb))
     return h
+
+
+def write_bars(d: str, bars: dict[str, list[tuple]]) -> None:
+    """The alerted stocks' 1-minute candles of that day: {sym: [[minute, o, h, l, c, v], ...]} (chart.html?sc=...)."""
+    BARS_DIR.mkdir(parents=True, exist_ok=True)
+    f = BARS_DIR / f"{d}.json"
+    old = json.loads(f.read_text()) if f.exists() else {}
+    for s, bb in bars.items():
+        if bb:
+            old[s] = [[b[0], round(b[1], 4), round(b[2], 4), round(b[3], 4), round(b[4], 4), int(b[5])] for b in bb]
+    f.write_text(json.dumps(old, separators=(",", ":")))
 
 
 def notify(title: str, msg: str, tags: str, urgent: bool) -> None:
@@ -264,6 +276,9 @@ class Scanner:
         self.state["updated"] = ny_now().strftime("%H:%M:%S") if not self.replay else "replay"
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         LIVE.write_text(json.dumps(self.state, indent=1))
+        syms = {a["s"] for a in self.state["alerts"]}
+        if syms:
+            write_bars(self.d, {s: self.day(s, 960)[0] for s in syms})
         if push_git and not self.replay and os.environ.get("GIT_PUSH"):
             self._want_push = True
             if not self._pushing.locked():
@@ -458,6 +473,7 @@ def resolve() -> None:
         if r:
             a["result"] = {"target": "WIN", "stop": "LOSS"}.get(r["why"], "CLOSED 15:55")
             a["usd"], a["closed"] = r["usd"], hm(a["at"] + r["min"])
+    write_bars(d, {s: full.get(s, []) for s in {a["s"] for a in st["alerts"]}})
     st["status"] = "settled"
     LIVE.write_text(json.dumps(st, indent=1))
     hist = json.loads(HIST.read_text()) if HIST.exists() else []

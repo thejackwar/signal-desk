@@ -18,6 +18,7 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:22px 0 10px}
 @keyframes p{0%{box-shadow:0 0 0 0 rgba(27,175,122,.6)}100%{box-shadow:0 0 0 9px rgba(27,175,122,0)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
 .card.A{border:2px solid var(--acc)}
+.card.go{cursor:pointer}.card.go:hover{border-color:var(--acc)}
 .card.flash{animation:f 1.2s 3}@keyframes f{50%{background:light-dark(#e8efff,#1a2550)}}
 .top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
 .side{font-weight:700;font-size:15px;padding:2px 10px;border-radius:6px;color:#fff}
@@ -64,12 +65,14 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const el = id => document.getElementById(id);
 const SETUP = {pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme"};
 let lastN = -1;
+let DAY = "";
+const chartUrl = x => `chart.html?${new URLSearchParams({ sc: x.date || DAY, t: x.s, at: x.at, side: x.side === "LONG" ? 1 : -1 })}#${encodeURIComponent(x.s)}/1m`;
 function card(x) {
   const res = x.result && x.result !== "open"
     ? `<span class="res ${esc(x.result)}">${esc(x.result)} ${x.usd != null ? (x.usd >= 0 ? "+" : "") + "$" + Math.round(x.usd) : ""}</span> <span class="k">at ${esc(x.closed || "")}</span>`
     : `<span class="res">open</span>`;
-  return `<div class="card ${esc(x.tier)}">
-    <div class="top"><span class="side ${esc(x.side)}">${esc(x.side)}</span><span class="sym"><a href="chart.html#${esc(x.s)}">${esc(x.s)}</a></span>
+  return `<div class="card ${esc(x.tier)} go" data-href="${esc(chartUrl(x))}" title="Open on the chart">
+    <div class="top"><span class="side ${esc(x.side)}">${esc(x.side)}</span><span class="sym"><a href="${esc(chartUrl(x))}">${esc(x.s)}</a></span>
       <span class="time">${esc(x.time)} New York</span><span class="tag ${esc(x.tier)}">tier ${esc(x.tier)}</span><span class="tag">${esc(SETUP[x.setup] || x.setup)}</span>
       ${x.detected != null ? `<span class="tag">sent ${esc(x.detected)}s after the close</span>` : ""}</div>
     <div class="grid">
@@ -80,13 +83,14 @@ function card(x) {
       <div><div class="k">From VWAP</div><div class="v">${esc(x.vwap_pct)}%</div></div>
       <div><div class="k">Rel. volume</div><div class="v">${x.rvol != null ? esc(x.rvol) + "×" : "–"}</div></div>
       <div><div class="k">Result</div><div class="v">${res}</div></div>
-    </div></div>`;
+    </div><div class="k" style="margin-top:8px">Tap to open it on the chart ›</div></div>`;
 }
 async function load() {
   let js = null;
   try { const r = await fetch("data/scalp/live.json?t=" + Date.now(), {cache: "no-store"}); if (r.ok) js = await r.json(); } catch (e) {}
   if (!js) { el("st").innerHTML = '<span class="dot"></span>No scan yet. It starts at 09:25 New York on market days.'; return; }
   const live = js.status === "watching";
+  DAY = js.date || "";
   el("st").innerHTML = `<span class="dot${live ? " on" : ""}"></span>${esc(js.date)}: ${live ? "streaming now" : esc(js.status)}`;
   el("upd").textContent = js.updated === "replay" ? "(a replay of a past morning, as a preview)" : js.updated ? "page data " + js.updated + " New York" : "";
   el("top3").innerHTML = (js.top3 || []).length ? `<div class="chips"><span style="border:0;padding-left:0;color:var(--soft)">Today's top 3 (relative volume):</span>${js.top3.map(t => `<span><b>${esc(t.s)}</b> ${esc(t.rvol)}×</span>`).join("")}</div>` : "";
@@ -138,6 +142,7 @@ function listen() {
 el("save").onclick = () => { try { localStorage.setItem("scalpTopic", el("topic").value.trim()); } catch (e) {}
   try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {} listen(); };
 el("test").onclick = beep;
+document.addEventListener("click", e => { const c = e.target.closest(".card.go"); if (c && !e.target.closest("a")) location.href = c.dataset.href; });
 load(); record(); listen(); setInterval(load, 10000); setInterval(record, 300000);
 }
 </script>
