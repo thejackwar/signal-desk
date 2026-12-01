@@ -77,7 +77,7 @@ SETUPS = ["pullback", "orb", "absorption", "levelbreak", "flushbase", "retest_ab
 #   climbs (buyers absorbed by sellers / accumulation), then a close above the base on buying. Short = mirror (CVD
 #   falling in a flat base, break below). Each signal carries the base height (% of price) and rho = CVD change over
 #   the base / the base's volume, so the thresholds are chosen on the first part of the data and judged on the rest.
-CB_W, CB_RANGE, CB_RHO = 10, 0.015, 0.05
+CB_W, CB_RANGE, CB_RHO = 10, 0.015, 0.03
 # flushbase (2 Dec 2026, Giacomo's SNDK and MU longs on 1 Dec): a 2%+ flush to a new session low, then a base of
 #   5-25 minutes that holds it (no new low, base at most 2% tall) while CVD is back above its level at the low,
 #   then a close above the base on buying. Short = mirror at a new session high.
@@ -265,10 +265,13 @@ def signals(bb, delta, prev=None):
             if ((max(pre) / ext - 1) if side > 0 else (1 - min(pre) / ext)) < FB_FLUSH:
                 continue
             top = max(H[k + 1:i]) if side > 0 else min(L[k + 1:i])
-            if ((top / ext - 1) if side > 0 else (1 - top / ext)) > FB_ROOM or side * (cvd[i] - cvd[k]) <= 0:
+            if ((top / ext - 1) if side > 0 else (1 - top / ext)) > FB_ROOM:
                 continue
             if (C[i] > top >= C[i - 1] and D[i] > 0) if side > 0 else (C[i] < top <= C[i - 1] and D[i] < 0):
-                add("flushbase", side, i, ext - side * C[i] * 0.0002)
+                vb = sum(Vo[k:i + 1]) or 1
+                # cvd_rel > 0: CVD recovered in the base; < 0: CVD kept going with the flush while price held (absorbed)
+                add("flushbase", side, i, ext - side * C[i] * 0.0002,
+                    {"cvd_rel": round(side * (cvd[i - 1] - cvd[k]) / vb, 3), "base_pct": round(abs(top / ext - 1) * 100, 3)})
         # --- retest of the session high (short) / low (long)
         if i >= RT_GAP + 2:
             for side in (-1, 1):
@@ -297,10 +300,11 @@ def signals(bb, delta, prev=None):
                 rho = (cvd[i - 1] - cvd[i - 1 - CB_W]) / vol_b
                 drift = C[i - 1] / C[i - 1 - CB_W] - 1
                 for side in (1, -1):
-                    if side * rho >= CB_RHO and side * drift <= 0.001 and side * D[i] > 0 and \
+                    if side * rho >= CB_RHO and side * drift <= 0.006 and side * D[i] > 0 and \
                             ((C[i] > hi_b) if side > 0 else (C[i] < lo_b)):
                         add("cvdbase", side, i, (lo_b if side > 0 else hi_b) - side * C[i] * 0.0002,
-                            {"base_pct": round(rng * 100, 3), "rho": round(side * rho, 3)})
+                            {"base_pct": round(rng * 100, 3), "rho": round(side * rho, 3),
+                             "drift": round(side * drift * 100, 3)})
         # --- level hold, then breakout (both sides): volume 1.5x the last 20 minutes, CVD with the move
         if i >= 20:
             avg20 = sum(Vo[i - 20:i]) / 20
@@ -770,6 +774,7 @@ def main() -> None:
                 row = {"s": s, "d": d, "setup": sig["setup"], "side": sig["side"], "at": sig["at"],
                        "entry": round(sig["entry"], 4), "stop": round(sig["stop"], 4), "stretch": sig["stretch"],
                        "level": sig.get("level"), "base_pct": sig.get("base_pct"), "rho": sig.get("rho"),
+                       "cvd_rel": sig.get("cvd_rel"), "drift": sig.get("drift"),
                        "rvol": round(rvol, 2) if rvol else None, "gap": round(gap * 100, 2) if gap else None,
                        "inplay": bool((rvol and rvol >= 1.5) or (gap and abs(gap) >= 0.02)),
                        "top3": s in top3, "mkt": al("QQQ"), "semi": al("SMH"), "res": {}}
