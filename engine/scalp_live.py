@@ -302,7 +302,8 @@ class Scanner:
                      "absorption": "Absorption at a new extreme",
                      "levelbreak": f"Level held, then breakout ({a.get('level', 'level')})",
                      "flushbase": "Flush, base, then breakout", "retest_abs": "Retest of the high/low, CVD absorbed",
-                     "retest_div": "Retest of the high/low, CVD divergence"}[a["setup"]]
+                     "retest_div": "Retest of the high/low, CVD divergence",
+                     "cvdbase": "Flat base with CVD building, then breakout"}[a["setup"]]
             if a["tier"] == "A" or PUSH_ALL:
                 w, st_ = round(a["pos"] * WIN_PCT), round(a["pos"] * STOP_PCT)
                 head = ("BOTH POSITIONS BUSY - " if a["tier"] == "A" and not a.get("taken") else "") + \
@@ -494,6 +495,16 @@ def replay(d: str) -> Scanner:
         sc.emit(m, new, time.time())
     sc.rest = full
     sc.track(960)
+    dump = [x for x in os.environ.get("DUMP", "").split(",") if x]
+    if dump:                                     # minute bars + VWAP + CVD for a close look (research/ai_scalp/study/)
+        st_dir = V.ROOT / "research" / "ai_scalp" / "study"
+        st_dir.mkdir(parents=True, exist_ok=True)
+        js = {}
+        for s in dump:
+            bb = full.get(s, [])
+            vw, cv = A.series(bb, sc.cvd_fix.get(s, {}))
+            js[s] = [[b[0], b[1], b[2], b[3], b[4], int(b[5]), round(w, 3), round(c)] for b, w, c in zip(bb, vw, cv)]
+        (st_dir / f"{d}.json").write_text(json.dumps(js, separators=(",", ":")))
     sc.state["status"] = f"replay of {d} (a past morning, as a preview)"
     if not full:
         print(f"{d}: no bars - not a trading day?", flush=True)

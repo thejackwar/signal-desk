@@ -1997,7 +1997,7 @@ function drawSigCard() {
   }
   if (SIG.sc) {
     const T = SIG.pat, X = T.X, long = T.dir === "LONG";
-    const SN = { pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme", levelbreak: "Level held, then breakout", flushbase: "Flush, base, then breakout", retest_abs: "Retest + CVD absorbed", retest_div: "Retest + CVD divergence" };
+    const SN = { pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme", levelbreak: "Level held, then breakout", flushbase: "Flush, base, then breakout", retest_abs: "Retest + CVD absorbed", retest_div: "Retest + CVD divergence", cvdbase: "Flat base, CVD building" };
     const pos = X.pos || 10000, W = Math.round(pos * 0.005), SL = Math.round(pos * 0.01);
     const res = T.why === "open" ? "still open" : T.why === "target" ? `WIN +$${W} at ${esc(X.closed || "")}` : T.why === "stop" ? `LOSS −$${SL} at ${esc(X.closed || "")}` : `closed at 15:55, ${X.usd >= 0 ? "+" : "−"}$${Math.abs(Math.round(X.usd))}`;
     box.hidden = false;

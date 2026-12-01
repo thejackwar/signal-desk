@@ -72,7 +72,12 @@ if UNIVERSE == "sp500":
     OUT = OUT / "sp500"
 FROM = os.environ.get("WINDOW_FROM", "2026-05-28")          # first session with CVD in the cache
 WARM = 20                                                    # sessions before FROM for relative volume
-SETUPS = ["pullback", "orb", "absorption", "levelbreak", "flushbase", "retest_abs", "retest_div"]
+SETUPS = ["pullback", "orb", "absorption", "levelbreak", "flushbase", "retest_abs", "retest_div", "cvdbase"]
+# cvdbase (2 Dec 2026, his NVDA 10:20-10:35 on 1 Dec): price goes sideways in a tight base for CB_W minutes while CVD
+#   climbs (buyers absorbed by sellers / accumulation), then a close above the base on buying. Short = mirror (CVD
+#   falling in a flat base, break below). Each signal carries the base height (% of price) and rho = CVD change over
+#   the base / the base's volume, so the thresholds are chosen on the first part of the data and judged on the rest.
+CB_W, CB_RANGE, CB_RHO = 10, 0.015, 0.05
 # flushbase (2 Dec 2026, Giacomo's SNDK and MU longs on 1 Dec): a 2%+ flush to a new session low, then a base of
 #   5-25 minutes that holds it (no new low, base at most 2% tall) while CVD is back above its level at the low,
 #   then a close above the base on buying. Short = mirror at a new session high.
@@ -283,6 +288,19 @@ def signals(bb, delta, prev=None):
                     beyond = (cvd[r] >= cvd[a]) if side < 0 else (cvd[r] <= cvd[a])
                     stp = (max(H[a], H[r]) + C[i] * 0.0002) if side < 0 else (min(L[a], L[r]) - C[i] * 0.0002)
                     add("retest_abs" if beyond else "retest_div", side, i, stp)
+        # --- CVD base: flat price, CVD climbing (falling), then the break
+        if i > CB_W:
+            lo_b, hi_b = min(L[i - CB_W:i]), max(H[i - CB_W:i])
+            rng = hi_b / lo_b - 1
+            vol_b = sum(Vo[i - CB_W:i])
+            if rng <= CB_RANGE and vol_b > 0:
+                rho = (cvd[i - 1] - cvd[i - 1 - CB_W]) / vol_b
+                drift = C[i - 1] / C[i - 1 - CB_W] - 1
+                for side in (1, -1):
+                    if side * rho >= CB_RHO and side * drift <= 0.001 and side * D[i] > 0 and \
+                            ((C[i] > hi_b) if side > 0 else (C[i] < lo_b)):
+                        add("cvdbase", side, i, (lo_b if side > 0 else hi_b) - side * C[i] * 0.0002,
+                            {"base_pct": round(rng * 100, 3), "rho": round(side * rho, 3)})
         # --- level hold, then breakout (both sides): volume 1.5x the last 20 minutes, CVD with the move
         if i >= 20:
             avg20 = sum(Vo[i - 20:i]) / 20
@@ -751,7 +769,7 @@ def main() -> None:
                                  else side_of[ix][sig["at"]] == (sig["side"] > 0))
                 row = {"s": s, "d": d, "setup": sig["setup"], "side": sig["side"], "at": sig["at"],
                        "entry": round(sig["entry"], 4), "stop": round(sig["stop"], 4), "stretch": sig["stretch"],
-                       "level": sig.get("level"),
+                       "level": sig.get("level"), "base_pct": sig.get("base_pct"), "rho": sig.get("rho"),
                        "rvol": round(rvol, 2) if rvol else None, "gap": round(gap * 100, 2) if gap else None,
                        "inplay": bool((rvol and rvol >= 1.5) or (gap and abs(gap) >= 0.02)),
                        "top3": s in top3, "mkt": al("QQQ"), "semi": al("SMH"), "res": {}}

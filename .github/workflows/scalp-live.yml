@@ -19,6 +19,9 @@ on:
       replay:
         description: "replay: a past date (YYYY-MM-DD)"
         default: ""
+      dump:
+        description: "replay: tickers to save minute bars + VWAP + CVD for (research/ai_scalp/study/)"
+        default: ""
 
 permissions:
   contents: write
@@ -50,6 +53,7 @@ jobs:
           NTFY_PREFIX: ${{ vars.NTFY_PREFIX }}
           GIT_PUSH: "1"
           REPLAY: ${{ github.event.inputs.replay }}
+          DUMP: ${{ github.event.inputs.dump }}
         run: |
           git config user.name "signal-desk-bot"
           git config user.email "signal-desk-bot@users.noreply.github.com"
@@ -64,7 +68,7 @@ jobs:
       - name: Publish
         if: always() && env.JOB != 'check' && env.JOB != 'test'
         run: |
-          git add docs/data/scalp 2>/dev/null || true
+          git add docs/data/scalp research/ai_scalp/study 2>/dev/null || git add docs/data/scalp
           git diff --cached --quiet && exit 0
           git commit -m "Scalp alerts $JOB $(date -u +%F\ %H:%M)"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
