@@ -132,6 +132,12 @@ def strat_A0(day, p, xb):
     if d == 0: return []
     if p.get("fade"): d = -d
     stop = day.l[:k].min() if d > 0 else day.h[:k].max()
+    if p.get("limit"):
+        lim = day.c[k - 1] * (1 - d * day.spread[k - 1] / 2 / 1e4)
+        jf = next((j for j in range(k, min(k + 3, 390)) if (day.l[j] < lim - 0.005 if d > 0 else day.h[j] > lim + 0.005)), None)
+        if jf is None: return []
+        t, _ = manage(day, d, jf, lim, stop, p, xb, tag="L")
+        return [t] if t else []
     t, _ = manage(day, d, k, day.o[k], stop, p, xb, tag="A0")
     return [t] if t else []
 
@@ -196,6 +202,17 @@ def pullback_entries(day, p, xb, scalp=False):
             trig = (wv[j] - wv[j - 2]) * side > 0
         if trig and retr <= zhi and j + 1 < 390:
             px = o[j + 1]
+            if p.get("limit"):
+                lim = c[j] * (1 - side * day.spread[j] / 2 / 1e4)          # join the bid (long) / ask (short)
+                jf = next((k for k in range(j + 1, min(j + 1 + p.get("limit_bars", 3), 390))
+                           if (l[k] < lim - 0.005 if side > 0 else h[k] > lim + 0.005)), None)
+                if jf is None: j += 1; continue                          # not filled: keep scanning
+                t, jx = manage(day, side, jf, lim, pb_ext - side * p.get("stop_buf_atr", 0.03) * atr, p, xb, tag="L")
+                if t: trades.append(t)
+                n += 1
+                if not scalp or n >= p.get("max_trades", 5) or t is None or t["why"] in ("close",): return trades
+                leg0 = pb_ext; ext = h[jx] if side > 0 else l[jx]; jext = jx; pb_ext = None; cvd_at_ext = cvd[jx]
+                j = jx + 1; continue
             stop = pb_ext - side * p.get("stop_buf_atr", 0.03) * atr
             if (px - stop) * side < p.get("min_risk_atr", 0.05) * atr: stop = px - side * p.get("min_risk_atr", 0.05) * atr
             target = None

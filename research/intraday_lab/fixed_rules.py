@@ -63,17 +63,20 @@ def fixed_manage(day, side, i, px_in, p, extra_bps, tag):
     """Returns (trade_dict, exit_index) using the +$50 / -$100 rules."""
     nospread = os.getenv("NOSPREAD") == "1"
     half = lambda j: ((0 if nospread else day.spread[j] / 2) + extra_bps) / 1e4
-    fill = px_in * (1 + side * half(i))                 # pay the spread to get in
+    maker = tag == "L"                                   # limit order resting at the bid/ask: no spread paid on entry
+    fill = px_in if maker else px_in * (1 + side * half(i))
     sh = NOTIONAL / fill
     o, h, l, c = day.o, day.h, day.l, day.c
-    stop_entry = tag == "A"                              # ORB: filled by a stop order inside bar i
+    stop_entry = tag in ("A", "L")                       # filled inside bar i (stop or limit order): path unknown
+    flat = min(p.get("flat_at", 389), 389)
     # price (mid) levels that produce +50 / -100 on the broker's mark
     def tgt(j): return (fill + side * WIN_USD / sh) / (1 - side * half(j))
     def stp(j): return (fill - side * LOSS_USD / sh) / (1 - side * half(j))
     def pnl(px, j): return (px * (1 - side * half(j)) - fill) * side * sh
     rec = {"date": day.date, "sym": day.sym, "rank": day.rank, "side": "long" if side > 0 else "short", "t_in": day.t[i], "why": "",
            "px_in": round(px_in, 4), "fill": round(fill, 4), "tag": tag, "entry_spread_bps": round(float(day.spread[i]), 2)}
-    for j in range(i, 390):
+    rec.update(entry_features(day, side, i))
+    for j in range(i, flat + 1):
         T, S = tgt(j), stp(j)
         if j == i and stop_entry:          # can't order the path inside the entry minute: judge by its close
             hit_w = (c[j] - T) * side >= 0; hit_l = (c[j] - S) * side <= 0
@@ -85,32 +88,63 @@ def fixed_manage(day, side, i, px_in, p, extra_bps, tag):
             return rec, j
         if hit_w:
             rec.update(why="target", outcome="win", usd=WIN_USD, t_out=day.t[j], mins=j - i, both_same_bar=False)
-            rec.update(_hold(day, side, j, fill, sh, half, pnl))
+            rec.update(_hold(day, side, j, fill, sh, half, pnl, flat))
             return rec, j
-    u = pnl(c[389], 389)
-    rec.update(why="close", outcome="eod", usd=u, usd_hold=u, t_out=day.t[389], mins=389 - i, both_same_bar=False)
-    return rec, 389
+    u = pnl(c[flat], flat)
+    rec.update(why="close", outcome="eod", usd=u, usd_hold=u, t_out=day.t[flat], mins=flat - i, both_same_bar=False)
+    return rec, flat
 
 
-def _hold(day, side, j, fill, sh, half, pnl):
+def _hold(day, side, j, fill, sh, half, pnl, flat=389):
     c = day.c
-    if j < 2 or j >= 388: return {"usd_hold": WIN_USD, "held": False}
+    if j < 2 or j >= flat - 1: return {"usd_hold": WIN_USD, "held": False}
     moved = sum(1 for k in (j - 2, j - 1, j) if (c[k] - day.o[k]) * side > 0)
     lvl = levels_ahead(day, side, j, c[j])
     if moved < 2 or lvl is None or pnl(c[j], j) < LOCK_USD:
         return {"usd_hold": WIN_USD, "held": False}
     lock = (fill + side * LOCK_USD / sh)
     against = 0
-    for k in range(j + 1, 390):
+    for k in range(j + 1, flat + 1):
         lk = lock / (1 - side * half(k))
         if (day.l[k] <= lk) if side > 0 else (day.h[k] >= lk):
             return {"usd_hold": LOCK_USD, "held": True, "hold_exit": "lock", "level": round(lvl, 4)}
         if (day.h[k] >= lvl) if side > 0 else (day.l[k] <= lvl):
             return {"usd_hold": round(pnl(lvl, k), 2), "held": True, "hold_exit": "level", "level": round(lvl, 4)}
         against = against + 1 if (c[k] - day.o[k]) * side < 0 else 0
-        if against >= 2 and k + 1 < 390:
+        if against >= 2 and k + 1 <= flat:
             return {"usd_hold": round(max(pnl(day.o[k + 1], k + 1), -LOSS_USD), 2), "held": True, "hold_exit": "candles", "level": round(lvl, 4)}
-    return {"usd_hold": round(pnl(c[389], 389), 2), "held": True, "hold_exit": "close", "level": round(lvl, 4)}
+    return {"usd_hold": round(pnl(c[flat], flat), 2), "held": True, "hold_exit": "close", "level": round(lvl, 4)}
+
+
+def entry_features(day, side, i):
+    """Everything known at the moment of entry (bars before i only)."""
+    k = max(i - 1, 0); c, o, h, l, v = day.c, day.o, day.h, day.l, day.v
+    a = lambda n: max(k - n, 0)
+    px = c[k]; atr = day.atr; lo, hi = l[:k + 1].min(), h[:k + 1].max()
+    vol5 = v[a(5):k + 1].sum() + 1; vol15 = v[a(15):k + 1].sum() + 1
+    lv_up = levels_ahead(day, side, k, px); lv_dn = levels_ahead(day, -side, k, px)
+    spy = day.spy_c
+    f = {"f_minute": i, "f_spread_bps": float(day.spread[i]), "f_atr_pct": atr / px * 100,
+         "f_target_in_atr": 0.5 / (atr / px * 100),
+         "f_vwap_dist_atr": (px - day.vwap[k]) * side / atr,
+         "f_cvd5": (day.cvd[k] - day.cvd[a(5)]) * side / vol5, "f_cvd15": (day.cvd[k] - day.cvd[a(15)]) * side / vol15,
+         "f_cvd_day": day.cvd[k] * side / (v[:k + 1].sum() + 1),
+         "f_wvad5": (day.wvad[k] - day.wvad[a(5)]) * side / vol5,
+         "f_mom3": sum(1 for q in range(a(2), k + 1) if (c[q] - o[q]) * side > 0),
+         "f_ret5_pct": (px / c[a(5)] - 1) * 100 * side, "f_ret_open_pct": (px / o[0] - 1) * 100 * side,
+         "f_range_loc": ((px - lo) / (hi - lo) if hi > lo else 0.5) if side > 0 else ((hi - px) / (hi - lo) if hi > lo else 0.5),
+         "f_range_used_atr": (hi - lo) / atr,
+         "f_room_ahead_pct": abs(lv_up - px) / px * 100 if lv_up else 3.0,
+         "f_room_behind_pct": abs(lv_dn - px) / px * 100 if lv_dn else 3.0,
+         "f_bar_range_pct": float(np.mean(h[a(4):k + 1] - l[a(4):k + 1]) / px * 100),
+         "f_vol_accel": float(v[a(4):k + 1].mean() / (v[:k + 1].mean() + 1)),
+         "f_gap_pct": (o[0] / day.prev_close - 1) * 100 * side if day.prev_close else 0.0,
+         "f_rank": day.rank}
+    if spy is not None and np.isfinite(spy[k]) and np.isfinite(spy[0]):
+        f["f_spy_ret5"] = (spy[k] / spy[a(5)] - 1) * 100 * side
+        f["f_spy_open"] = (spy[k] / spy[0] - 1) * 100 * side
+        f["f_rs_open"] = f["f_ret_open_pct"] - f["f_spy_open"]
+    return f
 
 
 VARIANTS = [
