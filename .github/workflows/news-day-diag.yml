@@ -1,0 +1,22 @@
+name: News Day diagnostic (temporary)
+on:
+  push:
+    branches: [news-day]
+    paths: [".github/workflows/news-day-diag.yml"]
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: How far back does Alpaca news go with these keys?
+        env:
+          K: ${{ secrets.ALPACA_KEY_ID }}
+          S: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          q() { curl -s -H "APCA-API-KEY-ID: $K" -H "APCA-API-SECRET-KEY: $S" "https://data.alpaca.markets/v1beta1/news?$1" | python3 -c "import sys,json; d=json.load(sys.stdin); n=d.get('news',[]); print(len(n), n[0]['created_at'] if n else '-', 'token' if d.get('next_page_token') else 'no-token', d.get('message',''))"; }
+          for m in 2021-03 2023-06 2025-06 2026-02 2026-05; do
+            echo "AAPL $m asc:  $(q "symbols=AAPL&start=${m}-01T00:00:00Z&end=${m}-28T00:00:00Z&limit=50&sort=asc")"
+            echo "AAPL $m desc: $(q "symbols=AAPL&start=${m}-01T00:00:00Z&end=${m}-28T00:00:00Z&limit=50&sort=desc")"
+            echo "all  $m:      $(q "start=${m}-01T00:00:00Z&end=${m}-28T00:00:00Z&limit=50")"
+          done
+          echo "no dates: $(q "symbols=AAPL&limit=50&sort=asc")"
+          echo "account plan check (bars 2021): $(curl -s -H "APCA-API-KEY-ID: $K" -H "APCA-API-SECRET-KEY: $S" "https://data.alpaca.markets/v2/stocks/bars?symbols=AAPL&timeframe=1Day&start=2021-03-01&end=2021-03-05&feed=sip" | head -c 160)"
