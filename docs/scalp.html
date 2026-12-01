@@ -44,7 +44,7 @@ button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:
 <div class="wrap">
   <p style="margin:0 0 10px;font-size:14px"><a href="index.html#terminal" style="color:var(--soft)">← Terminal</a></p>
   <h1>AI scalp alerts</h1>
-  <p class="sub">32 AI stocks streamed live (every trade and quote) from the 09:30 open; entries 09:35–11:30 New York (15:35–17:30 in Italy). Rules are checked a fraction of a second after each 1-minute candle closes. <b>Tier A</b> (phone) = the two setups that held up in the backtest: pullback SHORT on one of the day's 3 highest-relative-volume stocks, and VWAP held 3+ times then broken UP (long). Plan: $2,000 × 5 = $10,000; win +$50 (0.5%), stop −$100 (1%).</p>
+  <p class="sub">32 AI stocks streamed live (every trade and quote) from the 09:30 open; entries 09:35–11:30 New York (15:35–17:30 in Italy). Rules are checked a fraction of a second after each 1-minute candle closes. <b>Tier A</b> (phone) = the two setups that held up in the backtest: pullback SHORT on one of the day's 3 highest-relative-volume stocks, and VWAP held 3+ times then broken UP (long). Plan: $2,000 × 5 split into <b>2 positions of $5,000</b>, so two trades can run at once; each wins +$25 (0.5%) or stops −$50 (1%). <b>★</b> = best time (pullback shorts 10:00–11:00 New York, VWAP longs except 10:00–10:30).</p>
   <div class="status"><span id="st"><span class="dot"></span>Loading…</span><span id="upd"></span><span id="feed" class="tag">live channel: off</span></div>
   <div id="top3"></div>
   <div id="flashbox"></div>
@@ -66,19 +66,22 @@ const el = id => document.getElementById(id);
 const SETUP = {pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme", levelbreak: "Level held, then breakout"};
 let lastN = -1;
 let DAY = "";
-const chartUrl = x => `chart.html?${new URLSearchParams({ v: 32, sc: x.date || DAY, t: x.s, at: x.at, side: x.side === "LONG" ? 1 : -1 })}#${encodeURIComponent(x.s)}/1m`;
+const chartUrl = x => `chart.html?${new URLSearchParams({ v: 33, sc: x.date || DAY, t: x.s, at: x.at, side: x.side === "LONG" ? 1 : -1 })}#${encodeURIComponent(x.s)}/1m`;
+const usd = v => (v >= 0 ? "+$" : "−$") + Math.abs(Math.round(v));
 function card(x) {
+  const pos = x.pos || 10000, w = Math.round(pos * 0.005), st = Math.round(pos * 0.01);
   const res = x.result && x.result !== "open"
-    ? `<span class="res ${esc(x.result)}">${esc(x.result)} ${x.usd != null ? (x.usd >= 0 ? "+" : "") + "$" + Math.round(x.usd) : ""}</span> <span class="k">at ${esc(x.closed || "")}</span>`
+    ? `<span class="res ${esc(x.result)}">${esc(x.result)} ${x.usd != null ? usd(x.usd) : ""}</span> <span class="k">at ${esc(x.closed || "")}</span>`
     : `<span class="res">open</span>`;
   return `<div class="card ${esc(x.tier)} go" data-href="${esc(chartUrl(x))}" title="Open on the chart">
     <div class="top"><span class="side ${esc(x.side)}">${esc(x.side)}</span><span class="sym"><a href="${esc(chartUrl(x))}">${esc(x.s)}</a></span>
       <span class="time">${esc(x.time)} New York</span><span class="tag ${esc(x.tier)}">tier ${esc(x.tier)}</span><span class="tag">${esc(SETUP[x.setup] || x.setup)}</span>
+      ${x.best_time ? '<span class="tag A">★ best time</span>' : ""}${x.tier === "A" && x.taken === false ? '<span class="tag">both positions busy: not in the record</span>' : ""}
       ${x.detected != null ? `<span class="tag">sent ${esc(x.detected)}s after the close</span>` : ""}</div>
     <div class="grid">
       <div><div class="k">Entry</div><div class="v">${esc(x.entry)}</div></div>
-      <div><div class="k">Win +$50</div><div class="v">${esc(x.target)}</div></div>
-      <div><div class="k">Stop −$100</div><div class="v">${esc(x.stop)}</div></div>
+      <div><div class="k">Win +$${w}</div><div class="v">${esc(x.target)}</div></div>
+      <div><div class="k">Stop −$${st}</div><div class="v">${esc(x.stop)}</div></div>
       <div><div class="k">Structure stop</div><div class="v">${esc(x.structure_stop)}</div></div>
       <div><div class="k">From VWAP</div><div class="v">${esc(x.vwap_pct)}%</div></div>
       <div><div class="k">Rel. volume</div><div class="v">${x.rvol != null ? esc(x.rvol) + "×" : "–"}</div></div>
@@ -107,13 +110,13 @@ async function load() {
 async function record() {
   let h = [];
   try { const r = await fetch("data/scalp/history.json?t=" + Date.now(), {cache: "no-store"}); if (r.ok) h = await r.json(); } catch (e) {}
-  const A = h.filter(x => x.tier === "A" && x.usd != null);
-  if (!A.length) { el("rec").innerHTML = '<span class="k">No settled tier-A trades yet. The backtest needed 66.7% wins to break even with +$50 / −$100.</span>'; return; }
-  const w = A.filter(x => x.usd > 0).length, tot = A.reduce((s, x) => s + x.usd, 0);
+  const A = h.filter(x => x.tier === "A" && x.usd != null && x.taken !== false);
+  if (!A.length) { el("rec").innerHTML = '<span class="k">No settled tier-A trades yet. Counted: the alerts you could take with 2 positions. 66.7% wins are needed to break even (win 0.5%, stop 1%).</span>'; return; }
+  const row = (name, R) => { if (!R.length) return ""; const w = R.filter(x => x.usd > 0).length, tot = R.reduce((s, x) => s + x.usd, 0);
+    return `<div><div class="k">${name}</div><div class="v">${R.length} trades · ${(100 * w / R.length).toFixed(1)}% · ${usd(tot)}</div></div>`; };
   const days = new Set(A.map(x => x.date)).size;
-  el("rec").innerHTML = [["Trades", A.length], ["Days", days], ["Win %", (100 * w / A.length).toFixed(1) + "%"], ["Needed", "66.7%"],
-    ["Total", (tot >= 0 ? "+$" : "−$") + Math.abs(Math.round(tot))], ["Per trade", (tot / A.length >= 0 ? "+$" : "−$") + Math.abs(tot / A.length).toFixed(2)]]
-    .map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+  el("rec").innerHTML = row("All taken", A) + row("★ Best time", A.filter(x => x.best_time)) + row("Other times", A.filter(x => x.best_time === false))
+    + `<div><div class="k">Days</div><div class="v">${days}</div></div><div><div class="k">Needed</div><div class="v">66.7% wins</div></div>`;
 }
 // ---- instant channel (ntfy), sound and notification
 let ctx = null, es = null;

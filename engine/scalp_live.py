@@ -59,6 +59,12 @@ TRACK_UNTIL = int(os.environ.get("TRACK_UNTIL", "720"))   # follow outcomes live
 GRACE = float(os.environ.get("GRACE", "0.35"))            # seconds after the minute for late prints
 PUSH_ALL = os.environ.get("PUSH_ALL") == "1"
 SKIP_PRICE = V.SKIP_COND | {"I"}              # odd lots and special prints don't set the candle's price
+# Position plan (1 Dec 2026): $2,000 x 5 = $10,000 split into SLOTS positions of POSITION each, so two trades can
+# run at once (backtest: +71% vs +8% for one $10,000 position, worst drop -20% vs -64%). Win / stop stay 0.5% / 1%
+# of the position: +$25 / -$50 at $5,000.
+POSITION = float(os.environ.get("POSITION_USD", "5000"))
+SLOTS = int(os.environ.get("SLOTS", "2"))
+WIN_PCT, STOP_PCT = A.WIN_USD / A.SIZE, A.STOP_USD / A.SIZE
 SITE = os.environ.get("SITE_URL", "https://thejackwar.github.io/signal-desk/")
 
 
@@ -175,6 +181,13 @@ def notify(title: str, msg: str, tags: str, urgent: bool) -> None:
         print(f"  push failed: {e}", flush=True)
 
 
+def best_time(setup: str, at: int) -> bool:
+    """The times that carried the tier-A profit in the backtest (found on the same data: being checked live).
+    Pullback shorts 10:00-11:00 New York; VWAP breakout longs any time but 10:00-10:30."""
+    m = at - 1
+    return 600 <= m < 660 if setup == "pullback" else not 600 <= m < 630
+
+
 def tier_a(sig: dict, top3: bool) -> bool:
     """The backtest cells that made money in both halves (research/ai_scalp/report.md, 1 Dec 2026)."""
     return ((sig["setup"] == "pullback" and sig["side"] < 0 and top3)
@@ -194,15 +207,20 @@ class Scanner:
         self.rvol: dict[str, float] = {}
         self.seen: set[tuple] = set()
         self.state = {"date": d, "status": "watching", "updated": None, "basket": BASKET, "top3": [],
-                      "alerts": [], "plan": {"account": A.ACCOUNT, "leverage": A.LEVERAGE, "win_usd": A.WIN_USD,
-                                             "stop_usd": A.STOP_USD},
+                      "alerts": [], "plan": {"account": A.ACCOUNT, "leverage": A.LEVERAGE, "position": POSITION,
+                                             "slots": SLOTS, "win_usd": round(POSITION * WIN_PCT),
+                                             "stop_usd": round(POSITION * STOP_PCT)},
                       "rules": "Four setups on 1-minute candles of 32 AI stocks, entries 09:35-11:30 New York, longs and "
                                "shorts (mirror rules): pullback to VWAP with a CVD turn, opening-range breakout with order "
                                "flow, absorption at a new high/low, and a level held then broken. Tier A (phone) = the two "
                                "that made money both before and after the in-sample cut in the backtest: (1) pullback SHORT "
                                "on one of the day's 3 stocks with the highest first-5-minute relative volume (about 71% wins, "
                                "+$6 a trade) and (2) VWAP held 3+ times then broken UP on 1.5x volume with CVD rising (about "
-                               "69% wins, +$6 a trade). 66.7% wins are needed to break even with +$50 / -$100; before costs. "
+                               "69% wins). 66.7% wins are needed to break even (win 0.5%, stop 1%); before costs. Plan: "
+                               "$2,000 x 5 split into 2 positions of $5,000 (+$25 / -$50 each), so two trades can run at "
+                               "once; an alert that comes while both are in use is marked 'both positions busy' and left out "
+                               "of the paper record. * = best time: pullback shorts 10:00-11:00 New York, VWAP longs any time "
+                               "but 10:00-10:30 (found on the backtest data, being checked live). "
                                "Tier B = everything else (no edge in the backtest), on this page only."}
         self.pool = ThreadPoolExecutor(max_workers=16)
         self._pushing = threading.Lock()
@@ -248,8 +266,9 @@ class Scanner:
                 e, side = sig["entry"], sig["side"]
                 a = {"s": s, "tier": tier, "setup": sig["setup"], "side": "LONG" if side > 0 else "SHORT",
                      "time": hm(m + 1), "at": m + 1, "entry": round(e, 2),
-                     "target": round(e * (1 + side * A.WIN_USD / A.SIZE), 2),
-                     "stop": round(e * (1 - side * A.STOP_USD / A.SIZE), 2),
+                     "target": round(e * (1 + side * WIN_PCT), 2),
+                     "stop": round(e * (1 - side * STOP_PCT), 2),
+                     "pos": POSITION, "best_time": best_time(sig["setup"], m + 1) if tier == "A" else None,
                      "structure_stop": round(sig["stop"], 2), "vwap_pct": sig["stretch"], "level": sig.get("level"),
                      "rvol": round(self.rvol[s], 2) if s in self.rvol else None, "top3": s in self.top3,
                      "detected": None, "result": "open", "usd": None}
@@ -263,20 +282,33 @@ class Scanner:
             bb, _ = self.day(a["s"], upto)
             r = A.simulate_usd({"side": 1 if a["side"] == "LONG" else -1, "entry": a["entry"], "at": a["at"]}, bb)
             if r and r["why"] in ("target", "stop"):
-                a["result"], a["usd"], a["closed"] = ("WIN" if r["why"] == "target" else "LOSS"), r["usd"], \
-                    hm(a["at"] + r["min"])
+                a["result"], a["usd"], a["closed"] = ("WIN" if r["why"] == "target" else "LOSS"), \
+                    round(r["pct"] / 100 * a.get("pos", POSITION), 2), hm(a["at"] + r["min"])
+                a["closed_at"] = a["at"] + r["min"]
+
+    def slot_free(self, at: int) -> bool:
+        """Is one of your SLOTS positions free at minute `at`? (tier-A alerts taken earlier and not closed yet)"""
+        busy = [x for x in self.state["alerts"] if x["tier"] == "A" and x.get("taken")
+                and (x["result"] == "open" or x.get("closed_at", 0) > at)]
+        return len(busy) < SLOTS
 
     def emit(self, m: int, new: list[dict], t_close: float) -> None:
         for a in new:
             a["detected"] = round(time.time() - t_close, 2) if not self.replay else None
+            if a["tier"] == "A":
+                a["taken"] = self.slot_free(a["at"])
             self.state["alerts"].append(a)
             setup = {"pullback": "Pullback to VWAP + CVD turn", "orb": "Opening-range breakout + CVD",
                      "absorption": "Absorption at a new extreme",
                      "levelbreak": f"Level held, then breakout ({a.get('level', 'level')})"}[a["setup"]]
             if a["tier"] == "A" or PUSH_ALL:
-                notify(f"{a['side']} {a['s']} {a['entry']}  ({a['time']} NY)",
-                       f"{setup}{(' - TOP-3 SHORT (tested)' if a['setup'] == 'pullback' else ' - VWAP BREAKOUT LONG (tested)') if a['tier'] == 'A' else ' (tier B: no edge in the test)'}."
-                       f" Win +$50 at {a['target']}, stop -$100 at {a['stop']}. Structure stop {a['structure_stop']}."
+                w, st_ = round(a["pos"] * WIN_PCT), round(a["pos"] * STOP_PCT)
+                head = ("BOTH POSITIONS BUSY - " if a["tier"] == "A" and not a.get("taken") else "") + \
+                       ("* " if a.get("best_time") else "")
+                notify(f"{head}{a['side']} {a['s']} {a['entry']}  ({a['time']} NY)",
+                       f"{setup}{(' - TOP-3 SHORT (tested)' if a['setup'] == 'pullback' else ' - VWAP BREAKOUT LONG (tested)') if a['tier'] == 'A' else ' (tier B: no edge in the test)'}"
+                       f"{' - best time' if a.get('best_time') else ''}."
+                       f" ${a['pos']:,.0f} position: win +${w} at {a['target']}, stop -${st_} at {a['stop']}. Structure stop {a['structure_stop']}."
                        f" {a['vwap_pct']:+.2f}% from VWAP. Rel. volume {a['rvol']}x.",
                        "chart_with_downwards_trend" if a["side"] == "SHORT" else "chart_with_upwards_trend",
                        a["tier"] == "A")
@@ -417,8 +449,8 @@ async def live(sc: Scanner) -> None:
             if m == 574:
                 await loop.run_in_executor(None, sc.refresh_rest, 575)   # exact first-5-minute volume
             new = sc.decide(m)
-            sc.emit(m, new, t_close)
             sc.track(m + 1)
+            sc.emit(m, new, t_close)
             if new or m % 5 == 4:
                 sc.save(True)
             if m % 10 == 0:
@@ -456,6 +488,7 @@ def replay(d: str) -> Scanner:
     for m in range(570, ENTRY_UNTIL):
         sc.rest = {s: [b for b in bb if b[0] <= m] for s, bb in full.items()}
         new = sc.decide(m)
+        sc.track(m + 1)
         sc.emit(m, new, time.time())
     sc.rest = full
     sc.track(960)
@@ -484,14 +517,14 @@ def resolve() -> None:
         r = A.simulate_usd({"side": 1 if a["side"] == "LONG" else -1, "entry": a["entry"], "at": a["at"]}, bb)
         if r:
             a["result"] = {"target": "WIN", "stop": "LOSS"}.get(r["why"], "CLOSED 15:55")
-            a["usd"], a["closed"] = r["usd"], hm(a["at"] + r["min"])
+            a["usd"], a["closed"] = round(r["pct"] / 100 * a.get("pos", POSITION), 2), hm(a["at"] + r["min"])
     write_bars(d, {s: full.get(s, []) for s in {a["s"] for a in st["alerts"]}})
     st["status"] = "settled"
     LIVE.write_text(json.dumps(st, indent=1))
     hist = json.loads(HIST.read_text()) if HIST.exists() else []
     hist = [h for h in hist if h.get("date") != d] + [{"date": d, **a} for a in st["alerts"]]
     HIST.write_text(json.dumps(hist, indent=1))
-    A_ = [h for h in hist if h["tier"] == "A" and h.get("usd") is not None]
+    A_ = [h for h in hist if h["tier"] == "A" and h.get("usd") is not None and h.get("taken", True)]
     print(f"{d}: settled {len(st['alerts'])} alerts; tier A all-time {len(A_)} trades, "
           f"{sum(h['usd'] for h in A_):+.0f}$", flush=True)
 
@@ -529,9 +562,10 @@ def main() -> None:
         if not os.environ.get("NTFY_PREFIX", "").strip():
             print("NTFY_PREFIX is not set: no phone alerts (repo Settings > Secrets and variables > Actions > Variables)")
             sys.exit(1)
-        notify("TEST: SHORT NVDA 180.00  (test, not a trade)",
+        notify("TEST: * SHORT NVDA 180.00  (test, not a trade)",
                "This is a test of the scalp alerts. A real alert looks like this: Pullback to VWAP + CVD turn - "
-               "TOP-3 SHORT (tested). Win +$50 at 179.10, stop -$100 at 181.80.", "test_tube", True)
+               "TOP-3 SHORT (tested) - best time. $5,000 position: win +$25 at 179.10, stop -$50 at 181.80.",
+               "test_tube", True)
         print("test alert sent to the -scalp channel", flush=True)
         return
     if a.check:

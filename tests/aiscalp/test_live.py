@@ -37,6 +37,16 @@ for k in range(8):
         want_a = (a["setup"] == "pullback" and a["side"] == "SHORT" and a["s"] in sc.top3) or \
                  (a["setup"] == "levelbreak" and a["side"] == "LONG" and a["level"] == "VWAP")
         assert (a["tier"] == "A") == want_a, a
+    sc.track(960)
+    taken = [x for x in sc.state["alerts"] if x["tier"] == "A" and x.get("taken")]
+    for x in taken:                               # never more than 2 positions open at once
+        busy = [y for y in taken if y["at"] <= x["at"] and (y.get("closed_at") or 10**9) > x["at"]]
+        assert len(busy) <= L.SLOTS, (x, busy)
+    for x in sc.state["alerts"]:
+        if x["tier"] == "A":
+            assert x["best_time"] == L.best_time(x["setup"], x["at"]) and x["pos"] == L.POSITION
+            if x["usd"] is not None:
+                assert abs(abs(x["usd"]) - (25 if x["usd"] > 0 else 50)) < 1e-6, x
     total += len(got)
 assert total > 50, total
 print(f"live == backtest on 8 synthetic mornings ({total} alerts)")

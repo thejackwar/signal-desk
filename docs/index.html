@@ -7773,7 +7773,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px sol
     return [...(T.open || []), ...(T.closed || [])].filter(x => x.t === a.ticker && x.s === a.strategy && x.side === side && Date.parse(x.d0) >= d0 && Date.parse(x.d0) - d0 <= 5 * 864e5)
       .sort((x, y) => x.d0.localeCompare(y.d0))[0] || null;
   }
-  const CHART_V = 32;   // bump with chart.js?v= in chart.html, so the Terminal's chart frame never shows a cached old page
+  const CHART_V = 33;   // bump with chart.js?v= in chart.html, so the Terminal's chart frame never shows a cached old page
   // a ticker (no signal) opens on the timeframe last used in the Terminal's chart, 1 minute for stocks at first (the
   // ATAS-style order flow tools are intraday); a signal opens on its own timeframe
   const TM_TFS = ["W", "D", "4H", "1H", "30m", "15m", "5m", "1m"];

@@ -1857,8 +1857,8 @@ function patShapes(c) {
   for (const [t1, p1, t2, p2] of sh.lines || []) out.push({ type: "trend", pts: [{ t: t1, p: p1 }, { t: t2, p: p2 }], color: alpha(COL.white, .7), w: 1.5, dash: 1, label: "" });
   const tEnd = Math.max(T.tx, T.te) + step * 3;
   out.push({ type: long ? "long" : "short", pts: [{ t: T.te, p: T.entry }, { t: tEnd, p: T.target }, { t: tEnd, p: T.stop }],
-    tpLabel: T.sc ? "Win +$50" : T.tr === "2R" ? "Take profit (2R)" : "Take profit", slLabel: T.sc ? "Stop −$100" : "Stop loss", now: { t: T.tx, p: T.exit },
-    nowLabel: T.sc ? `${{ open: "now", stop: "LOSS", target: "WIN", time: "closed 15:55" }[T.why]} ${(T.usd ?? T.ret * 100) >= 0 ? "+" : "−"}$${Math.abs(Math.round(T.usd ?? T.ret * 100))}`
+    tpLabel: T.sc ? `Win +$${Math.round((T.X.pos || 10000) * 0.005)}` : T.tr === "2R" ? "Take profit (2R)" : "Take profit", slLabel: T.sc ? `Stop −$${Math.round((T.X.pos || 10000) * 0.01)}` : "Stop loss", now: { t: T.tx, p: T.exit },
+    nowLabel: T.sc ? `${{ open: "now", stop: "LOSS", target: "WIN", time: "closed 15:55" }[T.why]} ${(T.usd ?? T.ret * (T.X.pos || 10000) / 100) >= 0 ? "+" : "−"}$${Math.abs(Math.round(T.usd ?? T.ret * (T.X.pos || 10000) / 100))}`
       : `${T.why === "open" ? "now" : { stop: "stopped", target: "target hit", time: "time exit" }[T.why]} ${T.ret >= 0 ? "+" : "−"}${Math.abs(T.ret).toFixed(2)}%` });
   out.push({ type: "vline", pts: [{ t: T.ts, p: T.entry }], color: alpha(COL.white, .35), w: 1, dash: 2, label: T.sc ? "Entry" : T.lv ? "Confirmed" : "Breakout" });
   if (T.sc && T.X.structure_stop) out.push({ type: "hray", pts: [{ t: T.ts, p: T.X.structure_stop }], color: alpha(COL.grey, .9), w: 1, dash: 2, label: "Structure stop" });
@@ -1957,11 +1957,12 @@ function drawSigCard() {
   if (SIG.sc) {
     const T = SIG.pat, X = T.X, long = T.dir === "LONG";
     const SN = { pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme", levelbreak: "Level held, then breakout" };
-    const res = T.why === "open" ? "still open" : T.why === "target" ? `WIN +$50 at ${esc(X.closed || "")}` : T.why === "stop" ? `LOSS −$100 at ${esc(X.closed || "")}` : `closed at 15:55, ${X.usd >= 0 ? "+" : "−"}$${Math.abs(Math.round(X.usd))}`;
+    const pos = X.pos || 10000, W = Math.round(pos * 0.005), SL = Math.round(pos * 0.01);
+    const res = T.why === "open" ? "still open" : T.why === "target" ? `WIN +$${W} at ${esc(X.closed || "")}` : T.why === "stop" ? `LOSS −$${SL} at ${esc(X.closed || "")}` : `closed at 15:55, ${X.usd >= 0 ? "+" : "−"}$${Math.abs(Math.round(X.usd))}`;
     box.hidden = false;
     box.innerHTML = `<div class="sghd"><span class="pill ${long ? "bull" : "bear"}">${long ? "▲ Long" : "▼ Short"}</span><h2>${esc(label(SIG.a.ticker))} · ${esc(SN[X.setup] || X.setup)}</h2><span class="dim">${esc(SIG.a.date)} · ${esc(X.time)} New York · tier ${esc(X.tier)} · 1-minute chart</span></div>
-      <div class="sggrid"><div><span>Entry</span><b>${fmt(X.entry)}</b><small>the close of the signal candle</small></div><div><span>Win +$50</span><b class="up">${fmt(X.target)}</b><small>0.5% your way ($10,000 position)</small></div>
-      <div><span>Stop −$100</span><b class="down">${fmt(X.stop)}</b><small>1% against · structure stop ${fmt(X.structure_stop)}</small></div>
+      <div class="sggrid"><div><span>Entry</span><b>${fmt(X.entry)}</b><small>the close of the signal candle</small></div><div><span>Win +$${W}</span><b class="up">${fmt(X.target)}</b><small>0.5% your way ($${pos.toLocaleString("en-US")} position)${X.best_time ? " · ★ best time" : ""}</small></div>
+      <div><span>Stop −$${SL}</span><b class="down">${fmt(X.stop)}</b><small>1% against · structure stop ${fmt(X.structure_stop)}</small></div>
       <div><span>Result</span><b class="${T.why === "open" ? "" : (X.usd ?? 0) >= 0 ? "up" : "down"}">${T.why === "open" ? "open" : (X.usd >= 0 ? "+" : "−") + "$" + Math.abs(Math.round(X.usd))}</b><small>${res}</small></div></div>
       <p class="dim sgfoot">From the AI scalp scanner. VWAP, volume and CVD are on; the trade box and lines are ordinary drawings you can move or delete. <button type="button" class="btn ghost sm" id="patReset">↺ Reset</button></p>`;
     $("patReset").onclick = resetPat;
@@ -2074,7 +2075,7 @@ if (SC_D) {
     if (!X) { $("status").className = "status err"; $("status").textContent = "That alert isn't in the scalp files."; load(sym || S.sym); return; }
     const day = dayTime(SC_D), long = side === "LONG", open = !X.result || X.result === "open";
     const clos = X.closed ? day + (parseInt(X.closed.slice(0, 2), 10) * 60 + parseInt(X.closed.slice(3, 5), 10)) * 60 : null;
-    const exit = X.usd != null ? X.entry * (1 + (long ? 1 : -1) * X.usd / 10000) : X.entry;
+    const pos = X.pos || 10000, exit = X.usd != null ? X.entry * (1 + (long ? 1 : -1) * X.usd / pos) : X.entry;
     const B = (bars?.[sym] || []).map(r => ({ time: day + r[0] * 60, open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] }));
     const lastT = B.length ? B[B.length - 1].time : day + (X.at + 1) * 60;
     const T = { sc: true, X, bars: B, today: SC_D === new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10),
