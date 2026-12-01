@@ -293,12 +293,17 @@ class Scanner:
 
 
 # ===================================================================== live
+class Busy(Exception):
+    """Alpaca refused the stream: the account's one live connection is in use elsewhere."""
+
+
 async def live(sc: Scanner) -> None:
     import websockets                                                # installed by the workflow
     loop = asyncio.get_running_loop()
     key, sec = os.environ["ALPACA_KEY_ID"], os.environ["ALPACA_SECRET_KEY"]
     book = sc.book
     connected_from: list[int] = []                                   # minute each connection started
+    busy_told: list[int] = []
     gaps: list[tuple[int, int]] = []
 
     async def reader():
@@ -311,6 +316,8 @@ async def live(sc: Scanner) -> None:
                     msg = await ws.recv()
                     print("  stream: " + msg, flush=True)
                     if '"authenticated"' not in msg:
+                        if "406" in msg or "connection limit" in msg:
+                            raise Busy(msg)
                         raise RuntimeError(msg)
                     await ws.send(json.dumps({"action": "subscribe", "trades": BASKET, "quotes": BASKET}))
                     now = ny_now()
@@ -328,6 +335,16 @@ async def live(sc: Scanner) -> None:
                                 book.trade(x["S"], x["p"], x["s"], x.get("c"), book.minute(x["t"]))
                             elif T == "error":
                                 print(f"  stream error: {x}", flush=True)
+            except Busy as e:
+                # Alpaca allows one live connection per account: something else is using it. Tell the phone once,
+                # keep trying every 10 s all morning (the alerts start as soon as the other connection closes).
+                print(f"  stream busy ({e}): another connection uses these Alpaca keys", flush=True)
+                if not busy_told:
+                    busy_told.append(1)
+                    notify("Scalp alerts BLOCKED", "Another app or script is connected to your Alpaca live stream "
+                           "with the same keys (Alpaca allows one). Close it: the scanner retries every 10 s.",
+                           "warning", True)
+                await asyncio.sleep(10)
             except Exception as e:                                    # noqa: BLE001
                 tries += 1
                 print(f"  stream dropped ({e}); reconnecting ({tries})", flush=True)

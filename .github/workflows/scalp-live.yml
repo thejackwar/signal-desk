@@ -9,9 +9,6 @@ on:
   schedule:
     - cron: "24 13,14 * * 1-5"
     - cron: "12 21,22 * * 1-5"
-  push:
-    branches: [main]
-    paths: ["engine/scalp_live.py"]
   workflow_dispatch:
     inputs:
       job:
@@ -27,7 +24,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: scalp-live-${{ github.event.inputs.job || (github.event.schedule == '12 21,22 * * 1-5' && 'resolve') || (github.event_name == 'push' && 'check') || 'live' }}
+  group: scalp-live-${{ github.event.inputs.job || (github.event.schedule == '12 21,22 * * 1-5' && 'resolve') || 'live' }}
   cancel-in-progress: false
 
 jobs:
@@ -36,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 200
     env:
-      JOB: ${{ github.event.inputs.job || (github.event.schedule == '12 21,22 * * 1-5' && 'resolve') || (github.event_name == 'push' && 'check') || 'live' }}
+      JOB: ${{ github.event.inputs.job || (github.event.schedule == '12 21,22 * * 1-5' && 'resolve') || 'live' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
