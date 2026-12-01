@@ -1059,9 +1059,16 @@ function render(keepRange) {
       const minV = p.min * 1000, topN = p.top === "all" ? Infinity : +p.top || 20, ring = p.look !== "solid";
       const pos = timeToLogical(c, step), val = x => x[1] * x[2];
       // the day's biggest topN above the minimum (a busy stock has thousands of $500K prints: all of them would hide the candles)
-      const today = () => FLOW && FLOW.sym === DATA.sym ? FLOW.big.filter(x => val(x) >= minV).sort((a, b) => val(b) - val(a)).slice(0, topN) : [];
+      // per day (stocks load several sessions): each day's biggest topN; the legend and reading are about the last day
+      const perDay = () => {
+        if (!FLOW || FLOW.sym !== DATA.sym) return [];
+        const g = {};
+        for (const x of FLOW.big) if (val(x) >= minV) (g[Math.floor(x[0] / 86400)] ||= []).push(x);
+        return Object.values(g).flatMap(L => L.sort((a, b) => val(b) - val(a)).slice(0, topN)).sort((a, b) => val(b) - val(a));
+      };
+      const today = () => perDay().filter(x => Math.floor(x[0] / 86400) === dayOf(last));
       (ring ? backDraw : frontDraw).push(g => {
-        const list = today();
+        const list = perDay();
         if (!list.length) return;
         const vmax = val(list[0]), ctx = g.ctx;
         ctx.font = `600 10px ${getComputedStyle(document.documentElement).getPropertyValue("--font")}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
@@ -1490,6 +1497,7 @@ function timeToLogical(c, step) {
 // the day is cut into 10-minute stretches loaded in order, eight at a time (each one page by page), then, while the market is open,
 // the new trades every 5 seconds. FLOW.m: {minute: [buyAt, sellAt, buyIn, sellIn, volume]}, FLOW.big: [[t, price, size, side]].
 let FLOW = null;
+const FLOW_DAYS = 3;                // stocks: order flow for the chart's last 3 sessions
 // Stocks: Alpaca SIP trades + quotes through the data server. Crypto: Binance straight from the browser (ensureFlowCrypto).
 const flowSource = () => DATA && ((DATA.kind === "stock" && !DATA.fallback) || (DATA.kind === "crypto" && DATA.binance));
 const flowWanted = () => flowSource() && STEP[S.tf] < 86400 && S.on.some(id => DEF[id]?.flow);
@@ -1500,13 +1508,17 @@ function flowStatus() {
   if (!FLOW.done) return `Loading order flow… ${Math.round(FLOW.prog * 100)}%${FLOW.upto ? `, CVD up to ${new Date(FLOW.upto * 1000).toISOString().slice(11, 16)}` : ""}`;
   return "";
 }
-// CVD adds up from the start of the day, so while pieces are still loading only the minutes before the first missing
-// piece count (FLOW.upto, same clock as the candles); otherwise a later piece would start from the wrong total
+// CVD adds up from the start of each day, so while a day's pieces are still loading only the minutes before its first
+// missing piece count (FLOW.uptoDay[day], same clock as the candles); otherwise a later piece would start from the wrong total
 function flowMinutes() {
   if (!FLOW || FLOW.sym !== DATA?.sym) return {};
-  if (FLOW.upto == null) return FLOW.m;
+  const U = FLOW.uptoDay;
+  if (!U ? FLOW.upto == null : Object.values(U).every(v => v == null)) return FLOW.m;
   const out = {};
-  for (const k in FLOW.m) if (+k < FLOW.upto) out[k] = FLOW.m[k];
+  for (const k in FLOW.m) {
+    const lim = U ? U[Math.floor(k / 86400)] : FLOW.upto;
+    if (lim == null || +k < lim) out[k] = FLOW.m[k];
+  }
   return out;
 }
 function flowStop() { if (FLOW) { FLOW.dead = true; try { FLOW.ws?.close(); } catch {} } clearTimeout(FLOW?.timer); }
@@ -1514,15 +1526,21 @@ function ensureFlow() {
   if (!flowWanted()) return;
   if (DATA.kind === "crypto") return ensureFlowCrypto();
   const c = DATA.frames[S.tf], day = Math.floor(c[c.length - 1].time / 86400);
-  const key = `${DATA.sym}|${day}|${DATA.ext ? 1 : 0}`;
+  // the last FLOW_DAYS sessions on the chart (newest first): before the open the last day is only a thin pre-market,
+  // and yesterday's session is what's on screen, so it needs its CVD too
+  const days = [...new Set(c.map(b => Math.floor(b.time / 86400)))].sort((a, b) => b - a).slice(0, FLOW_DAYS);
+  const key = `${DATA.sym}|${day}|${DATA.ext ? 1 : 0}|${days.length}`;
   if (FLOW && FLOW.key === key && !FLOW.dead) return;
   flowStop();
-  // New York wall clock -> UTC: the offset now (same day, so the same daylight-saving state)
+  // New York wall clock -> UTC: the offset now (same day, so the same daylight-saving state; an older day across a
+  // clock change is off by an hour at most at its edges, where the pre-/after-market is thin)
   const off = Math.round((nyNow() - Date.now() / 1000) / 900) * 900;
-  const startWall = day * 86400 + (DATA.ext ? 240 : 570) * 60, endWall = day * 86400 + (DATA.ext ? 1200 : 960) * 60;
-  const from = (startWall - off) * 1000, end = Math.min(Date.now(), (endWall - off) * 1000);
+  const wall = d => [d * 86400 + (DATA.ext ? 240 : 570) * 60, d * 86400 + (DATA.ext ? 1200 : 960) * 60];
+  const [startWall, endWall] = wall(day);
+  const end = Math.min(Date.now(), (endWall - off) * 1000);
+  const uptoDay = {}; for (const d of days) uptoDay[d] = wall(d)[0];
   const F = FLOW = { key, sym: DATA.sym, m: {}, big: [], done: false, prog: 0, err: null, dead: false, timer: 0, cursor: end, endAll: (endWall - off) * 1000,
-    upto: startWall, off };
+    upto: startWall, uptoDay, off };
   const base = API.replace(/\/$/, ""), BIG = 100000;
   const add = js => {
     for (const k in js.m) { const r = js.m[k], a = F.m[k] || (F.m[k] = [0, 0, 0, 0, 0]); for (let j = 0; j < 5; j++) a[j] += r[j]; }
@@ -1556,18 +1574,13 @@ function ensureFlow() {
   const repaint = (force) => { if (F.dead || FLOW !== F) return; const t = Date.now(); if (!force && t - painted < 900) return; painted = t; VIEW?.flowUpdate?.(); };
   (async () => {
     const parts = [];
-    // 10-minute pieces, loaded in time order eight at a time; the CVD grows from the open as the pieces come in
-    for (let a = from; a < end; a += 10 * 60e3) parts.push([a, Math.min(end, a + 10 * 60e3) - 1]);
-    const ok = new Array(parts.length).fill(false);
-    const advance = () => { let j = 0; while (j < parts.length && ok[j]) j++; F.upto = j >= parts.length ? null : Math.round(parts[j][0] / 1000) + off; };
-    let i = 0, finished = 0;
-    const worker = async () => { while (i < parts.length && !F.dead) { const k = i++, [a, b] = parts[k]; await stretch(a, b); ok[k] = true; advance(); finished++; F.prog = finished / parts.length; repaint(); } };
-    try { await Promise.all(Array.from({ length: Math.min(8, parts.length) }, worker)); }
-    catch (e) { if (!F.dead) { F.err = e.message || String(e); F.done = true; repaint(true); } return; }
-    if (F.dead) return;
-    F.done = true; F.upto = null;
-    if (DATA?.sym === F.sym) render(true);           // the full readings now that the day is in
-    // live: the newest trades every 5 seconds until the session ends
+    // 10-minute pieces, the newest day first, each day in time order, eight at a time; each day's CVD grows from its
+    // start as the pieces come in. A past day's pieces are settled, so the data server keeps them for the day.
+    for (const d of days) {
+      const [s0, s1] = wall(d), a0 = (s0 - off) * 1000, e0 = Math.min(Date.now(), (s1 - off) * 1000);
+      for (let a = a0; a < e0; a += 10 * 60e3) parts.push([a, Math.min(e0, a + 10 * 60e3) - 1, d]);
+    }
+    // live: the newest trades every 5 seconds until the session ends, from when the last day is in (older days may still be loading)
     const poll = async () => {
       if (F.dead || FLOW !== F) return;
       const now = Date.now() - 1500;
@@ -1577,7 +1590,35 @@ function ensureFlow() {
       }
       if (F.cursor < F.endAll) F.timer = setTimeout(poll, 5000);
     };
-    F.timer = setTimeout(poll, 5000);
+    let polling = false;
+    const startPoll = () => { if (polling || F.dead) return; polling = true; F.timer = setTimeout(poll, 5000); };
+    const ok = new Array(parts.length).fill(false);
+    const advance = () => {
+      for (const d of days) {
+        const j = parts.findIndex((p, k) => p[2] === d && !ok[k]);
+        uptoDay[d] = j < 0 ? null : Math.round(parts[j][0] / 1000) + off;
+      }
+      F.upto = uptoDay[day];
+    };
+    advance();
+    let i = 0, finished = 0, lastErr = null;
+    const worker = async () => {
+      while (i < parts.length && !F.dead) {
+        const k = i++, [a, b, d] = parts[k];
+        try { await stretch(a, b); }
+        catch (e) { if (d === day) throw e; lastErr = e; continue; }   // an older day that fails only leaves that day blank
+        ok[k] = true; advance(); finished++; F.prog = finished / parts.length; repaint();
+        if (uptoDay[day] == null) startPoll();
+      }
+    };
+    try { await Promise.all(Array.from({ length: Math.min(8, parts.length) }, worker)); }
+    catch (e) { if (!F.dead) { F.err = e.message || String(e); F.done = true; repaint(true); } return; }
+    if (F.dead) return;
+    for (const d of days) if (uptoDay[d] != null && d !== day) uptoDay[d] = null;   // show what an older day did load
+    F.done = true; F.upto = null; uptoDay[day] = null;
+    if (lastErr && finished === 0) F.err = lastErr.message || String(lastErr);
+    if (DATA?.sym === F.sym) render(true);           // the full readings now that the days are in
+    startPoll();
   })();
 }
 
