@@ -15,7 +15,9 @@ total = 0
 for k in range(8):
     d = (datetime(2026, 6, 1) + timedelta(days=k)).date().isoformat()
     full = A.demo_bars(A.BASKET, d)
+    prevd = A.demo_bars(A.BASKET, d + "p")
     sc = L.Scanner(d, True)
+    sc.prev = prevd
     sc.hist5 = {s: [sum(b[5] for b in full[s] if b[0] < 575)] * 20 for s in A.BASKET}
     for s in A.BASKET:
         sc.cvd_fix[s] = A.demo_cvd(full[s])
@@ -26,7 +28,7 @@ for k in range(8):
             sc.rest = {s: [b for b in bb if b[0] <= m] for s, bb in full.items()}
             sc.emit(m, sc.decide(m), 0)
     want = {(s, x["setup"], x["side"], x["at"]) for s in A.BASKET
-            for x in A.signals(full[s], sc.cvd_fix[s]) if x["at"] <= L.ENTRY_UNTIL}
+            for x in A.signals(full[s], sc.cvd_fix[s], prevd[s]) if x["at"] <= L.ENTRY_UNTIL}
     got = {(a["s"], a["setup"], 1 if a["side"] == "LONG" else -1, a["at"]) for a in sc.state["alerts"]}
     assert got == want, (d, sorted(got - want)[:3], sorted(want - got)[:3])
     assert all(a["tier"] == "A" for a in sc.state["alerts"] if a["setup"] == "pullback" and a["side"] == "SHORT"

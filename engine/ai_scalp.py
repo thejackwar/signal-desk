@@ -64,7 +64,7 @@ BASKET = ["NVDA", "AMD", "AVGO", "MU", "PLTR", "SMCI", "ORCL", "DELL", "MRVL", "
 INDEX = ["QQQ", "SMH"]
 FROM = os.environ.get("WINDOW_FROM", "2026-05-28")          # first session with CVD in the cache
 WARM = 20                                                    # sessions before FROM for relative volume
-SETUPS = ["pullback", "orb", "absorption"]
+SETUPS = ["pullback", "orb", "absorption", "levelbreak"]
 TPS = ["1", "1.5", "2"]
 HOLDS = [10, 20, 45]
 HARD = 705                                                   # 11:45 New York
@@ -98,8 +98,16 @@ def series(bb, delta):
     return vwap, (cv if delta is not None else None)
 
 
-def signals(bb, delta):
-    """Every setup's signals for one stock-day. Needs CVD (returns [] without it)."""
+LV_TOL = 0.001          # levelbreak: a "test" = the candle's low (long) comes within 0.10% of the level
+LV_HOLD = 0.0015        # ... and no candle CLOSES more than 0.15% through it while the level is holding
+LV_LOOK = 60            # look back at most 60 minutes for the tests
+LV_SPAN = 15            # the first test at least 15 minutes before the breakout
+LV_ROOM = 0.015         # the range above the level is at most 1.5% tall
+
+
+def signals(bb, delta, prev=None):
+    """Every setup's signals for one stock-day. Needs CVD (returns [] without it). prev = the previous day's
+    1-minute bars (for its value area / POC / high / low as levels); without it only today's levels are used."""
     if delta is None or len(bb) < 6 or bb[0][0] != 570:   # causal: works on a morning so far (live)
         return []
     vwap, cvd = series(bb, delta)
@@ -111,6 +119,48 @@ def signals(bb, delta):
         return []
     orh, orl = max(H[i] for i in orn), min(L[i] for i in orn)
     out, count, last = [], defaultdict(int), {}
+    # levels for levelbreak: today's VWAP and developing POC (both move), the previous day's VAH / VAL / POC / H / L
+    step = C[0] * 0.0005
+    pv_vol, poc_k, poc = defaultdict(float), None, []
+    for i in range(len(bb)):
+        k = round(bb[i][6] / step)
+        pv_vol[k] += Vo[i]
+        if poc_k is None or pv_vol[k] > pv_vol[poc_k]:
+            poc_k = k
+        poc.append(poc_k * step)
+    LEVELS = [("VWAP", vwap), ("POC", poc)]
+    if prev:
+        va = value_area(prev)
+        stat = {"prev VAL": va[0], "prev POC": va[1], "prev VAH": va[2],
+                "prev high": max(b[2] for b in prev), "prev low": min(b[3] for b in prev)}
+        LEVELS += [(n, [x] * len(bb)) for n, x in stat.items()]
+
+    def level_break(i, side):
+        """Tests of a level that held (3+, first one 15+ min ago), then a close out of the range above (long) /
+        below (short) it. Returns (level name, stop) or None."""
+        for name, lv in LEVELS:
+            touches, first, prev_touch = 0, None, False
+            for k in range(i - 1, max(-1, i - 1 - LV_LOOK), -1):
+                x = lv[k]
+                if (C[k] < x * (1 - LV_HOLD)) if side > 0 else (C[k] > x * (1 + LV_HOLD)):
+                    break                                          # the level gave way: tests before this don't count
+                t = (L[k] <= x * (1 + LV_TOL)) if side > 0 else (H[k] >= x * (1 - LV_TOL))
+                if t and not prev_touch:
+                    touches += 1
+                if t:
+                    first = k
+                prev_touch = t
+            if touches < 3 or first is None or M[i] - M[first] < LV_SPAN:
+                continue
+            if side > 0:
+                top = max(H[first:i])
+                if C[i] > top >= C[i - 1] and top <= lv[i] * (1 + LV_ROOM):
+                    return name, min(L[first:i + 1]) - C[i] * 0.0002
+            else:
+                bot = min(L[first:i])
+                if C[i] < bot <= C[i - 1] and bot >= lv[i] * (1 - LV_ROOM):
+                    return name, max(H[first:i + 1]) + C[i] * 0.0002
+        return None
 
     def add(setup, side, i, stop, extra=None):
         e = C[i]
@@ -171,6 +221,15 @@ def signals(bb, delta):
         if (above <= 2 and vwap[i] < vwap[i - 10] and C[i] < vwap[i] and hi4 >= vwap[i] * 0.9985
                 and d3 > 0 > D[i] and C[i] < L[i - 1]):
             add("pullback", -1, i, hi4 + tick)
+        # --- level hold, then breakout (both sides): volume 1.5x the last 20 minutes, CVD with the move
+        if i >= 20:
+            avg20 = sum(Vo[i - 20:i]) / 20
+            if avg20 > 0 and Vo[i] >= 1.5 * avg20:
+                for side in (1, -1):
+                    if side * D[i] > 0 and side * (cvd[i] - cvd[i - 5]) > 0 and side * (C[i] - C[i - 1]) > 0:
+                        hit = level_break(i, side)
+                        if hit:
+                            add("levelbreak", side, i, hit[1], {"level": hit[0]})
         # --- opening-range breakout with order flow
         if m <= 630:
             avg10 = sum(Vo[i - 10:i]) / 10
@@ -614,7 +673,7 @@ def main() -> None:
             bb = bars[s]
             cv = demo_cvd(bb) if a.demo else cache.get(f"{s}|{d}")
             cov[cv is None] += 1
-            for sig in signals(bb, cv):
+            for sig in signals(bb, cv, prev_bars.get(s)):
                 al = lambda ix: (None if sig["at"] not in side_of.get(ix, {})  # noqa: E731
                                  else side_of[ix][sig["at"]] == (sig["side"] > 0))
                 row = {"s": s, "d": d, "setup": sig["setup"], "side": sig["side"], "at": sig["at"],

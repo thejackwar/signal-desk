@@ -107,3 +107,17 @@ assert r["why"] == "run_floor" and r["usd"] == 50.0, "floor +$50 keeps the $50"
 va = A.value_area([(570 + k, 100, 100, 100, 100, 1000 if k == 5 else 10, 100 + 0.1 * k) for k in range(20)])
 assert va[0] <= va[1] <= va[2] and abs(va[1] - 100.5) < 0.06, va
 print("ai_scalp let-it-run: all checks passed")
+
+# ---- level hold, then breakout: four tests of a flat level at 100 (VWAP-like), then a close above the range on volume
+base = [100.6, 100.3, 100.05, 100.4, 100.7, 100.3, 100.04, 100.5, 100.8, 100.35, 100.03, 100.45, 100.6,
+        100.2, 100.06, 100.5, 100.7, 100.75]
+pre = [100.8] * 20                                               # above the level before the tests
+cl = [100.8] * 5 + pre + base + [101.2] + [101.3] * 10
+vol = [1000] * (5 + len(pre) + len(base)) + [5000] + [1000] * 10
+bb = day(cl, vol)
+dl = {b[0]: (300 if b[4] >= b[1] else -200) for b in bb}
+sig = [x for x in A.signals(bb, dl, [(570 + k, 100, 100.02, 99.98, 100, 1000, 100) for k in range(30)])
+       if x["setup"] == "levelbreak"]
+assert sig and sig[0]["side"] == 1 and sig[0]["at"] == bb[5 + len(pre) + len(base)][0] + 1, sig
+assert sig[0]["stop"] < 100.0, "stop under the lowest test"
+print("ai_scalp levelbreak: all checks passed")

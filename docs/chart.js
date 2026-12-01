@@ -1956,7 +1956,7 @@ function drawSigCard() {
   }
   if (SIG.sc) {
     const T = SIG.pat, X = T.X, long = T.dir === "LONG";
-    const SN = { pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme" };
+    const SN = { pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme", levelbreak: "Level held, then breakout" };
     const res = T.why === "open" ? "still open" : T.why === "target" ? `WIN +$50 at ${esc(X.closed || "")}` : T.why === "stop" ? `LOSS −$100 at ${esc(X.closed || "")}` : `closed at 15:55, ${X.usd >= 0 ? "+" : "−"}$${Math.abs(Math.round(X.usd))}`;
     box.hidden = false;
     box.innerHTML = `<div class="sghd"><span class="pill ${long ? "bull" : "bear"}">${long ? "▲ Long" : "▼ Short"}</span><h2>${esc(label(SIG.a.ticker))} · ${esc(SN[X.setup] || X.setup)}</h2><span class="dim">${esc(SIG.a.date)} · ${esc(X.time)} New York · tier ${esc(X.tier)} · 1-minute chart</span></div>

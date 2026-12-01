@@ -182,6 +182,7 @@ class Scanner:
         self.rest: dict[str, list[tuple]] = {}
         self.cvd_fix: dict[str, dict[int, float]] = defaultdict(dict)   # REST-rebuilt minutes (gaps)
         self.hist5: dict[str, list[float]] = {}
+        self.prev: dict[str, list[tuple]] = {}                          # yesterday's bars: levels for levelbreak
         self.top3: set[str] = set()
         self.rvol: dict[str, float] = {}
         self.seen: set[tuple] = set()
@@ -229,7 +230,7 @@ class Scanner:
             bb, dl = self.day(s, m + 1)
             if not bb or bb[0][0] != 570:
                 continue
-            for sig in A.signals(bb, dl):
+            for sig in A.signals(bb, dl, self.prev.get(s)):
                 key = (s, sig["setup"], sig["side"], sig["at"])
                 if sig["at"] != m + 1 or key in self.seen:
                     continue
@@ -240,7 +241,7 @@ class Scanner:
                      "time": hm(m + 1), "at": m + 1, "entry": round(e, 2),
                      "target": round(e * (1 + side * A.WIN_USD / A.SIZE), 2),
                      "stop": round(e * (1 - side * A.STOP_USD / A.SIZE), 2),
-                     "structure_stop": round(sig["stop"], 2), "vwap_pct": sig["stretch"],
+                     "structure_stop": round(sig["stop"], 2), "vwap_pct": sig["stretch"], "level": sig.get("level"),
                      "rvol": round(self.rvol[s], 2) if s in self.rvol else None, "top3": s in self.top3,
                      "detected": None, "result": "open", "usd": None}
                 new.append(a)
@@ -261,7 +262,8 @@ class Scanner:
             a["detected"] = round(time.time() - t_close, 2) if not self.replay else None
             self.state["alerts"].append(a)
             setup = {"pullback": "Pullback to VWAP + CVD turn", "orb": "Opening-range breakout + CVD",
-                     "absorption": "Absorption at a new extreme"}[a["setup"]]
+                     "absorption": "Absorption at a new extreme",
+                     "levelbreak": f"Level held, then breakout ({a.get('level', 'level')})"}[a["setup"]]
             if a["tier"] == "A" or PUSH_ALL:
                 notify(f"{a['side']} {a['s']} {a['entry']}  ({a['time']} NY)",
                        f"{setup}{' - TOP-3 SHORT (tested)' if a['tier'] == 'A' else ' (tier B: no edge in the test)'}."
@@ -430,6 +432,7 @@ def replay(d: str) -> Scanner:
     sc = Scanner(d, True)
     days = [x for x in V.trading_days() if x < d]
     sc.hist5 = first5_history(days)
+    sc.prev = bars_range(BASKET, days[-1], "09:30", "16:00")
     full = bars_range(BASKET, d, "09:30", "16:00")
     cache = V.load_cache()
     for s in BASKET:
@@ -452,7 +455,7 @@ def replay(d: str) -> Scanner:
         print(f"{d}: no bars - not a trading day?", flush=True)
     # parity with the backtest: the same signals as ai_scalp on the whole day
     want = {(s, x["setup"], x["side"], x["at"]) for s in BASKET if full.get(s)
-            for x in A.signals(full[s], sc.cvd_fix[s]) if x["at"] <= ENTRY_UNTIL}
+            for x in A.signals(full[s], sc.cvd_fix[s], sc.prev.get(s)) if x["at"] <= ENTRY_UNTIL}
     got = {(a["s"], a["setup"], 1 if a["side"] == "LONG" else -1, a["at"]) for a in sc.state["alerts"]}
     print(f"parity with the backtest: {len(got)} live alerts, {len(want)} backtest signals, "
           f"{'IDENTICAL' if got == want else f'DIFFERENT: only live {sorted(got - want)[:5]}, only test {sorted(want - got)[:5]}'}",
@@ -541,6 +544,7 @@ def main() -> None:
     sc = Scanner(d, False)
     t0 = time.time()
     sc.hist5 = first5_history(days)
+    sc.prev = bars_range(BASKET, days[-1], "09:30", "16:00")
     print(f"{d}: streaming {len(BASKET)} AI stocks, history ready in {time.time() - t0:.0f}s", flush=True)
     notify("Scalp alerts on", f"Streaming {len(BASKET)} AI stocks. Entries 09:35-11:30 New York.", "eyes", False)
     asyncio.run(live(sc))
