@@ -7,7 +7,7 @@
   // and strategy pages (Alerts, Live trades, Strategy Lab, Board, Pairs, VIX, Practice, Learn, Brokers …) are hidden,
   // not deleted: their routes send you to the Terminal (index.html HIDDEN_ROUTES) and their workflows are switched off.
   const SECTIONS = [
-    { id: "terminal", name: "Terminal", items: [["Terminal", "#terminal", /^terminal/], ["Flush scanner", "flush.html"], ["News Day", "newsday.html"]] },
+    { id: "terminal", name: "Terminal", items: [["Terminal", "#terminal", /^terminal/], ["Flush scanner", "flush.html"], ["News Day", "newsday.html"], ["Scalp signals", "scalp.html"]] },
     { id: "markets", name: "Markets", items: [
       ["Markets", "#stocks", /^(stocks|stock-.*)$/], ["Heatmap", "#heatmap", /^heatmap$/],
       ["News & calendar", "#news", /^(news|buzz|mood|earnings.*|calendar.*)$/], ["Crypto dashboard", "#crypto", /^crypto/, "crypto-only"]] },
@@ -67,8 +67,9 @@ html:not([data-market="crypto"]) .ics-sub a.crypto-only{display:none}
     addCss();
     const html = subHtml();
     const bar = document.querySelector("nav.bar");
-    if (!html || !bar) return;
-    bar.insertAdjacentHTML("afterend", html);
+    if (!html) return;
+    // pages without the top bar (flush.html, scalp.html): the tab row goes at the very top
+    if (bar) bar.insertAdjacentHTML("afterend", html); else document.body.insertAdjacentHTML("afterbegin", html);
     const cur = document.querySelector('.ics-sub a[aria-current="page"]');
     if (cur) cur.parentElement.scrollLeft = cur.offsetLeft - 60;
   }
