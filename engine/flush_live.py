@@ -142,12 +142,14 @@ def main() -> None:
                       "CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). "
                       "Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also "
                       "needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. "
-                      "EARLY adapts to each stock and each day, with no CVD condition: the move from the open must be at least the stock's usual first-15-minute range and at least 6 of today's typical 1-minute candles, and it fires when price comes back 2 typical candles off the high (or low) on a candle closing the other way - bigger moves and pullbacks needed on wild days, smaller on quiet ones. "
+                      "EARLY is a scored reversal with no fixed % or minutes and no CVD condition: right after a session high (or low), when a candle closes back against the move, it scores how far price stretched from VWAP and how fast it got there (both in that stock's typical 1-minute candles today), how far it has come back, volume vs usual, plus a bonus if CVD is still pushing the old way (absorption). Alerts only at a high score. "
                       f"Scanning until {UNTIL // 60}:{UNTIL % 60:02d} New York."}
     cvd: dict[str, dict[int, float]] = {s: {} for s in syms}
     alerted: set[str] = set()
+    best: dict = {}                              # best EARLY score per stock and side (for tuning)
 
     def save(push_git: bool) -> None:
+        state["early_best"] = sorted(best.values(), key=lambda x: -x["score"])[:40]
         state["updated"] = ny_now().strftime("%H:%M:%S") if not replay else "replay"
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text(json.dumps(state, indent=1))
@@ -178,11 +180,11 @@ def main() -> None:
         setup = {"s": s, "tier": tier, "side": "LONG" if side > 0 else "SHORT", "time": f"{(m + 1) // 60}:{(m + 1) % 60:02d}",
                  "entry": round(t["entry"], 2), "stop": round(t["stop"], 2),
                  "flush_pct": round((t["stop"] / op - 1) * 100, 2), "risk_pct": round(abs(t["entry"] / t["stop"] - 1) * 100, 2),
-                 "vol_x": round(vol, 1), "stretch_x": round(abs(t["stop"] / op - 1) / rule["range15"], 1) if rule.get("range15") else None, "cvd_k": round(sum(cvd[s].values()) / 1e3, 1),
+                 "vol_x": round(vol, 1), **({k: t[k] for k in ("score", "stretch", "speed", "back", "absorb")} if tier == "EARLY" else {}), "cvd_k": round(sum(cvd[s].values()) / 1e3, 1),
                  "vwap": round(r["vwap"][-1], 2), "levels": levels_text(r["static"], r["vwap"][-1], t["entry"], side)}
         state["setups"].append(setup)
         notify(f"{'' if tier == 'WATCH' else tier + ' '}{setup['side']} {s} {setup['time']} at {setup['entry']}",
-               (f"{'Fell' if side > 0 else 'Rose'} {abs(setup['flush_pct']):.1f}% from the open, price turned {'up' if side > 0 else 'down'} ({setup['stretch_x']}x its usual opening range; CVD not checked, day CVD {setup['cvd_k']}k). " if tier == "EARLY" else
+               (f"Reversal score {setup['score']}: {setup['stretch']} candles from VWAP, {setup['speed']} candles in 10 min, {setup['back']} back off the {'low' if side > 0 else 'high'}{', CVD still pushing the other way (absorption)' if setup['absorb'] else ''}. " if tier == "EARLY" else
                             f"{'Fell' if side > 0 else 'Rose'} {abs(setup['flush_pct']):.1f}% from the open with CVD, now reversing: price and CVD turned {'up' if side > 0 else 'down'}. ") +
                f"Stop {setup['stop']} ({setup['risk_pct']}% away). Volume {setup['vol_x']}x usual. "
                f"VWAP {setup['vwap']}. Next levels: {setup['levels']}.", side > 0)
@@ -204,12 +206,16 @@ def main() -> None:
             bb, rule = bars.get(s, []), rules.get(s)
             if not rule or len(bb) < 5 or bb[0][0] != 570:
                 continue
-            if (s, want, "EARLY") not in alerted:   # EARLY: price turns at the extreme, CVD not needed
-                r = F.run_day(bb, cvd[s], prev.get(s, []), {**rule, "price_only": True, "entry_until": UNTIL, "side": want})
-                t = r["trade"]
-                if t and t["entry_m"] >= m - 1:
-                    alerted.add((s, want, "EARLY"))
-                    new.append(add_setup(s, bb, rule, r, t, "EARLY"))
+            if (s, want, "EARLY") not in alerted:   # EARLY: scored price reversal, CVD only as a bonus
+                sc = F.early_score(bb, cvd[s], rule, want)
+                if sc:
+                    key = (s, want)
+                    if sc["score"] > best.get(key, {}).get("score", -1):
+                        best[key] = {"s": s, "side": "LONG" if want > 0 else "SHORT", "time": hm(m + 1), **sc}
+                    if sc["score"] >= F.EARLY_MIN_SCORE:
+                        alerted.add((s, want, "EARLY"))
+                        r = F.run_day(bb, cvd[s], prev.get(s, []), {"loose": True, "side": want})
+                        new.append(add_setup(s, bb, rule, r, {**sc, "entry_m": m}, "EARLY"))
             if (s, want) in alerted:
                 continue
             r = F.run_day(bb, cvd[s], prev.get(s, []), {**rule, "side": want})          # strong: all the v3 rules

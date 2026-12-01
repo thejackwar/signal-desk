@@ -60,8 +60,8 @@ async function load() {
         <div><div class="k">Entry</div><div class="v">${esc(x.entry)}</div></div>
         <div><div class="k">Stop (${x.side === "LONG" ? "low" : "high"} of the move)</div><div class="v">${esc(x.stop)} <span class="k">${esc(x.risk_pct)}%</span></div></div>
         <div><div class="k">Move from the open</div><div class="v">${esc(x.flush_pct)}%</div></div>
-        <div><div class="k">Volume vs usual</div><div class="v">${esc(x.vol_x)}×</div></div>${x.stretch_x != null ? `
-        <div><div class="k">Move vs usual</div><div class="v">${esc(x.stretch_x)}×</div></div>` : ""}
+        <div><div class="k">Volume vs usual</div><div class="v">${esc(x.vol_x)}×</div></div>${x.score != null ? `
+        <div><div class="k">Reversal score</div><div class="v">${esc(x.score)}${x.absorb ? " · absorption" : ""}</div></div>` : ""}
         <div><div class="k">VWAP</div><div class="v">${esc(x.vwap)}</div></div>
         <div><div class="k">CVD so far</div><div class="v">${esc(x.cvd_k)}k</div></div>
       </div>

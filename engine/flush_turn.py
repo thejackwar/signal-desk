@@ -249,6 +249,62 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
     return {**out, "trade": trade, "vwap": vwap, "sd": sd, "cvd": cv}
 
 
+
+# ---------------------------------------------------------------- EARLY tier: scored reversal (live scanner)
+# No fixed % or minutes and no CVD condition. Everything is measured in today's typical 1-minute candle for the
+# stock ("unit" = median candle high-low so far, as a fraction of price), so wild days and quiet days scale alike.
+EARLY_FRESH = int(os.environ.get("EARLY_FRESH", "12"))      # the high/low must be at most this many minutes old
+EARLY_MIN_SCORE = float(os.environ.get("EARLY_MIN_SCORE", "4"))
+
+
+def early_score(bb: list[tuple], cvd_d: dict[int, float], rule: dict, side: int) -> dict | None:
+    """Score the reversal on the LAST bar of bb. side -1 = a run up that is failing (short), +1 = a flush failing (long).
+    Candidate: the session high (low) came 1..EARLY_FRESH minutes ago and the last candle closes against the move,
+    at least 1 typical candle off the extreme. Score (each part ~1 = ordinary, more = more extreme):
+      stretch  how far the extreme got from VWAP, in typical candles / 6
+      speed    how far price travelled in the 10 minutes into the extreme, in typical candles / 6
+      turn     how far price has already come back off the extreme, in typical candles / 2   (x0.5)
+      absorb   1 if CVD is still pushing the old way while price turns (buyers absorbed at a top)  (x1)
+      volume   volume so far vs usual for the time of day, capped at 3   (x0.5)"""
+    n = len(bb)
+    if n < 5:
+        return None
+    s = -side                                     # +1: the move was up (we look at the high)
+    ext = [b[2] for b in bb] if s > 0 else [-b[3] for b in bb]
+    e_i = max(range(n - 1), key=lambda k: ext[k])
+    if not 1 <= n - 1 - e_i <= EARLY_FRESH or ext[n - 1] >= ext[e_i]:
+        return None
+    rng = sorted((b[2] - b[3]) / b[4] for b in bb)
+    unit = max(rng[len(rng) // 2], 1e-4)
+    X = abs(ext[e_i])
+    o, c = bb[-1][1], bb[-1][4]
+    back = s * (X - c) / (unit * X)
+    if back < 1 or not (c < o if s > 0 else c > o):
+        return None
+    pv = vol = 0.0
+    for b in bb[:e_i + 1]:
+        pv += b[6] * b[5]
+        vol += b[5]
+    vw = pv / vol if vol else X
+    stretch = s * (X - vw) / (unit * X) / 6
+    w = bb[max(0, e_i - 10):e_i + 1]
+    start = min(b[3] for b in w) if s > 0 else max(b[2] for b in w)
+    speed = s * (X - start) / (unit * X) / 6
+    if stretch <= 0 or speed <= 0:
+        return None
+    mins = [b[0] for b in bb]
+    cv, cum = [], 0.0
+    for m in mins:
+        cum += cvd_d.get(m, 0.0)
+        cv.append(cum)
+    absorb = 1.0 if s * cv[e_i] > 0 and s * (cv[-1] - cv[e_i]) >= 0 else 0.0
+    usual = (rule.get("vol") or {}).get(n - 1)
+    rvol = min(3.0, sum(b[5] for b in bb) / usual) if usual else 1.0
+    score = stretch + speed + 0.5 * back / 2 + absorb + 0.5 * rvol
+    return {"side": side, "score": round(score, 2), "entry": c, "stop": X * (1 + V.TICK) if s > 0 else X * (1 - V.TICK),
+            "extreme_m": mins[e_i], "stretch": round(stretch * 6, 1), "speed": round(speed * 6, 1),
+            "back": round(back, 1), "absorb": bool(absorb), "rvol": round(rvol, 1)}
+
 def _cvd(job):
     s, d = job
     return d, V.day_cvd(s, d, "16:00")
