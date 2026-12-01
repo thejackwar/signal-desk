@@ -1,0 +1,86 @@
+name: Trade labeler data
+
+# Builds the mornings for docs/labeler.html (engine/labeler_data.py): 1-minute candles 08:00-12:00 New York and an
+# ATAS-like CVD (odd lots out) for each ticker and session. Run by hand; days already built are kept.
+on:
+  push:
+    branches: [main]
+    paths: ["engine/labeler_data.py"]
+  workflow_dispatch:
+    inputs:
+      tickers:
+        description: "Tickers, comma separated"
+        default: "NVDA,AMD,TSLA,META,AAPL,MSFT,AMZN,GOOGL,AVGO,PLTR"
+      days:
+        description: "How many recent sessions"
+        default: "60"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: labeler-data
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tickers: ${{ steps.p.outputs.tickers }}
+    steps:
+      - id: p
+        run: echo "tickers=$(echo '${{ inputs.tickers || 'NVDA,AMD,TSLA,META,AAPL,MSFT,AMZN,GOOGL,AVGO,PLTR' }}' | tr -d ' ' | jq -R -c 'split(",")')" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        ticker: ${{ fromJson(needs.plan.outputs.tickers) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "800"
+        run: python -u engine/labeler_data.py --tickers ${{ matrix.ticker }} --days ${{ inputs.days || '60' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: labeler-${{ matrix.ticker }}
+          path: docs/data/labeler/${{ matrix.ticker }}/
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Commit
+        run: |
+          for d in dl/labeler-*; do t=${d#dl/labeler-}; mkdir -p docs/data/labeler/$t; cp -n $d/*.json docs/data/labeler/$t/ 2>/dev/null || true; done
+          rm -rf dl
+          python - <<'PY'
+          import json, pathlib
+          o = pathlib.Path("docs/data/labeler")
+          t = sorted(p.name for p in o.iterdir() if p.is_dir())
+          idx = {"tickers": t, "days": {s: sorted(f.stem for f in (o / s).glob("*.json")) for s in t},
+                 "note": "CVD: odd lots out, NBBO quote rule, midpoint neutral; d = lit exchanges, d2 = all venues (engine/labeler_data.py)"}
+          (o / "index.json").write_text(json.dumps(idx, separators=(",", ":")))
+          print({s: len(v) for s, v in idx["days"].items()})
+          PY
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          git add docs/data/labeler
+          git diff --cached --quiet && exit 0
+          git commit -m "Trade labeler data"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && break; sleep 5; done

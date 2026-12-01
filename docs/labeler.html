@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="sections.js?v=5" defer></script>
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<title>Trade labeler</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#0d1117);--panel:light-dark(#fff,#161b22);--ink:light-dark(#111,#e6edf3);--soft:light-dark(#5b6370,#8b949e);--line:light-dark(#e1e4e8,#30363d);--up:#1baf7a;--dn:#e34948;--acc:#2f81f7;--vw:#3fd34a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1400px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:22px;margin:0 0 2px}.sub{color:var(--soft);font-size:13px;margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+select,input,button,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:36px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc)}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.long{background:var(--up);color:#fff;border-color:var(--up);font-weight:600}button.short{background:var(--dn);color:#fff;border-color:var(--dn);font-weight:600}
+button[disabled]{opacity:.45;cursor:default}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px}@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.charts{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
+#cPrice{height:470px}#cCvd{height:170px;border-top:1px solid var(--line)}#cVol{height:90px;border-top:1px solid var(--line)}
+.plab{position:absolute;left:8px;z-index:3;font-size:12px;color:var(--soft);pointer-events:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.panel h2{font-size:15px;margin:0 0 8px}
+.k{font-size:12px;color:var(--soft)}.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.big{font-size:20px;font-variant-numeric:tabular-nums}
+textarea{width:100%;min-height:54px;resize:vertical}
+.lab{border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;font-size:13px}
+.lab b.L{color:var(--up)}.lab b.S{color:var(--dn)}.pos{color:var(--up)}.neg{color:var(--dn)}
+.lab button{min-height:28px;padding:2px 8px;font-size:12px;float:right}
+.hint{font-size:12px;color:var(--soft);margin-top:6px}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:0 8px;font-size:12px;color:var(--soft)}
+kbd{border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Trade labeler</h1>
+  <p class="sub">Replay a past morning one minute at a time and mark the trades you would really take, and the days you'd pass. 1-minute candles 08:00–12:00 New York; VWAP and CVD from 09:30. CVD is built like ATAS on dxFeed (odd lots left out). Your labels stay in this browser; <b>Copy all labels</b> and paste them to Claude.</p>
+  <div class="bar">
+    <select id="tk" aria-label="Ticker"></select>
+    <button id="dPrev" aria-label="Previous day">‹</button><select id="dt" aria-label="Day"></select><button id="dNext" aria-label="Next day">›</button>
+    <span class="pill" id="done"></span>
+    <span style="flex:1"></span>
+    <label class="k"><input type="checkbox" id="replay" checked> Replay (no peeking)</label>
+    <select id="cvdSrc" aria-label="CVD version"><option value="d">CVD: lit exchanges (closest to ATAS)</option><option value="d2">CVD: all venues</option></select>
+    <label class="k"><input type="checkbox" id="bands" checked> VWAP bands</label>
+  </div>
+  <div class="grid">
+    <div>
+      <div class="charts">
+        <span class="plab" style="top:6px" id="title"></span><div id="cPrice"></div>
+        <span class="plab" style="top:478px">CVD</span><div id="cCvd"></div>
+        <span class="plab" style="top:650px">Volume</span><div id="cVol"></div>
+      </div>
+      <div class="bar" style="margin-top:8px">
+        <button id="rStart" title="Back to 09:30">⏮ 09:30</button>
+        <button id="rBack" title="One minute back (←)">◀ 1m</button>
+        <button id="rFwd" title="One minute forward (→)">1m ▶</button>
+        <button id="rFwd5" title="Five minutes forward (Shift+→)">5m ▶▶</button>
+        <button id="rPlay" title="Play / pause (Space)">▶ Play</button>
+        <select id="speed" aria-label="Speed"><option value="1000">1 min / s</option><option value="400" selected>1 min / 0.4 s</option><option value="150">fast</option></select>
+        <span class="big" id="clock">–</span><span class="k" id="pxnow"></span>
+      </div>
+      <div class="hint">Keys: <kbd>→</kbd> next minute, <kbd>Shift</kbd>+<kbd>→</kbd> 5 minutes, <kbd>←</kbd> back, <kbd>Space</kbd> play/pause, <kbd>L</kbd> long, <kbd>S</kbd> short, <kbd>X</kbd> exit. With replay off you can also click a candle to put the cursor there.</div>
+    </div>
+    <div>
+      <div class="panel">
+        <h2>Mark a trade at the cursor</h2>
+        <div class="k">Entry = the close of the last candle you see (the moment you'd click buy/sell).</div>
+        <div class="row"><button class="long" id="bLong">Long here (L)</button><button class="short" id="bShort">Short here (S)</button></div>
+        <div class="row"><label class="k" style="flex:1">Stop (optional)<input id="stop" inputmode="decimal" placeholder="price" style="width:100%"></label><button id="bStopVw" title="Stop just under/over VWAP now">at VWAP</button></div>
+        <div class="row"><button id="bExit" disabled>Exit here (X)</button><button id="bCancel" disabled>Cancel trade</button></div>
+        <label class="k">Why (one line: what you saw)<textarea id="why" placeholder="e.g. CVD turned up after the pullback, price back above VWAP, held the half gap"></textarea></label>
+        <div class="row"><button id="bNone">No trade today</button><button id="bSkip" title="A setup that looks right but you'd pass on">Looks like a setup, I'd skip it</button></div>
+        <div id="open" class="hint"></div>
+      </div>
+      <div class="panel" style="margin-top:10px">
+        <h2>Labels on this day</h2><div id="labs"></div>
+        <div class="row" style="margin-top:10px"><button id="bCopy">Copy all labels</button><button id="bDl">Download</button></div>
+        <div class="hint" id="tot"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY = "labeler.v1", BASE = "data/labeler/", SIZE = 10000;
+const hm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+let IDX = null, D = null, cur = 0, open = null, timer = null;
+let labels = []; try { labels = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { labels = []; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(labels)); } catch (e) {} };
+
+// ---------------- charts
+const css = getComputedStyle(document.documentElement);
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+const ink = dark ? "#e6edf3" : "#111", grid = dark ? "#21262d" : "#eef0f3", soft = dark ? "#8b949e" : "#5b6370";
+const opts = h => ({ autoSize: true, layout: { background: { color: "transparent" }, textColor: soft, fontSize: 11 },
+  grid: { vertLines: { color: grid }, horzLines: { color: grid } }, rightPriceScale: { borderColor: grid, minimumWidth: 70 },
+  timeScale: { borderColor: grid, timeVisible: true, secondsVisible: false, rightOffset: 8 }, crosshair: { mode: 0 } });
+const LW = LightweightCharts;
+const cP = LW.createChart($("cPrice"), opts(470)), cC = LW.createChart($("cCvd"), opts(170)), cV = LW.createChart($("cVol"), opts(90));
+const sC = cP.addCandlestickSeries({ upColor: "#1baf7a", downColor: "#e34948", wickUpColor: "#1baf7a", wickDownColor: "#e34948", borderVisible: false });
+const sVW = cP.addLineSeries({ color: "#3fd34a", lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false });
+const bandS = [1, -1, 2, -2].map(k => cP.addLineSeries({ color: Math.abs(k) === 1 ? "#39c5cf" : "#2f81f7", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }));
+const fmtM = v => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + "M" : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(0) + "K" : v.toFixed(0));
+const sCvd = cC.addCandlestickSeries({ upColor: "#1baf7a", downColor: "#e34948", wickVisible: false, borderVisible: false,
+  priceFormat: { type: "custom", formatter: fmtM, minMove: 1 } });
+const sVol = cV.addHistogramSeries({ priceFormat: { type: "volume" }, priceLineVisible: false });
+const charts = [cP, cC, cV];
+let syncing = false;
+charts.forEach(ch => ch.timeScale().subscribeVisibleLogicalRangeChange(r => {
+  if (syncing || !r) return; syncing = true; charts.forEach(o => o !== ch && o.timeScale().setVisibleLogicalRange(r)); syncing = false; }));
+let priceLines = [];
+const ts = m => Math.floor(Date.UTC(+D.date.slice(0, 4), +D.date.slice(5, 7) - 1, +D.date.slice(8, 10)) / 1000) + m * 60;  // NY wall clock
+
+// ---------------- data
+function derive() {
+  let pv = 0, vv = 0, p2 = 0, cv = 0;
+  const src = D[$("cvdSrc").value] || D.d;
+  D.vwap = []; D.sd = []; D.cvd = [];
+  D.t.forEach((m, i) => {
+    if (m < 570) { D.vwap.push(null); D.sd.push(null); D.cvd.push(null); return; }
+    pv += D.vw[i] * D.v[i]; vv += D.v[i]; p2 += D.vw[i] * D.vw[i] * D.v[i];
+    const mu = vv ? pv / vv : D.c[i]; D.vwap.push(mu); D.sd.push(vv ? Math.sqrt(Math.max(0, p2 / vv - mu * mu)) : 0);
+    const o = cv; cv += src[i] || 0; D.cvd.push([o, cv]);
+  });
+}
+function draw(fit) {
+  const n = $("replay").checked ? cur + 1 : D.t.length;
+  const rng = [...Array(n).keys()];
+  sC.setData(rng.map(i => ({ time: ts(D.t[i]), open: D.o[i], high: D.h[i], low: D.l[i], close: D.c[i] })));
+  sVW.setData(rng.filter(i => D.vwap[i] != null).map(i => ({ time: ts(D.t[i]), value: D.vwap[i] })));
+  bandS.forEach((s, k) => { const m = [1, -1, 2, -2][k];
+    s.setData($("bands").checked ? rng.filter(i => D.vwap[i] != null && D.t[i] >= 575).map(i => ({ time: ts(D.t[i]), value: D.vwap[i] + m * D.sd[i] })) : []); });
+  // every minute gets a point (blank before 09:30) so the three panels stay lined up minute for minute
+  sCvd.setData(rng.map(i => { if (!D.cvd[i]) return { time: ts(D.t[i]) }; const [o, c] = D.cvd[i]; return { time: ts(D.t[i]), open: o, close: c, high: Math.max(o, c), low: Math.min(o, c) }; }));
+  sVol.setData(rng.map(i => ({ time: ts(D.t[i]), value: D.v[i], color: D.c[i] >= D.o[i] ? "rgba(27,175,122,.6)" : "rgba(227,73,72,.6)" })));
+  // markers: labels of this day (entries / exits that are already visible)
+  const mk = [];
+  for (const L of dayLabels()) {
+    if (L.type !== "trade") continue;
+    const ei = D.t.indexOf(L.entry_m), xi = D.t.indexOf(L.exit_m);
+    if (ei >= 0 && ei < n) mk.push({ time: ts(L.entry_m), position: L.side === "long" ? "belowBar" : "aboveBar", color: L.side === "long" ? "#1baf7a" : "#e34948", shape: L.side === "long" ? "arrowUp" : "arrowDown", text: (L.side === "long" ? "L " : "S ") + L.entry_px });
+    if (xi >= 0 && xi < n) mk.push({ time: ts(L.exit_m), position: L.side === "long" ? "aboveBar" : "belowBar", color: "#d29922", shape: "circle", text: "exit " + L.exit_px });
+  }
+  if (open && D.t.indexOf(open.entry_m) < n) mk.push({ time: ts(open.entry_m), position: open.side === "long" ? "belowBar" : "aboveBar", color: "#2f81f7", shape: open.side === "long" ? "arrowUp" : "arrowDown", text: "open " + open.entry_px });
+  mk.sort((a, b) => a.time - b.time); sC.setMarkers(mk);
+  if (fit) charts.forEach(ch => ch.timeScale().fitContent());
+  else if ($("replay").checked) charts.forEach(ch => ch.timeScale().scrollToRealTime());
+  $("clock").textContent = hm(D.t[cur]) + " NY";
+  const i = cur, vw = D.vwap[i];
+  $("pxnow").textContent = `close ${D.c[i].toFixed(2)}` + (vw ? ` · VWAP ${vw.toFixed(2)} (${((D.c[i] / vw - 1) * 100).toFixed(2)}%)` : "") + (D.cvd[i] ? ` · CVD ${(D.cvd[i][1] / 1e6).toFixed(2)}M` : "");
+  openInfo();
+}
+function levels() {
+  priceLines.forEach(p => sC.removePriceLine(p)); priceLines = [];
+  for (const [k, v] of Object.entries(D.lv || {}))
+    priceLines.push(sC.createPriceLine({ price: v, color: k.startsWith("PM") ? "#a371f7" : k === "Half gap" ? "#f0883e" : "#e34948", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: k }));
+}
+async function loadDay() {
+  stop();
+  const s = $("tk").value, d = $("dt").value;
+  $("title").textContent = "Loading…";
+  try { const r = await fetch(`${BASE}${s}/${d}.json`, { cache: "no-cache" }); D = await r.json(); } catch (e) { $("title").textContent = "Couldn't load that day."; return; }
+  derive(); levels(); open = null; $("why").value = ""; $("stop").value = "";
+  cur = Math.max(0, D.t.indexOf(570)); if (!$("replay").checked) cur = D.t.length - 1;
+  $("title").textContent = `${D.sym} · ${D.date} · 1 minute`;
+  draw(true); listLabels(); btns();
+  try { history.replaceState(null, "", `#${s}/${d}`); } catch (e) {}
+}
+
+// ---------------- replay
+const step = k => { if (!D) return; cur = Math.max(0, Math.min(D.t.length - 1, cur + k)); draw(false); btns(); };
+function stop() { if (timer) { clearInterval(timer); timer = null; $("rPlay").textContent = "▶ Play"; } }
+function play() { if (timer) return stop(); $("rPlay").textContent = "⏸ Pause";
+  timer = setInterval(() => { if (cur >= D.t.length - 1) return stop(); step(1); }, +$("speed").value); }
+
+// ---------------- labels
+const dayLabels = () => labels.filter(L => L.sym === D.sym && L.date === D.date);
+function outcome(L) {
+  // what the +$50 / -$100 rule (and your own exit) would have made: $10,000 position, no costs
+  const side = L.side === "long" ? 1 : -1, e = L.entry_px, sh = SIZE / e;
+  let first = null;
+  for (let i = D.t.indexOf(L.entry_m) + 1; i < D.t.length && D.t[i] <= L.exit_m; i++) {
+    const best = side > 0 ? D.h[i] : D.l[i], worst = side > 0 ? D.l[i] : D.h[i];
+    if ((worst - e) * side * sh <= -100) { first = "-$100 first"; break; }
+    if ((best - e) * side * sh >= 50) { first = "+$50 first"; break; }
+  }
+  return { usd: (L.exit_px - e) * side * sh, first };
+}
+function listLabels() {
+  const ls = dayLabels();
+  $("labs").innerHTML = ls.length ? ls.map((L, k) => {
+    if (L.type !== "trade") return `<div class="lab"><button data-del="${esc(L.id)}">delete</button><b>${L.type === "none" ? "No trade today" : "Setup I'd skip"}</b>${L.at_m ? " at " + hm(L.at_m) : ""}<div class="k">${esc(L.why)}</div></div>`;
+    const o = outcome(L);
+    return `<div class="lab"><button data-del="${esc(L.id)}">delete</button><b class="${L.side === "long" ? "L" : "S"}">${L.side.toUpperCase()}</b> ${hm(L.entry_m)} @ ${L.entry_px} → ${hm(L.exit_m)} @ ${L.exit_px}
+      <span class="${o.usd >= 0 ? "pos" : "neg"}">${o.usd >= 0 ? "+" : "−"}$${Math.abs(o.usd).toFixed(0)}</span>${L.stop ? ` · stop ${L.stop}` : ""}${o.first ? ` · ${o.first}` : ""}${L.replay ? "" : " · hindsight"}
+      <div class="k">${esc(L.why)}</div></div>`;
+  }).join("") : '<div class="k">Nothing yet for this day.</div>';
+  const t = labels.filter(L => L.type === "trade").length, nd = new Set(labels.map(L => L.sym + L.date)).size;
+  $("tot").textContent = `${labels.length} labels in total: ${t} trades on ${nd} days.`;
+  const days = IDX?.days?.[$("tk").value] || [];
+  const doneDays = new Set(labels.filter(L => L.sym === $("tk").value).map(L => L.date));
+  $("done").textContent = `${doneDays.size} of ${days.length} ${$("tk").value} days labelled`;
+  [...$("dt").options].forEach(o => { o.textContent = (doneDays.has(o.value) ? "✓ " : "") + o.value; });
+}
+function add(L) { labels.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sym: D.sym, date: D.date, replay: $("replay").checked, created: new Date().toISOString(), ...L }); save(); listLabels(); draw(false); }
+function openInfo() {
+  if (!open) { $("open").textContent = ""; return; }
+  const side = open.side === "long" ? 1 : -1, now = D.c[cur], usd = (now - open.entry_px) * side * SIZE / open.entry_px;
+  $("open").innerHTML = `Open ${open.side.toUpperCase()} from ${hm(open.entry_m)} @ ${open.entry_px}: now <b class="${usd >= 0 ? "pos" : "neg"}">${usd >= 0 ? "+" : "−"}$${Math.abs(usd).toFixed(0)}</b> on $10,000. Press <b>Exit here</b> when you'd get out.`;
+}
+function btns() { $("bExit").disabled = !open || D.t[cur] <= open.entry_m; $("bCancel").disabled = !open; $("bLong").disabled = $("bShort").disabled = !!open || D.t[cur] < 570; }
+function enter(side) {
+  if (!D || open || D.t[cur] < 570) return;
+  open = { side, entry_m: D.t[cur], entry_px: +D.c[cur].toFixed(2) }; draw(false); btns();
+}
+function exitHere() {
+  if (!open || D.t[cur] <= open.entry_m) return;
+  const st = parseFloat($("stop").value);
+  add({ type: "trade", ...open, exit_m: D.t[cur], exit_px: +D.c[cur].toFixed(2), stop: Number.isFinite(st) ? st : null,
+        vwap_at_entry: +D.vwap[D.t.indexOf(open.entry_m)]?.toFixed(2), why: $("why").value.trim() });
+  open = null; $("why").value = ""; $("stop").value = ""; btns(); draw(false);
+}
+
+// ---------------- wiring
+$("bLong").onclick = () => enter("long"); $("bShort").onclick = () => enter("short"); $("bExit").onclick = exitHere;
+$("bCancel").onclick = () => { open = null; draw(false); btns(); };
+$("bStopVw").onclick = () => { const vw = D?.vwap[cur]; if (vw) $("stop").value = (vw * (open?.side === "short" ? 1.0005 : 0.9995)).toFixed(2); };
+$("bNone").onclick = () => add({ type: "none", why: $("why").value.trim() });
+$("bSkip").onclick = () => add({ type: "skip", at_m: D.t[cur], why: $("why").value.trim() });
+$("labs").onclick = e => { const b = e.target.closest("button[data-del]"); if (!b) return; labels = labels.filter(L => L.id !== b.dataset.del); save(); listLabels(); draw(false); };
+$("bCopy").onclick = async () => { const txt = JSON.stringify({ labels }, null, 0);
+  try { await navigator.clipboard.writeText(txt); $("bCopy").textContent = "Copied ✓"; } catch (e) { $("why").value = txt; $("why").select(); $("bCopy").textContent = "Select-all and copy from the box"; }
+  setTimeout(() => { $("bCopy").textContent = "Copy all labels"; }, 2500); };
+$("bDl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ labels }, null, 1)], { type: "application/json" }));
+  a.download = `trade-labels-${new Date().toISOString().slice(0, 10)}.json`; a.click(); };
+$("rStart").onclick = () => { stop(); cur = Math.max(0, D.t.indexOf(570)); draw(false); btns(); };
+$("rBack").onclick = () => step(-1); $("rFwd").onclick = () => step(1); $("rFwd5").onclick = () => step(5); $("rPlay").onclick = play;
+$("replay").onchange = () => { if (!$("replay").checked) cur = D.t.length - 1; draw(true); btns(); };
+$("cvdSrc").onchange = () => { derive(); draw(false); }; $("bands").onchange = () => draw(false);
+$("tk").onchange = () => { fillDays(); loadDay(); }; $("dt").onchange = loadDay;
+$("dPrev").onclick = () => { const s = $("dt"); if (s.selectedIndex > 0) { s.selectedIndex--; loadDay(); } };
+$("dNext").onclick = () => { const s = $("dt"); if (s.selectedIndex < s.options.length - 1) { s.selectedIndex++; loadDay(); } };
+cP.subscribeClick(p => { if (!p.time || $("replay").checked || !D) return; const m = Math.round((p.time - ts(0)) / 60), i = D.t.indexOf(m); if (i >= 0) { cur = i; draw(false); btns(); } });
+document.addEventListener("keydown", e => {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || !D) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 5 : 1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+  else if (e.key === " ") { e.preventDefault(); play(); }
+  else if (e.key === "l" || e.key === "L") enter("long");
+  else if (e.key === "s" || e.key === "S") enter("short");
+  else if (e.key === "x" || e.key === "X") exitHere();
+});
+function fillDays() { const ds = IDX.days[$("tk").value] || []; $("dt").innerHTML = ds.map(d => `<option>${esc(d)}</option>`).join(""); $("dt").selectedIndex = ds.length - 1; }
+(async () => {
+  try { const r = await fetch(BASE + "index.json", { cache: "no-cache" }); IDX = await r.json(); } catch (e) { $("title").textContent = "No labeler data yet (the Trade labeler data workflow builds it)."; return; }
+  $("tk").innerHTML = IDX.tickers.map(t => `<option>${esc(t)}</option>`).join("");
+  const [hs, hd] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (hs && IDX.tickers.includes(hs)) $("tk").value = hs; else if (IDX.tickers.includes("NVDA")) $("tk").value = "NVDA";
+  fillDays(); if (hd && (IDX.days[$("tk").value] || []).includes(hd)) $("dt").value = hd;
+  loadDay();
+})();
+}
+</script>
+</body>
+</html>
