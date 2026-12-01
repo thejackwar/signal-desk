@@ -1,0 +1,15 @@
+{
+  "_note": "Stock groups for the weekly theme check (engine/theme_scan.py). Only S&P 500 members count (the CVD data covers the S&P 500). Edit freely: add a group, move a stock.",
+  "AI (current scalp basket)": "NVDA AMD AVGO MU PLTR SMCI ORCL DELL MRVL ANET VRT CEG VST SNDK WDC STX MSFT GOOGL META AMZN TSLA INTC QCOM LRCX AMAT KLAC CRWD APP COHR GLW HPE NOW",
+  "Semiconductors": "NVDA AMD AVGO MU INTC QCOM TXN ADI MCHP NXPI ON MPWR LRCX AMAT KLAC TER SWKS SNDK WDC STX COHR",
+  "Mega-cap tech": "AAPL MSFT GOOGL META AMZN NVDA TSLA AVGO NFLX ORCL",
+  "Software & cloud": "CRM ADBE NOW ORCL PANW CRWD FTNT DDOG WDAY INTU PLTR SNPS CDNS ADSK TEAM ZS OKTA TWLO",
+  "Power, grid & nuclear": "CEG VST NRG GEV ETN PWR VRT SO DUK NEE AEP D EXC",
+  "Crypto & fintech": "COIN HOOD XYZ PYPL IBKR SCHW",
+  "Oil & gas": "XOM CVX COP EOG OXY SLB HAL DVN FANG MPC PSX VLO",
+  "Defence & aerospace": "LMT RTX NOC GD LHX HII TDG AXON BA GE",
+  "Biotech & pharma": "LLY MRNA VRTX REGN AMGN GILD BIIB ABBV MRK PFE BMY",
+  "Banks & brokers": "JPM BAC GS MS C WFC SCHW BK STT",
+  "Consumer & retail": "WMT COST HD TGT LOW NKE SBUX MCD LULU DECK",
+  "Travel & leisure": "DAL UAL LUV CCL RCL NCLH MAR HLT BKNG EXPE ABNB"
+}

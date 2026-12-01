@@ -646,6 +646,7 @@ def main() -> None:
           flush=True)
     trades, hist5, prev_close = [], defaultdict(lambda: deque(maxlen=20)), {}
     prev_bars, today_bars = {}, {}
+    daystats: dict[str, dict] = defaultdict(dict)             # {sym: {day: [range %, $ volume (M), first-5-min rvol]}}
     cov = [0, 0]
     for d in days:
         live = d >= win
@@ -675,6 +676,10 @@ def main() -> None:
             rvol = v5 / (sum(h) / len(h)) if len(h) >= 10 and sum(h) else None
             gap = bb[0][1] / prev_close[s] - 1 if s in prev_close else None
             info[s] = (rvol, gap)
+            if live:                                          # per stock-day facts for the theme check
+                hi, lo = max(b[2] for b in bb), min(b[3] for b in bb)
+                daystats[s][d] = [round((hi - lo) / bb[0][1] * 100, 2), round(sum(b[5] * b[6] for b in bb) / 1e6, 1),
+                                  round(rvol, 2) if rvol else None]
             if s in today_bars:
                 prev_bars[s] = today_bars[s]
             today_bars[s] = bb
@@ -727,6 +732,7 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "backtest.json").write_text(json.dumps(js, separators=(",", ":")))
     (out_dir / "report.md").write_text(md)
+    (out_dir / "daystats.json.gz").write_bytes(gzip.compress(json.dumps(daystats, separators=(",", ":")).encode()))
     (out_dir / "trades.json.gz").write_bytes(gzip.compress(json.dumps(trades, separators=(",", ":")).encode()))
     print(md)
     print(f"CVD on {cov[0]} of {sum(cov)} stock-days. Wrote {out_dir} in {time.time() - t0:.0f}s", flush=True)

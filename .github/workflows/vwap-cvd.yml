@@ -5,15 +5,21 @@ name: VWAP + CVD setups
 # 1) 20 fetch jobs fill the CVD cache in parallel (stock-days already cached are skipped)
 # 2) one job runs both backtests from 1-minute bars + the cache and commits research/vwapcvd/ (not the website)
 # Run by hand. If the fetch hit its time budget, just run it again: it continues where it stopped.
+# Weekly (Saturday 06:00 UTC, scheduler Worker) with then_scan=true: tops up the cache with the new week, then starts
+# the S&P 500 scalp run and the theme check (engine/theme_scan.py -> docs/data/scalp/themes.json).
 on:
   workflow_dispatch:
     inputs:
       window_from:
         description: "First session of the test window (YYYY-MM-DD)"
         default: "2026-05-28"
+      then_scan:
+        description: "Afterwards run the AI scalp rules on the S&P 500 + the theme check (weekly, from the scheduler)"
+        default: "false"
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: vwap-cvd
@@ -82,3 +88,8 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "VWAP + CVD backtest $(date -u +%F\ %H:%M)"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+      - name: Then the S&P 500 scalp run + theme check
+        if: github.event.inputs.then_scan == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ai-scalp.yml -R ${{ github.repository }} -f universe=sp500

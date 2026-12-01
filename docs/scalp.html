@@ -54,6 +54,9 @@ button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:
   <details id="bwrap"><summary id="bsum">Tier B (no edge in the backtest)</summary><div id="listB" style="margin-top:10px"></div></details>
   <h2>Paper record (tier A, settled after each close)</h2>
   <div class="card stats" id="rec"></div>
+  <h2>Theme check (weekly)</h2>
+  <p class="sub" id="thsub">Which group of stocks the tier-A rules work on now: if another group starts beating the AI stocks, the theme may be moving.</p>
+  <div class="card" style="overflow-x:auto"><table id="themes"><tr><td class="k">Not run yet: it runs every Saturday morning.</td></tr></table></div>
   <details><summary>Instant alerts on this page</summary>
     <p style="color:var(--soft)">Paste your ntfy channel for these alerts (your NTFY_PREFIX followed by <code>-scalp</code>, the same one your phone subscribes to). This page then shows each alert the moment it's sent, with a sound and a browser notification, without waiting for the site to update. Remembered on this device only.</p>
     <div class="set"><input id="topic" placeholder="yourprefix-scalp" autocomplete="off"><button id="save">Save</button><button id="test">Test sound</button></div>
@@ -134,8 +137,20 @@ async function load() {
   if (lastN >= 0 && al.length > lastN) el("flashbox").innerHTML = "";
   lastN = al.length;
 }
+async function themes() {
+  let js = null;
+  try { const r = await fetch("data/scalp/themes.json?t=" + Date.now(), {cache: "no-store"}); if (r.ok) js = await r.json(); } catch (e) {}
+  if (!js) return;
+  el("thsub").textContent = `Tier-A rules on each group of S&P 500 stocks, your plan (${js.plan}), last ${js.recent_sessions} sessions from ${js.recent_from}, before costs. Updated ${js.generated}. If another group starts beating the AI stocks, the theme may be moving.`;
+  const f = (x, k, p = "") => x && x.n ? p + x[k] : "–";
+  el("themes").innerHTML = `<tr><th>Group</th><th>Stocks</th><th>Moves (range)</th><th>Trades</th><th>Win %</th><th>Avg $</th><th>Total $</th><th>Whole period avg $</th></tr>` +
+    js.groups.map(g => `<tr${g.group.startsWith("AI") ? ' style="font-weight:600"' : ""}><td>${esc(g.group)}</td><td>${g.stocks}</td>
+      <td>${g.range_pct}% <span class="k">${g.range_vs_avg}×</span></td><td>${f(g.recent, "n")}</td><td>${f(g.recent, "win")}</td>
+      <td>${f(g.recent, "avg")}</td><td>${f(g.recent, "total")}</td><td>${f(g.all, "avg")}</td></tr>`).join("");
+}
 async function record() {
-  let h = [];
+  let h = [], edge = null;
+  try { const r = await fetch("data/scalp/edge.json?t=" + Date.now(), {cache: "no-store"}); if (r.ok) edge = await r.json(); } catch (e) {}
   try { const r = await fetch("data/scalp/history.json?t=" + Date.now(), {cache: "no-store"}); if (r.ok) h = await r.json(); } catch (e) {}
   const A = h.filter(x => x.tier === "A" && x.usd != null && x.taken !== false);
   if (!A.length) { el("rec").innerHTML = '<span class="k">No settled tier-A trades yet. Counted: the alerts you could take with 2 positions. 66.7% wins are needed to break even (win 0.5%, stop 1%).</span>'; return; }
@@ -143,7 +158,8 @@ async function record() {
     return `<div><div class="k">${name}</div><div class="v">${R.length} trades · ${(100 * w / R.length).toFixed(1)}% · ${usd(tot)}</div></div>`; };
   const days = new Set(A.map(x => x.date)).size;
   el("rec").innerHTML = row("All taken", A) + row("★ Best time", A.filter(x => x.best_time)) + row("Other times", A.filter(x => x.best_time === false))
-    + `<div><div class="k">Days</div><div class="v">${days}</div></div><div><div class="k">Needed</div><div class="v">66.7% wins</div></div>`;
+    + `<div><div class="k">Days</div><div class="v">${days}</div></div><div><div class="k">Needed</div><div class="v">66.7% wins</div></div>`
+    + (edge ? `<div><div class="k">Edge check (last ${edge.n})</div><div class="v" style="color:${edge.status === "warning" ? "var(--dn)" : edge.status === "ok" ? "var(--up)" : "inherit"}">${edge.status === "too few" ? `waiting (${edge.n}/30 trades)` : `${edge.win}% · ${edge.status === "ok" ? "OK" : "WARNING"}`}</div></div>` : "");
 }
 // ---- instant channel (ntfy), sound and notification
 let ctx = null, es = null;
@@ -173,7 +189,7 @@ el("save").onclick = () => { try { localStorage.setItem("scalpTopic", el("topic"
   try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {} listen(); };
 el("test").onclick = beep;
 document.addEventListener("click", e => { const c = e.target.closest(".card.go"); if (c && !e.target.closest("a")) location.href = c.dataset.href; });
-load(); record(); listen(); setInterval(load, 10000); setInterval(record, 300000);
+load(); record(); themes(); listen(); setInterval(load, 10000); setInterval(record, 300000);
 }
 </script>
 </body>

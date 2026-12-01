@@ -527,6 +527,36 @@ def resolve() -> None:
     A_ = [h for h in hist if h["tier"] == "A" and h.get("usd") is not None and h.get("taken", True)]
     print(f"{d}: settled {len(st['alerts'])} alerts; tier A all-time {len(A_)} trades, "
           f"{sum(h['usd'] for h in A_):+.0f}$", flush=True)
+    edge_watch(A_)
+
+
+EDGE = OUT_DIR / "edge.json"
+EDGE_N, EDGE_MIN = 50, 30          # judge the last 50 taken tier-A trades; say nothing before 30
+NEED = 100 * STOP_PCT / (WIN_PCT + STOP_PCT)       # 66.7%: break-even win rate with +0.5% / -1%
+
+
+def edge_watch(trades: list[dict]) -> dict:
+    """Is the edge still there? Win rate of the last EDGE_N taken tier-A trades vs the 66.7% break-even. Phone
+    warning when it drops under (and once more when it recovers), so a fading theme shows up before a bad month."""
+    last = trades[-EDGE_N:]
+    n = len(last)
+    win = 100 * sum(t["usd"] > 0 for t in last) / n if n else None
+    usd = sum(t["usd"] for t in last) if n else 0.0
+    status = "too few" if n < EDGE_MIN else "ok" if win >= NEED else "warning"
+    old = json.loads(EDGE.read_text()).get("status") if EDGE.exists() else None
+    js = {"n": n, "win": round(win, 1) if win is not None else None, "usd": round(usd), "need": round(NEED, 1),
+          "status": status, "since": last[0]["date"] if last else None, "updated": ny_now().strftime("%Y-%m-%d")}
+    EDGE.parent.mkdir(parents=True, exist_ok=True)
+    EDGE.write_text(json.dumps(js, indent=1))
+    if status == "warning" and old != "warning":
+        notify("Scalp edge WARNING", f"The last {n} tier-A trades won {win:.1f}% (break-even {NEED:.1f}%), "
+               f"{usd:+.0f}$. The setups may have stopped working: pause or size down, and check the theme table on "
+               f"the scalp page.", "warning", True)
+    elif status == "ok" and old == "warning":
+        notify("Scalp edge back", f"The last {n} tier-A trades won {win:.1f}% again (break-even {NEED:.1f}%).",
+               "white_check_mark", False)
+    print(f"edge watch: {status} ({n} trades, {win if win is None else round(win, 1)}% wins)", flush=True)
+    return js
 
 
 async def check() -> None:

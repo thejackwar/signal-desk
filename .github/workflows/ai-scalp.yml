@@ -40,11 +40,14 @@ jobs:
           ALPACA_RPM: "1000"
           UNIVERSE: ${{ github.event.inputs.universe || 'ai' }}
         run: python -u engine/ai_scalp.py
+      - name: Theme check (S&P 500 run only)
+        if: github.event.inputs.universe == 'sp500'
+        run: python -u engine/theme_scan.py
       - name: Publish (research folder only)
         run: |
           git config user.name "signal-desk-bot"
           git config user.email "signal-desk-bot@users.noreply.github.com"
-          git add research/ai_scalp
+          git add research/ai_scalp docs/data/scalp/themes.json 2>/dev/null || git add research/ai_scalp
           git diff --cached --quiet && exit 0
           git commit -m "AI scalping backtest ${{ github.event.inputs.universe || 'ai' }} $(date -u +%F\ %H:%M)"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
