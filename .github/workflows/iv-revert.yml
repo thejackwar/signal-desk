@@ -2,7 +2,8 @@ name: IV mean reversion backtest
 
 # engine/iv_revert.py - (A) VIX fade: SPY / QQQ long when VIXY breaks below its opening range on VIX-spike or
 # VIXY-gap-up days (short = mirror), from 2021; (B) per-stock IV rank from Alpaca option bars (from Feb 2024) as a
-# filter on the AI-scalp trades. Giacomo's +$50 / -$100 rule, no costs. Commits research/iv_revert/. Run by hand.
+# filter on the AI-scalp trades;
+# (C) VIXY fading / rising at each AI-scalp entry as a filter. Giacomo's +$50 / -$100 rule, no costs. Commits research/iv_revert/. Run by hand.
 on:
   push:
     branches: [main]
@@ -10,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       part:
-        description: "a (VIX fade), b (IV-rank filter) or ab (both)"
+        description: "a (VIX fade), b (IV-rank filter), c (VIXY filter on AI scalps) or abc (all)"
         type: choice
-        options: [ab, a, b]
-        default: ab
+        options: [abc, a, b, c]
+        default: abc
 
 permissions:
   contents: write
@@ -40,7 +41,7 @@ jobs:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           ALPACA_RPM: "1000"
-          PART: ${{ github.event.inputs.part || 'ab' }}
+          PART: ${{ github.event.inputs.part || 'abc' }}
         run: python -u engine/iv_revert.py
       - name: Publish (research folder only)
         run: |

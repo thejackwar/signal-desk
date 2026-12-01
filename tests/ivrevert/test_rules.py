@@ -71,3 +71,15 @@ for _ in range(2000):
 hl = I.half_life(xs)
 assert hl and 4 < hl < 10, hl     # phi 0.9 -> about 6.6 days
 print("iv_revert rule checks passed")
+
+# ---- Part C: VIXY state at entry uses only bars that closed before the entry
+px = day([20.0, 20.5, 19.6, 20.2] + [20.1] * 11 + [20.0] * 5 + [19.5] + [19.4] * 20)   # break down at 09:50
+st = I.vixy_state(px, 590)                    # entry 09:50 = the close of the 09:49 bar: break not seen yet
+assert st["or_break"] == "none", st
+st = I.vixy_state(px, 591)                    # entry 09:51: the 09:50 bar closed below the range
+assert st["or_break"] == "fading" and st["vs_open"] == "fading", st
+assert I.vixy_state(px, 584)["or_break"] == "none", "before 09:45 there is no range break"
+assert I.agree({"side": 1, "or_break": "fading"}, "or_break") == "with"
+assert I.agree({"side": -1, "or_break": "fading"}, "or_break") == "against"
+assert I.agree({"side": -1, "or_break": "none"}, "or_break") == "none"
+print("part C checks passed")

@@ -30,6 +30,15 @@ Part B - IV rank as a filter (from 2024-02, the start of Alpaca's option history
   IV rank that morning, plus each stock's daily range by bucket (does high IV rank pick the days that move?).
   Also the mean reversion itself: half-life of the VIX and of each stock's IV (AR(1) on log IV).
 
+Part C - "fear fading this morning" as a filter on the AI-scalp trades (2 Dec 2026)
+  Every trade in research/ai_scalp/trades.json.gz gets VIXY's state at its entry, from 1-minute bars that closed
+  BEFORE the entry (no look-ahead):
+     vs_open   VIXY below its 09:30 open = fading, above = rising
+     or_break  VIXY has closed below its 09:30-09:44 range low = fading, above its high = rising (and later the
+               other way, the latest break counts), no break yet / before 09:45 = none
+  A long "agrees" when fear is fading, a short when it is rising. Results by state, side and setup, and the first
+  2/3 vs the last 1/3 of the sessions, so a filter that only worked by chance shows up.
+
 Exits  Giacomo's rule, the same code as ai_scalp.py: $2,000 x 5 = $10,000 position, +$50 at any moment = win,
        -$100 = loss, else out at 15:55 (stop first if one bar hits both, a gap through a level fills at the open).
        Also his "let it run" version (ai_scalp.simulate_run, candles + room to the next level; floor +$50 / +$25),
@@ -42,7 +51,7 @@ Bias   VIXY is VIX futures, not the VIX itself (it lags a little on the day). IV
 
     python engine/iv_revert.py            # needs ALPACA_KEY_ID / ALPACA_SECRET_KEY
     python engine/iv_revert.py --demo     # synthetic data, writes /tmp/iv_revert-demo/
-    PART=a / PART=b                       # run only one part (default: both)
+    PART=a / b / c / ab ...               # run only some parts (default: all three)
 Output: research/iv_revert/report.md, backtest.json, trades.json.gz, iv_history.csv.
 """
 from __future__ import annotations
@@ -72,7 +81,7 @@ import options_model as OM  # noqa: E402  (Black-Scholes, monthly expiries)
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "research" / "iv_revert"
-PART = os.environ.get("PART", "ab").lower()
+PART = os.environ.get("PART", "abc").lower()
 TRADE = [s for s in os.environ.get("TRADE_SYMS", "SPY,QQQ").split(",") if s]
 PROXY = "VIXY"
 FROM = os.environ.get("WINDOW_FROM", "2021-01-04")
@@ -468,8 +477,93 @@ def part_b(daily: dict[str, list[tuple]], ivs: dict[str, dict[str, float]], a_tr
     return res, ranks
 
 
+# ===================================================================== Part C: VIXY state as a filter on AI scalps
+def vixy_state(px: list[tuple], at: int) -> dict:
+    """VIXY at a trade's entry minute `at`, from bars that closed before it (minute < at)."""
+    seen = [b for b in px if b[0] < at]
+    if not seen:
+        return {"vs_open": None, "or_break": None}
+    o, c = px[0][1], seen[-1][4]
+    vo = "fading" if c < o else "rising" if c > o else None
+    orb = [b for b in px if b[0] < OR_END]
+    brk = "none"
+    if len(orb) >= 5 and at > OR_END:
+        hi, lo = max(b[2] for b in orb), min(b[3] for b in orb)
+        for b in seen:
+            if b[0] < OR_END:
+                continue
+            if b[4] < lo:
+                brk = "fading"
+            elif b[4] > hi:
+                brk = "rising"
+    return {"vs_open": vo, "or_break": brk}
+
+
+def agree(t: dict, key: str) -> str | None:
+    st = t.get(key)
+    if st in (None, "none"):
+        return "none" if st == "none" else None
+    want = "fading" if t["side"] > 0 else "rising"
+    return "with" if st == want else "against"
+
+
+def part_c(scalp: list[dict], vixy: dict[str, list]) -> dict:
+    for t in scalp:
+        t.update(vixy_state(vixy.get(t["d"]) or [], t["at"]))
+    days = sorted({t["d"] for t in scalp})
+    cut = days[len(days) * 2 // 3] if days else ""
+    res = {"n": len(scalp), "from": days[0] if days else None, "to": days[-1] if days else None, "oos_from": cut}
+    groups = ["with", "against", "none"]
+    for key in ("vs_open", "or_break"):
+        res[key] = {}
+        for ex in ("usd", "run_mr50"):
+            tab = {}
+            for side, sv in (("long", 1), ("short", -1), ("both", 0)):
+                rows = [t for t in scalp if sv == 0 or t["side"] == sv]
+                tab[side] = {g: {"all": summ([t for t in rows if agree(t, key) == g], ex),
+                                 "is": summ([t for t in rows if agree(t, key) == g and t["d"] < cut], ex),
+                                 "oos": summ([t for t in rows if agree(t, key) == g and t["d"] >= cut], ex)}
+                             for g in groups}
+            setups = sorted({t["setup"] for t in scalp})
+            tab["setups"] = {st: {side: {g: summ([t for t in scalp if t["setup"] == st and t["side"] == sv
+                                                   and agree(t, key) == g], ex) for g in groups}
+                                  for side, sv in (("long", 1), ("short", -1))} for st in setups}
+            tab["base"] = {side: summ([t for t in scalp if sv == 0 or t["side"] == sv], ex)
+                           for side, sv in (("long", 1), ("short", -1), ("both", 0))}
+            res[key][ex] = tab
+    return res
+
+
+def report_c(c: dict) -> list[str]:
+    L = ["## Part C - VIXY (fear) at the entry of each AI-scalp trade", "",
+         f"{c['n']} AI-scalp trades, {c['from']} .. {c['to']}, later third from {c['oos_from']}. "
+         "`with` = long while VIXY is fading / short while it is rising; `against` = the opposite; "
+         "`none` = no opening-range break yet (or_break only).", ""]
+    names = {"vs_open": "VIXY vs its 09:30 open", "or_break": "VIXY broke its 09:30-09:44 range"}
+    for key in ("vs_open", "or_break"):
+        for ex in ("usd", "run_mr50"):
+            tab = c[key][ex]
+            L += [f"### {names[key]} - {EXIT_NAMES[ex]}", ""] + hdr("side", "VIXY", "sample")
+            for side in ("long", "short", "both"):
+                L.append(f"| {side} | (all trades) | all " + fmt(tab["base"][side]))
+                for g in ("with", "against", "none"):
+                    if key == "vs_open" and g == "none":
+                        continue
+                    for part in ("all", "is", "oos"):
+                        L.append(f"| {side} | {g} | {part} " + fmt(tab[side][g][part]))
+            L.append("")
+            if ex == "usd":
+                L += [f"**By setup ({names[key]}, close at +$50)**", ""] + hdr("setup", "side", "VIXY")
+                for st, v in tab["setups"].items():
+                    for side in ("long", "short"):
+                        for g in ("with", "against"):
+                            L.append(f"| {st} | {side} | {g} " + fmt(v[side][g]))
+                L.append("")
+    return L
+
+
 # ===================================================================== report
-def report(a: dict | None, b: dict | None) -> str:
+def report(a: dict | None, b: dict | None, c: dict | None = None) -> str:
     L = ["# Implied volatility mean reversion: VIX fade + IV-rank filter", "",
          f"Rule: ${A.ACCOUNT:,.0f} x {A.LEVERAGE:g} = ${A.SIZE:,.0f} position, +${A.WIN_USD:g} = win, "
          f"-${A.STOP_USD:g} = loss, else 15:55. No costs. Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC.", ""]
@@ -529,6 +623,8 @@ def report(a: dict | None, b: dict | None) -> str:
                 for name, _, _ in BUCKETS:
                     L.append(f"| {rule} | {side} | {name} " + fmt(b["part_a"]["usd"][rule][side][name]))
         L.append("")
+    if c:
+        L += report_c(c)
     L += ["## Read with care", "",
           "- No costs. Small dollar targets on SPY/QQQ are sensitive to spread and slippage.",
           "- VIXY is a futures ETF, not the VIX; the opening range break is a proxy for the VIX turning.",
@@ -589,9 +685,14 @@ def demo_world(n_days: int = 320, seed: int = 7):
         dd = rnd.choice(days[80:])
         u = rnd.choice([50.0, 50.0, -100.0])
         scalp.append({"s": rnd.choice(["NVDA", "AMD"]), "d": dd, "setup": rnd.choice(["orb", "pullback"]),
-                      "side": rnd.choice([1, -1]), "res": {"usd": {"usd": u, "why": "target" if u > 0 else "stop"},
+                      "side": rnd.choice([1, -1]), "at": rnd.randint(581, 690), "res": {"usd": {"usd": u, "why": "target" if u > 0 else "stop"},
                                                           "run_mr50": {"usd": u, "why": "target" if u > 0 else "stop"}}})
     return days, vix, bars, ivs, daily, scalp
+
+
+def load_scalp() -> list[dict]:
+    sp = ROOT / "research" / "ai_scalp" / "trades.json.gz"
+    return json.load(gzip.open(sp)) if sp.exists() else []
 
 
 # ===================================================================== main
@@ -602,7 +703,8 @@ def main() -> None:
     t0 = time.time()
     out_dir = Path("/tmp/iv_revert-demo") if args.demo else OUT
     out_dir.mkdir(parents=True, exist_ok=True)
-    a_res = b_res = None
+    a_res = b_res = c_res = None
+    scalp: list[dict] = []
     a_trades: list[dict] = []
     if args.demo:
         days, vix, bars, ivs, daily, scalp = demo_world()
@@ -629,8 +731,7 @@ def main() -> None:
                 ivs = dict(zip(list(daily), ex.map(lambda s: iv_history(s, daily[s]), list(daily))))
             for s, v in ivs.items():
                 print(f"  {s}: {len(v)} days of IV", flush=True)
-            sp = ROOT / "research" / "ai_scalp" / "trades.json.gz"
-            scalp = json.load(gzip.open(sp)) if sp.exists() else []
+            scalp = load_scalp()
         b_res, ranks = part_b(daily, ivs, a_trades, scalp)
         with open(out_dir / "iv_history.csv", "w", newline="") as f:
             w = csv.writer(f)
@@ -641,8 +742,19 @@ def main() -> None:
                     r = ranks.get(s, {}).get(d) or {}
                     w.writerow([d, s, v, r.get("rank", ""), r.get("pct", "")])
         print(f"  Part B done ({time.time() - t0:.0f}s)", flush=True)
-    (out_dir / "report.md").write_text(report(a_res, b_res))
-    (out_dir / "backtest.json").write_text(json.dumps({"part_a": a_res, "part_b": b_res,
+    if "c" in PART:
+        if not args.demo:
+            scalp = scalp or load_scalp()
+            sd = sorted({t["d"] for t in scalp})
+            print(f"Part C: {len(scalp)} AI-scalp trades on {len(sd)} sessions; fetching VIXY 1-minute bars", flush=True)
+            with ThreadPoolExecutor(8) as ex:
+                vixy = dict(zip(sd, ex.map(lambda d: V.day_bars([PROXY], d).get(PROXY, []), sd)))
+        else:
+            vixy = {d: bars[d][PROXY] for d in bars}
+        c_res = part_c(scalp, vixy)
+        print(f"  Part C done ({time.time() - t0:.0f}s)", flush=True)
+    (out_dir / "report.md").write_text(report(a_res, b_res, c_res))
+    (out_dir / "backtest.json").write_text(json.dumps({"part_a": a_res, "part_b": b_res, "part_c": c_res,
                                                        "rule": {"account": A.ACCOUNT, "leverage": A.LEVERAGE,
                                                                 "win_usd": A.WIN_USD, "stop_usd": A.STOP_USD,
                                                                 "spike": SPIKE, "calm": CALM, "gap": GAP}}, indent=1))
