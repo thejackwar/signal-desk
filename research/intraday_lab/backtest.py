@@ -57,6 +57,8 @@ def load(data_dir, months=None, sel_path=None):
         if r.close.notna().sum() < 300: continue
         r["close"] = r.close.ffill().bfill()
         for k in ("open", "high", "low"): r[k] = r[k].fillna(r.close)
+        for k in ("buy", "sell"):
+            if k not in r: r[k] = 0.0
         r = r.fillna({"volume": 0, "buy": 0, "sell": 0})
         tp = (r.high + r.low + r.close) / 3
         cv = r.volume.cumsum().replace(0, np.nan)

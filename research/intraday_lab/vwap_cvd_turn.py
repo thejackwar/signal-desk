@@ -50,6 +50,11 @@ def ride(day, i, side, p):
     half = lambda j: day.spread[j] / 2 / 1e4
     e = i + 1; px = o[e]; fill = px * (1 + side * half(e)); sh = NOTIONAL / fill
     stop = vw[i] * (1 - side * p["stop_buf"])
+    if p.get("stop_mode") == "pullback":                       # under the pullback's low (last below_look minutes)
+        w = range(max(0, i - p.get("below_look", 30)), i + 1)
+        stop = (min(l[k] for k in w) if side > 0 else max(h[k] for k in w)) * (1 - side * p["stop_buf"])
+    if p.get("stop_mode") == "fixed100": stop = None
+    if stop is None: stop = fill - side * 100 / sh
     stop = stop if (fill - stop) * side <= 100 / sh else fill - side * 100 / sh          # never more than -$100
     pnl = lambda x, j: (x * (1 - side * half(j)) - fill) * side * sh
     peak = cv[e - 1]; base = cv[e - 1]; first50 = None; why = "11:30"; x_px, xj = c[p["flat"]], p["flat"]
@@ -63,7 +68,7 @@ def ride(day, i, side, p):
         rise = (peak - base) * side
         if rise > 0 and (peak - cv[j]) * side >= p["give_back"] * rise:
             x_px, xj, why = o[j + 1], j + 1, "CVD dropped"; break
-        if (c[j] - vw[j]) * side < 0:
+        if p.get("vwap_exit", True) and (c[j] - vw[j]) * side < 0:
             x_px, xj, why = o[j + 1], j + 1, "back under VWAP" if side > 0 else "back over VWAP"; break
     usd = pnl(x_px, xj)
     return {"date": day.date, "sym": day.sym, "side": "long" if side > 0 else "short", "t_in": day.t[e], "t_out": day.t[min(xj, 389)],
@@ -84,3 +89,48 @@ def run(days, p, rule50=True):
             t["rule50"] = r["outcome"]; t["rule50_usd"] = r["usd"]
         out.append(t)
     return pd.DataFrame(out)
+
+
+# ---------------------------------------------------------------- v2: price-led trigger, CVD as filter
+P2 = dict(P0, below_min=3, below_look=30, cvd5=True, reclaim=True)
+
+
+def signal_v2(day, p):
+    """LONG: a pullback below VWAP (>= `below_min` closes under it in the last `below_look` minutes) with selling
+    (CVD fell >= min_fall x volume from its 60-min high), then the FIRST close back above VWAP (ext <= max_ext) while
+    CVD is higher than 5 minutes ago (stopped falling). SHORT = mirror."""
+    c, cv, vw, v = day.c, day.cvd, day.vwap, day.v
+    for i in range(max(p["first"], 20), p["last"] + 1):
+        for side in ((1, -1) if not p["side"] else (p["side"],)):
+            if (c[i] - vw[i]) * side <= 0 or (c[i - 1] - vw[i - 1]) * side > 0: continue      # first close back over VWAP
+            look = range(max(0, i - p["below_look"]), i)
+            if sum(1 for k in look if (c[k] - vw[k]) * side < 0) < p["below_min"]: continue
+            if (c[i] - vw[i]) / vw[i] * side > p["max_ext"]: continue
+            w0 = max(0, i - 60)
+            k_hi = w0 + int(np.argmax(cv[w0:i + 1] * side)); k_lo = k_hi + int(np.argmin(cv[k_hi:i + 1] * side))
+            fall = (cv[k_hi] - cv[k_lo]) * side
+            if fall <= 0 or fall < p["min_fall"] * v[k_hi:k_lo + 1].sum(): continue
+            if p["cvd5"] and (cv[i] - cv[i - 5]) * side <= 0: continue
+            return i, side
+    return None
+
+
+def load_fixed(months=None):
+    """data_fixed bars + the bid/ask CVD cache from main (09:30-11:30) -> Day objects."""
+    cache = {}
+    for f in glob.glob("/home/claude/cvdcache/research/vwapcvd/cvd/*.json.gz"):
+        for k, v in json.loads(gzip.decompress(open(f, "rb").read())).items(): cache[k] = {int(m): x for m, x in v.items()}
+    sp = {}
+    for f in sorted(glob.glob(os.path.join(HERE, "data", "*.parquet"))):
+        x = pd.read_parquet(f, columns=["sym", "spread_bps"]); sp.setdefault("_", []).append(x)
+    spd = pd.concat(sp["_"]).groupby("sym").spread_bps.median().to_dict()
+    days = B.load(os.path.join(HERE, "data_fixed"), months, os.path.join(HERE, "selection_fixed.csv"))
+    out = []
+    for d in days:
+        dl = cache.get(f"{d.sym}|{d.date}")
+        if not dl: continue
+        delta = np.array([dl.get(570 + k, 0.0) for k in range(390)])
+        d.cvd = np.cumsum(delta); d.cvd[120:] = d.cvd[119]                     # no CVD after 11:30
+        d.spread = np.full(390, float(np.clip(spd.get(d.sym, 4.0), 0.8, 30)))
+        out.append(d)
+    return out
