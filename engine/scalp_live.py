@@ -395,6 +395,9 @@ def replay(d: str) -> Scanner:
         sc.emit(m, new, time.time())
     sc.rest = full
     sc.track(960)
+    sc.state["status"] = f"replay of {d} (a past morning, as a preview)"
+    if not full:
+        print(f"{d}: no bars - not a trading day?", flush=True)
     # parity with the backtest: the same signals as ai_scalp on the whole day
     want = {(s, x["setup"], x["side"], x["at"]) for s in BASKET if full.get(s)
             for x in A.signals(full[s], sc.cvd_fix[s]) if x["at"] <= ENTRY_UNTIL}
