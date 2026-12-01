@@ -34,6 +34,7 @@ class Day:
     date: str; sym: str; rank: int; atr: float; o: np.ndarray; h: np.ndarray; l: np.ndarray; c: np.ndarray
     v: np.ndarray; vwap: np.ndarray; cvd: np.ndarray; wvad: np.ndarray; spread: np.ndarray; t: list
     pm_high: float; pm_low: float; prev_close: float; spy_c: np.ndarray
+    prev_high: float = np.nan; prev_low: float = np.nan
 
 
 def load(data_dir, months=None, sel_path=None):
@@ -68,7 +69,8 @@ def load(data_dir, months=None, sel_path=None):
                         (r.buy - r.sell).cumsum().values.astype(float), wvad, np.clip(sp, 0.5, 200),
                         [f"{m // 60:02d}:{m % 60:02d}" for m in full],
                         float(pm.high.max()) if len(pm) else np.nan, float(pm.low.min()) if len(pm) else np.nan,
-                        float(info.prev_close), spy.get(d, np.full(390, np.nan))))
+                        float(info.prev_close), spy.get(d, np.full(390, np.nan)),
+                        float(info.get('prev_high', np.nan)), float(info.get('prev_low', np.nan))))
     return days
 
 
@@ -86,6 +88,9 @@ def close_trade(day, side, i_in, px_in, stop0, i_out, px_out, why, extra_bps, ta
 
 
 def manage(day, side, i, px_in, stop, p, extra_bps, target=None, tag=""):
+    if p.get("fixed"):
+        import fixed_rules
+        return fixed_rules.fixed_manage(day, side, i, px_in, p, extra_bps, tag)
     """Walk forward from bar i (entry bar) applying stop / target / exit rule. Returns (trade, exit_index)."""
     stop0 = stop; risk = abs(px_in - stop0); best = px_in
     o, h, l, c = day.o, day.h, day.l, day.c
@@ -125,6 +130,7 @@ def strat_A0(day, p, xb):
     k = p.get("or_min", 15)
     d = np.sign(day.c[k - 1] - day.o[0])
     if d == 0: return []
+    if p.get("fade"): d = -d
     stop = day.l[:k].min() if d > 0 else day.h[:k].max()
     t, _ = manage(day, d, k, day.o[k], stop, p, xb, tag="A0")
     return [t] if t else []
