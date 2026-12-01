@@ -1,6 +1,6 @@
 # Implied volatility mean reversion: VIX fade + IV-rank filter
 
-Rule: $2,000 x 5 = $10,000 position, +$50 = win, -$100 = loss, else 15:55. No costs. Generated 2026-12-01 23:43 UTC.
+Rule: $2,000 x 5 = $10,000 position, +$50 = win, -$100 = loss, else 15:55. No costs. Generated 2026-12-01 23:54 UTC.
 
 ## Part A - VIX fade on SPY / QQQ
 
@@ -276,6 +276,206 @@ VRT 8.1, SPY 8.4, AVGO 8.9, GOOGL 9.0, CEG 9.8, QQQ 9.8, VST 10.1, AMZN 10.3, NV
 | any | short | low | 526 | 54.2% | +3.12 | +1,642 | 1.16 | 1.51 |
 | any | short | mid | 258 | 55.4% | -3.15 | -813 | 0.89 | -0.84 |
 | any | short | high | 42 | 57.1% | -11.71 | -492 | 0.7 | -1.06 |
+
+## Part C - VIXY (fear) at the entry of each AI-scalp trade
+
+21326 AI-scalp trades, 2026-05-28 .. 2026-11-27, later third from 2026-09-29. `with` = long while VIXY is fading / short while it is rising; `against` = the opposite; `none` = no opening-range break yet (or_break only).
+
+### VIXY vs its 09:30 open - close at +$50
+
+| side | VIXY | sample | n | win % | avg $ | total $ | PF | t |
+|---|---|---|---|---|---|---|---|---|
+| long | (all trades) | all | 10698 | 65.3% | -0.78 | -8,356 | 0.98 | -1.15 |
+| long | with | all | 6023 | 64.4% | -1.60 | -9,651 | 0.95 | -1.78 |
+| long | with | is | 4058 | 64.8% | -1.28 | -5,211 | 0.96 | -1.17 |
+| long | with | oos | 1965 | 63.7% | -2.26 | -4,439 | 0.93 | -1.43 |
+| long | against | all | 4525 | 66.6% | +0.64 | +2,877 | 1.02 | 0.61 |
+| long | against | is | 2951 | 68.3% | +3.28 | +9,671 | 1.11 | 2.6 |
+| long | against | oos | 1574 | 63.4% | -4.32 | -6,794 | 0.88 | -2.39 |
+| short | (all trades) | all | 10628 | 65.8% | +0.02 | +186 | 1.0 | 0.03 |
+| short | with | all | 4831 | 65.5% | -0.50 | -2,406 | 0.98 | -0.5 |
+| short | with | is | 3275 | 63.6% | -3.20 | -10,467 | 0.91 | -2.59 |
+| short | with | oos | 1556 | 69.6% | +5.18 | +8,061 | 1.18 | 3.01 |
+| short | against | all | 5613 | 66.0% | +0.49 | +2,737 | 1.02 | 0.53 |
+| short | against | is | 3820 | 66.9% | +1.80 | +6,890 | 1.06 | 1.62 |
+| short | against | oos | 1793 | 64.2% | -2.32 | -4,153 | 0.93 | -1.4 |
+| both | (all trades) | all | 21326 | 65.5% | -0.38 | -8,169 | 0.99 | -0.8 |
+| both | with | all | 10854 | 64.9% | -1.11 | -12,056 | 0.97 | -1.65 |
+| both | with | is | 7333 | 64.2% | -2.14 | -15,678 | 0.94 | -2.61 |
+| both | with | oos | 3521 | 66.3% | +1.03 | +3,622 | 1.03 | 0.88 |
+| both | against | all | 10138 | 66.3% | +0.55 | +5,614 | 1.02 | 0.8 |
+| both | against | is | 6771 | 67.5% | +2.45 | +16,562 | 1.08 | 2.93 |
+| both | against | oos | 3367 | 63.8% | -3.25 | -10,947 | 0.91 | -2.66 |
+
+**By setup (VIXY vs its 09:30 open, close at +$50)**
+
+| setup | side | VIXY | n | win % | avg $ | total $ | PF | t |
+|---|---|---|---|---|---|---|---|---|
+| absorption | long | with | 142 | 67.6% | +1.49 | +212 | 1.05 | 0.25 |
+| absorption | long | against | 213 | 63.8% | -4.39 | -935 | 0.88 | -0.89 |
+| absorption | short | with | 95 | 73.7% | +12.57 | +1,194 | 1.52 | 1.92 |
+| absorption | short | against | 179 | 63.7% | -3.60 | -645 | 0.9 | -0.68 |
+| cvdbase | long | with | 2221 | 64.3% | -1.38 | -3,064 | 0.96 | -0.94 |
+| cvdbase | long | against | 1517 | 65.3% | -1.15 | -1,746 | 0.97 | -0.64 |
+| cvdbase | short | with | 1785 | 65.9% | +0.27 | +475 | 1.01 | 0.16 |
+| cvdbase | short | against | 1934 | 64.6% | -1.16 | -2,235 | 0.96 | -0.73 |
+| flushbase | long | with | 1017 | 66.3% | -0.66 | -675 | 0.98 | -0.3 |
+| flushbase | long | against | 1010 | 67.4% | +1.33 | +1,346 | 1.04 | 0.6 |
+| flushbase | short | with | 703 | 68.8% | +3.21 | +2,253 | 1.1 | 1.22 |
+| flushbase | short | against | 1074 | 67.7% | +1.85 | +1,984 | 1.06 | 0.87 |
+| levelbreak | long | with | 540 | 64.1% | +0.10 | +54 | 1.0 | 0.03 |
+| levelbreak | long | against | 284 | 68.0% | +3.34 | +948 | 1.11 | 0.83 |
+| levelbreak | short | with | 482 | 65.4% | +1.18 | +569 | 1.04 | 0.38 |
+| levelbreak | short | against | 401 | 66.8% | +2.31 | +926 | 1.08 | 0.68 |
+| orb | long | with | 185 | 67.0% | +0.19 | +36 | 1.01 | 0.04 |
+| orb | long | against | 97 | 69.1% | +4.11 | +398 | 1.14 | 0.59 |
+| orb | short | with | 154 | 66.9% | +1.97 | +304 | 1.06 | 0.35 |
+| orb | short | against | 163 | 67.5% | +2.19 | +357 | 1.07 | 0.4 |
+| pullback | long | with | 1556 | 64.1% | -2.17 | -3,383 | 0.94 | -1.22 |
+| pullback | long | against | 980 | 66.9% | +1.56 | +1,532 | 1.05 | 0.71 |
+| pullback | short | with | 1316 | 63.3% | -4.04 | -5,318 | 0.89 | -2.06 |
+| pullback | short | against | 1336 | 67.2% | +2.65 | +3,542 | 1.09 | 1.42 |
+| retest_abs | long | with | 192 | 57.8% | -8.88 | -1,704 | 0.77 | -1.73 |
+| retest_abs | long | against | 204 | 72.5% | +9.43 | +1,924 | 1.35 | 2.03 |
+| retest_abs | short | with | 160 | 64.4% | -3.49 | -559 | 0.9 | -0.62 |
+| retest_abs | short | against | 283 | 64.3% | -3.01 | -853 | 0.91 | -0.71 |
+| retest_div | long | with | 170 | 61.2% | -6.62 | -1,126 | 0.82 | -1.2 |
+| retest_div | long | against | 220 | 65.0% | -2.69 | -591 | 0.92 | -0.56 |
+| retest_div | short | with | 136 | 59.6% | -9.74 | -1,324 | 0.75 | -1.57 |
+| retest_div | short | against | 243 | 65.0% | -1.40 | -340 | 0.96 | -0.31 |
+
+### VIXY vs its 09:30 open - let it run, floor +$50
+
+| side | VIXY | sample | n | win % | avg $ | total $ | PF | t |
+|---|---|---|---|---|---|---|---|---|
+| long | (all trades) | all | 10698 | 65.1% | -0.67 | -7,153 | 0.98 | -0.96 |
+| long | with | all | 6023 | 64.2% | -1.31 | -7,910 | 0.96 | -1.42 |
+| long | with | is | 4058 | 64.6% | -0.96 | -3,893 | 0.97 | -0.85 |
+| long | with | oos | 1965 | 63.5% | -2.04 | -4,018 | 0.94 | -1.27 |
+| long | against | all | 4525 | 66.4% | +0.52 | +2,331 | 1.02 | 0.48 |
+| long | against | is | 2951 | 68.2% | +2.70 | +7,965 | 1.09 | 2.1 |
+| long | against | oos | 1574 | 63.0% | -3.58 | -5,634 | 0.9 | -1.9 |
+| short | (all trades) | all | 10628 | 65.3% | -0.10 | -1,059 | 1.0 | -0.14 |
+| short | with | all | 4831 | 64.9% | -0.90 | -4,357 | 0.97 | -0.88 |
+| short | with | is | 3275 | 63.1% | -3.11 | -10,197 | 0.91 | -2.46 |
+| short | with | oos | 1556 | 68.7% | +3.75 | +5,840 | 1.13 | 2.16 |
+| short | against | all | 5613 | 65.7% | +0.60 | +3,343 | 1.02 | 0.63 |
+| short | against | is | 3820 | 66.6% | +1.94 | +7,425 | 1.06 | 1.7 |
+| short | against | oos | 1793 | 64.0% | -2.28 | -4,082 | 0.93 | -1.34 |
+| both | (all trades) | all | 21326 | 65.2% | -0.39 | -8,212 | 0.99 | -0.79 |
+| both | with | all | 10854 | 64.5% | -1.13 | -12,267 | 0.97 | -1.65 |
+| both | with | is | 7333 | 63.9% | -1.92 | -14,090 | 0.94 | -2.28 |
+| both | with | oos | 3521 | 65.8% | +0.52 | +1,822 | 1.02 | 0.44 |
+| both | against | all | 10138 | 66.0% | +0.56 | +5,674 | 1.02 | 0.79 |
+| both | against | is | 6771 | 67.3% | +2.27 | +15,390 | 1.07 | 2.66 |
+| both | against | oos | 3367 | 63.5% | -2.89 | -9,716 | 0.92 | -2.29 |
+
+### VIXY broke its 09:30-09:44 range - close at +$50
+
+| side | VIXY | sample | n | win % | avg $ | total $ | PF | t |
+|---|---|---|---|---|---|---|---|---|
+| long | (all trades) | all | 10698 | 65.3% | -0.78 | -8,356 | 0.98 | -1.15 |
+| long | with | all | 4716 | 64.2% | -1.86 | -8,791 | 0.94 | -1.83 |
+| long | with | is | 2921 | 65.3% | -0.54 | -1,566 | 0.98 | -0.42 |
+| long | with | oos | 1795 | 62.5% | -4.03 | -7,226 | 0.89 | -2.42 |
+| long | against | all | 3977 | 65.5% | -0.81 | -3,205 | 0.98 | -0.72 |
+| long | against | is | 2813 | 66.8% | +1.23 | +3,465 | 1.04 | 0.94 |
+| long | against | oos | 1164 | 62.5% | -5.73 | -6,670 | 0.84 | -2.71 |
+| long | none | all | 2005 | 67.3% | +1.82 | +3,641 | 1.06 | 1.17 |
+| long | none | is | 1384 | 67.0% | +1.39 | +1,929 | 1.04 | 0.75 |
+| long | none | oos | 621 | 68.1% | +2.76 | +1,712 | 1.09 | 0.99 |
+| short | (all trades) | all | 10628 | 65.8% | +0.02 | +186 | 1.0 | 0.03 |
+| short | with | all | 3767 | 63.7% | -2.91 | -10,977 | 0.92 | -2.54 |
+| short | with | is | 2736 | 61.9% | -5.40 | -14,767 | 0.85 | -3.98 |
+| short | with | oos | 1031 | 68.4% | +3.68 | +3,790 | 1.12 | 1.73 |
+| short | against | all | 4928 | 66.8% | +1.74 | +8,593 | 1.06 | 1.78 |
+| short | against | is | 3136 | 67.7% | +3.15 | +9,879 | 1.1 | 2.59 |
+| short | against | oos | 1792 | 65.3% | -0.72 | -1,286 | 0.98 | -0.44 |
+| short | none | all | 1933 | 67.2% | +1.33 | +2,570 | 1.04 | 0.84 |
+| short | none | is | 1371 | 66.7% | +0.70 | +962 | 1.02 | 0.37 |
+| short | none | oos | 562 | 68.3% | +2.86 | +1,608 | 1.09 | 0.98 |
+| both | (all trades) | all | 21326 | 65.5% | -0.38 | -8,169 | 0.99 | -0.8 |
+| both | with | all | 8483 | 64.0% | -2.33 | -19,768 | 0.93 | -3.06 |
+| both | with | is | 5657 | 63.6% | -2.89 | -16,332 | 0.92 | -3.09 |
+| both | with | oos | 2826 | 64.6% | -1.22 | -3,436 | 0.96 | -0.93 |
+| both | against | all | 8905 | 66.2% | +0.61 | +5,388 | 1.02 | 0.82 |
+| both | against | is | 5949 | 67.3% | +2.24 | +13,344 | 1.07 | 2.52 |
+| both | against | oos | 2956 | 64.2% | -2.69 | -7,956 | 0.92 | -2.07 |
+| both | none | all | 3938 | 67.3% | +1.58 | +6,211 | 1.05 | 1.42 |
+| both | none | is | 2755 | 66.9% | +1.05 | +2,891 | 1.03 | 0.79 |
+| both | none | oos | 1183 | 68.2% | +2.81 | +3,320 | 1.09 | 1.39 |
+
+**By setup (VIXY broke its 09:30-09:44 range, close at +$50)**
+
+| setup | side | VIXY | n | win % | avg $ | total $ | PF | t |
+|---|---|---|---|---|---|---|---|---|
+| absorption | long | with | 93 | 67.7% | +2.08 | +194 | 1.07 | 0.29 |
+| absorption | long | against | 174 | 59.8% | -10.73 | -1,867 | 0.73 | -1.93 |
+| absorption | short | with | 58 | 70.7% | +8.37 | +485 | 1.31 | 0.97 |
+| absorption | short | against | 158 | 63.3% | -3.78 | -597 | 0.89 | -0.67 |
+| cvdbase | long | with | 1865 | 64.9% | -0.61 | -1,140 | 0.98 | -0.38 |
+| cvdbase | long | against | 1472 | 64.5% | -2.05 | -3,017 | 0.94 | -1.12 |
+| cvdbase | short | with | 1534 | 64.0% | -2.49 | -3,819 | 0.93 | -1.39 |
+| cvdbase | short | against | 1807 | 65.6% | +0.35 | +638 | 1.01 | 0.22 |
+| flushbase | long | with | 660 | 66.8% | +0.17 | +113 | 1.01 | 0.06 |
+| flushbase | long | against | 798 | 62.9% | -5.36 | -4,275 | 0.85 | -2.09 |
+| flushbase | short | with | 391 | 63.7% | -4.45 | -1,741 | 0.88 | -1.22 |
+| flushbase | short | against | 946 | 69.7% | +4.83 | +4,568 | 1.16 | 2.17 |
+| levelbreak | long | with | 474 | 64.6% | +0.65 | +308 | 1.02 | 0.21 |
+| levelbreak | long | against | 311 | 66.2% | +0.91 | +284 | 1.03 | 0.23 |
+| levelbreak | short | with | 446 | 64.6% | +0.39 | +173 | 1.01 | 0.12 |
+| levelbreak | short | against | 386 | 68.4% | +4.51 | +1,742 | 1.16 | 1.33 |
+| orb | long | with | 109 | 68.8% | +3.21 | +350 | 1.1 | 0.48 |
+| orb | long | against | 58 | 65.5% | -0.47 | -27 | 0.99 | -0.05 |
+| orb | short | with | 85 | 63.5% | -2.86 | -243 | 0.92 | -0.37 |
+| orb | short | against | 115 | 68.7% | +4.41 | +507 | 1.15 | 0.69 |
+| pullback | long | with | 1206 | 62.5% | -4.48 | -5,402 | 0.87 | -2.2 |
+| pullback | long | against | 782 | 69.3% | +5.14 | +4,017 | 1.18 | 2.13 |
+| pullback | short | with | 988 | 63.9% | -2.60 | -2,569 | 0.92 | -1.16 |
+| pullback | short | against | 1052 | 67.3% | +2.88 | +3,030 | 1.1 | 1.37 |
+| retest_abs | long | with | 171 | 56.7% | -10.38 | -1,774 | 0.73 | -1.9 |
+| retest_abs | long | against | 178 | 73.6% | +11.07 | +1,970 | 1.43 | 2.26 |
+| retest_abs | short | with | 143 | 58.0% | -13.00 | -1,859 | 0.69 | -2.11 |
+| retest_abs | short | against | 252 | 63.9% | -3.59 | -905 | 0.9 | -0.8 |
+| retest_div | long | with | 138 | 58.7% | -10.43 | -1,440 | 0.74 | -1.68 |
+| retest_div | long | against | 204 | 65.7% | -1.42 | -290 | 0.96 | -0.28 |
+| retest_div | short | with | 122 | 58.2% | -11.51 | -1,404 | 0.71 | -1.74 |
+| retest_div | short | against | 212 | 64.6% | -1.84 | -390 | 0.95 | -0.38 |
+
+### VIXY broke its 09:30-09:44 range - let it run, floor +$50
+
+| side | VIXY | sample | n | win % | avg $ | total $ | PF | t |
+|---|---|---|---|---|---|---|---|---|
+| long | (all trades) | all | 10698 | 65.1% | -0.67 | -7,153 | 0.98 | -0.96 |
+| long | with | all | 4716 | 64.0% | -1.63 | -7,707 | 0.95 | -1.57 |
+| long | with | is | 2921 | 65.0% | -0.39 | -1,136 | 0.99 | -0.29 |
+| long | with | oos | 1795 | 62.3% | -3.66 | -6,572 | 0.9 | -2.16 |
+| long | against | all | 3977 | 65.4% | -0.94 | -3,754 | 0.97 | -0.83 |
+| long | against | is | 2813 | 66.7% | +0.80 | +2,249 | 1.03 | 0.6 |
+| long | against | oos | 1164 | 62.3% | -5.16 | -6,003 | 0.86 | -2.34 |
+| long | none | all | 2005 | 66.9% | +2.15 | +4,309 | 1.07 | 1.33 |
+| long | none | is | 1384 | 66.8% | +1.64 | +2,276 | 1.05 | 0.85 |
+| long | none | oos | 621 | 67.1% | +3.27 | +2,033 | 1.1 | 1.13 |
+| short | (all trades) | all | 10628 | 65.3% | -0.10 | -1,059 | 1.0 | -0.14 |
+| short | with | all | 3767 | 63.2% | -3.67 | -13,827 | 0.89 | -3.17 |
+| short | with | is | 2736 | 61.3% | -6.15 | -16,830 | 0.83 | -4.5 |
+| short | with | oos | 1031 | 68.0% | +2.91 | +3,003 | 1.1 | 1.35 |
+| short | against | all | 4928 | 66.6% | +1.75 | +8,646 | 1.06 | 1.75 |
+| short | against | is | 3136 | 67.4% | +3.08 | +9,644 | 1.1 | 2.46 |
+| short | against | oos | 1792 | 65.1% | -0.56 | -997 | 0.98 | -0.33 |
+| short | none | all | 1933 | 66.4% | +2.13 | +4,121 | 1.07 | 1.28 |
+| short | none | is | 1371 | 66.4% | +2.90 | +3,973 | 1.09 | 1.44 |
+| short | none | oos | 562 | 66.5% | +0.26 | +149 | 1.01 | 0.09 |
+| both | (all trades) | all | 21326 | 65.2% | -0.39 | -8,212 | 0.99 | -0.79 |
+| both | with | all | 8483 | 63.6% | -2.54 | -21,534 | 0.93 | -3.28 |
+| both | with | is | 5657 | 63.2% | -3.18 | -17,966 | 0.91 | -3.34 |
+| both | with | oos | 2826 | 64.4% | -1.26 | -3,568 | 0.96 | -0.95 |
+| both | against | all | 8905 | 66.0% | +0.55 | +4,892 | 1.02 | 0.73 |
+| both | against | is | 5949 | 67.1% | +2.00 | +11,893 | 1.06 | 2.2 |
+| both | against | oos | 2956 | 64.0% | -2.37 | -7,000 | 0.93 | -1.77 |
+| both | none | all | 3938 | 66.7% | +2.14 | +8,430 | 1.07 | 1.85 |
+| both | none | is | 2755 | 66.6% | +2.27 | +6,249 | 1.07 | 1.62 |
+| both | none | oos | 1183 | 66.9% | +1.84 | +2,181 | 1.06 | 0.89 |
 
 ## Read with care
 
