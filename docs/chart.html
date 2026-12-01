@@ -139,6 +139,8 @@ form.pick input:focus { outline: none; border-color: var(--accent); box-shadow: 
 .stage { position: relative; }
 .main { position: relative; height: clamp(340px, 58vh, 620px); }
 .pane { position: relative; height: 140px; border-top: 1px solid var(--hair-2); }
+.ttag { display: none; position: absolute; bottom: 0; z-index: 6; padding: 0 8px; background: #363B44; color: #fff; font-size: 11px; font-weight: 500;
+  line-height: 1; white-space: nowrap; pointer-events: none; border-radius: 2px; align-items: center; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) { .pane { height: 118px; } }
 .lg { position: absolute; left: 10px; top: 8px; z-index: 5; font-size: 12px; line-height: 1.55; pointer-events: none; max-width: calc(100% - 100px);
   text-shadow: 0 0 4px var(--c-bg), 0 0 8px var(--c-bg); }
@@ -457,6 +459,6 @@ html.embed .tvtop { min-height: 36px; padding: 2px 4px; }
   </footer>
 </main>
 
-<script type="module" src="chart.js?v=30"></script>
+<script type="module" src="chart.js?v=31"></script>
 </body>
 </html>
