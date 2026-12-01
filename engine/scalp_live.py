@@ -33,6 +33,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 import time
 import urllib.request
 from collections import defaultdict
@@ -181,6 +182,8 @@ class Scanner:
                                "the in-sample cut in the backtest (about 71% wins vs 67% needed, before costs). "
                                "Tier B = everything else (no edge in the backtest), on this page only."}
         self.pool = ThreadPoolExecutor(max_workers=16)
+        self._pushing = threading.Lock()
+        self._want_push = False
 
     # ---- data for one stock up to (not including) minute `upto`
     def day(self, s: str, upto: int):
@@ -261,8 +264,24 @@ class Scanner:
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         LIVE.write_text(json.dumps(self.state, indent=1))
         if push_git and not self.replay and os.environ.get("GIT_PUSH"):
-            os.system('git add docs/data/scalp && git commit -qm "Scalp alerts live" && '
-                      '(git pull -q --rebase && git push -q || true) >/dev/null 2>&1 &')
+            self._want_push = True
+            if not self._pushing.locked():
+                self.pool.submit(self._push)
+
+    def _push(self) -> None:
+        """Publish live.json without blocking the scan. Other workflows push to main every ~2 minutes in market
+        hours, so retry on a rejected push; one push at a time, and a save during a push is sent right after."""
+        with self._pushing:
+            while self._want_push:
+                self._want_push = False
+                os.system('git add docs/data/scalp && git commit -qm "Scalp alerts live" >/dev/null 2>&1')
+                for _ in range(5):
+                    if os.system("git pull -q --rebase >/dev/null 2>&1 && git push -q >/dev/null 2>&1") == 0:
+                        break
+                    os.system("git rebase --abort >/dev/null 2>&1")
+                    time.sleep(2)
+                else:
+                    print("  page update: push failed 5 times, next save retries", flush=True)
 
     # ---- REST refresh / gap repair (run in threads)
     def refresh_rest(self, upto: int) -> None:
