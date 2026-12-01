@@ -14,7 +14,7 @@ on:
       job:
         description: "What to run"
         type: choice
-        options: [live, resolve, replay, check]
+        options: [live, resolve, replay, check, test]
         default: live
       replay:
         description: "replay: a past date (YYYY-MM-DD)"
@@ -59,9 +59,10 @@ jobs:
             resolve) python -u engine/scalp_live.py --resolve ;;
             replay)  python -u engine/scalp_live.py --replay "$REPLAY" ;;
             check)   python -u engine/scalp_live.py --check ;;
+            test)    python -u engine/scalp_live.py --test ;;
           esac
       - name: Publish
-        if: always() && env.JOB != 'check'
+        if: always() && env.JOB != 'check' && env.JOB != 'test'
         run: |
           git add docs/data/scalp 2>/dev/null || true
           git diff --cached --quiet && exit 0

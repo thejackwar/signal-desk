@@ -25,6 +25,7 @@ the minutes before a late start) is rebuilt from REST trades + quotes.
     python engine/scalp_live.py --replay 2026-11-27   # a past morning at full speed from REST data, no push
     python engine/scalp_live.py --resolve         # settle today's alerts with the full day's bars (after 16:00)
     python engine/scalp_live.py --check           # connect, log in, count 15 s of NVDA messages
+    python engine/scalp_live.py --test            # one test alert to the phone / page
 """
 from __future__ import annotations
 
@@ -494,7 +495,17 @@ def main() -> None:
     ap.add_argument("--replay")
     ap.add_argument("--resolve", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--test", action="store_true", help="send a test alert to the phone and the page")
     a = ap.parse_args()
+    if a.test:
+        if not os.environ.get("NTFY_PREFIX", "").strip():
+            print("NTFY_PREFIX is not set: no phone alerts (repo Settings > Secrets and variables > Actions > Variables)")
+            sys.exit(1)
+        notify("TEST: SHORT NVDA 180.00  (test, not a trade)",
+               "This is a test of the scalp alerts. A real alert looks like this: Pullback to VWAP + CVD turn - "
+               "TOP-3 SHORT (tested). Win +$50 at 179.10, stop -$100 at 181.80.", "test_tube", True)
+        print("test alert sent to the -scalp channel", flush=True)
+        return
     if a.check:
         asyncio.run(check())
         return
