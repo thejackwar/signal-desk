@@ -14,7 +14,7 @@ Extra inputs besides CVD / VWAP / volume
        market filter: QQQ on the trade's side of its own VWAP; semis filter: same for SMH
        VWAP slope (trend) and distance from VWAP (stretch)
 
-Setups (signal on a 1-minute close, entry at that close, 09:36-11:15 New York)
+Setups (signal on a 1-minute close, entry at that close, 09:36-11:30 New York: the first 2 hours)
   pullback    Trend scalp. LONG: 8+ of the last 10 closes above VWAP, VWAP higher than 10 minutes ago, the
               last 4 bars dipped to within 0.15% of VWAP, the 3 minutes before this one had net selling (CVD
               delta < 0) and this minute has net buying and closes above the previous bar's high.
@@ -68,7 +68,8 @@ SETUPS = ["pullback", "orb", "absorption"]
 TPS = ["1", "1.5", "2"]
 HOLDS = [10, 20, 45]
 HARD = 705                                                   # 11:45 New York
-FIRST, LAST = 575, 675                                       # signal bars 09:35..11:15 (entry at their close)
+FIRST, LAST = 575, 689                                       # signal bars 09:35..11:29: entries up to 11:30,
+                                                             # the first 2 hours (Giacomo, 1 Dec 2026)
 MIN_RISK, MAX_RISK = 0.001, 0.01
 GAP_MIN = 15
 DEFAULT = "usd"
@@ -494,6 +495,32 @@ def build_report(trades, days, split, title):
     L += ["", "How held trades ended: " + "; ".join(
         f"{names[k]}: " + ", ".join(f"{w.replace('run_', '')} {n}" for w, n in sorted(v.items()))
         for k, v in ends.items())]
+    # ---- focus cell: pullback shorts on the day's top-3 relative-volume stocks
+    foc = [t for t in trades if t["setup"] == "pullback" and t["side"] < 0 and t["top3"]]
+    L += ["", "## Focus: pullback shorts on the top-3 stocks (entries 09:30-11:30 New York)", "",
+          "| Exit rule | Period | Trades | Win % | Avg $ | Total $ | Held % |", "|---|---|---|---|---|---|---|"]
+    for rule, rn in names.items():
+        for pname, rows in (("first part", [t for t in foc if t["d"] < split]),
+                            ("unseen", [t for t in foc if t["d"] >= split]), ("all", foc)):
+            x = ust(pick(rows, rule))
+            if x["n"]:
+                L.append(f"| {rn} | {pname} | {x['n']} | {x['win']} | {x['avg_usd']} | {x['total_usd']:,.0f} | "
+                         f"{x['held']} |")
+    L += ["", "By entry time (New York), all sessions:", "",
+          "| Entry | " + " | ".join(f"{names[r]} (n / win % / avg $)" for r in ("usd", "run_mfr50", "run_mr50")) + " |",
+          "|---|---|---|---|"]
+    for lo in range(570, 690, 30):
+        rows = [t for t in foc if lo <= t["at"] - 1 < lo + 30]
+        cells_ = []
+        for r in ("usd", "run_mfr50", "run_mr50"):
+            x = ust(pick(rows, r))
+            cells_.append(f"{x['n']} / {x['win']} / {x['avg_usd']}" if x["n"] else "-")
+        L.append(f"| {lo // 60:02d}:{lo % 60:02d}-{(lo + 30) // 60:02d}:{(lo + 30) % 60:02d} | " + " | ".join(cells_) + " |")
+    mo = defaultdict(list)
+    for t in foc:
+        mo[t["d"][:7]].append({"d": t["d"], **t["res"]["usd"]})
+    L += ["", "By month (close at +$50): " + ", ".join(
+        f"{k} {ust(v)['n']} trades {ust(v)['total_usd']:+,.0f}$" for k, v in sorted(mo.items()))]
     L += ["", "## Best in-sample cell per setup, then the unseen months", "",
           "| Setup | Side / filter | IS trades | IS win % | IS avg $ | OOS trades | OOS win % | OOS avg $ | OOS total $ |",
           "|---|---|---|---|---|---|---|---|---|"]
