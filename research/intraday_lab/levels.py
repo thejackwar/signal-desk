@@ -116,3 +116,34 @@ VARIANTS_ALL = [
 
 import os as _os
 VARIANTS = [v for v in VARIANTS_ALL if not _os.getenv("ONLY") or any(k in v[0] for k in _os.getenv("ONLY").split("|"))]
+
+
+def strat_D_seq(day, p, xb):
+    """Strictly sequential (what a live scanner can do), no knowledge of whether an order will fill.
+    rest="ttl":    one resting order at a time; it lives until filled, cancelled (ran `cancel_pct` away) or `ttl` minutes old;
+                   only then is a new order picked (at the next bar close).
+    rest="minute": at every 1-min close the order is cancelled and re-placed at the current pick (may be the same price)."""
+    if day.rank > p.get("top", 30): return []
+    l, h, c = day.l, day.h, day.c
+    flat = p.get("flat_at", 119); start = p.get("start", 5); ttl = p.get("ttl", 20); mode = p.get("rest", "ttl")
+    trades, n, order, j = [], 0, None, start
+    while j < flat - 1 and n < p.get("max_trades", 3):
+        # 1) the order resting since an earlier close: does bar j fill it?
+        if order is not None:
+            side, px, name, placed = order
+            thr = max(0.005, px * p.get("through_bps", 0) / 1e4)
+            if (l[j] < px - thr) if side > 0 else (h[j] > px + thr):
+                t, jx = F.fixed_manage(day, side, j, px, p, xb, "L")
+                t["level"] = name; t["placed"] = day.t[placed]; trades.append(t); n += 1
+                order = None; j = jx + 1; continue
+            if mode == "minute" or j - placed >= ttl or abs(c[j] / px - 1) > p.get("cancel_pct", 0.01):
+                order = None                                   # cancelled at this close
+        # 2) flat with no order: place one at this close (if the spread allows)
+        if order is None and not (p.get("max_spread") and day.spread[j] > p["max_spread"]):
+            o_ = pick(day, j, p)
+            if o_ is not None: order = (o_[0], o_[1], o_[2], j)
+        j += 1
+    return trades
+
+
+B.STRATS["Dseq"] = strat_D_seq

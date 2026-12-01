@@ -32,3 +32,19 @@ Pass = positive $/trade (held) AND positive in at least 7 of 12 months on the pr
 Stress test (robust.py): P1 shrinks to +$2.71 / +$1.74 (prior / this year) if a fill needs 2 bps of trade-through,
 and to ≈ $0 at 5 bps or if orders live only 5 minutes → the edge depends on being filled right at the level.
 VWAP ±1σ/±2σ levels were positive in both years; VWAP itself and the 61.8% Fibonacci level were not.
+
+## RETRACTION (1 Dec 2026, 12:40) — P1/P2/P6 were a look-ahead artifact
+
+While wiring P1 into a live scanner, the parity check found a bug in `levels.strat_D`: when an order was not filled
+within its 20-minute life, the loop went back to the bar right after it was placed and picked a NEW order from there.
+A live trader would still have the first order resting during those minutes; only the backtest knew it would never fill
+(= the price never came back to that level), which is information about the future.
+`levels.strat_D_seq` simulates orders strictly in time order (seqcheck.py):
+
+| P1 handled sequentially | Prior year $/trade (held) | Months + | This year $/trade (held) | Months + |
+|---|---|---|---|---|
+| order rests up to 20 min | −$3.53 | 2/12 | −$3.63 | 1/12 |
+| re-placed every minute | −$1.97 | 3/12 | −$4.01 | 1/12 |
+
+No candidate has an edge. The LIMIT pullback/scalp variants (backtest.pullback_entries with limit=True) share the same
+re-pick pattern; they were already negative and would be at least as bad when sequential.
