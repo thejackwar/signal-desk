@@ -33,6 +33,10 @@ for k in range(8):
     assert got == want, (d, sorted(got - want)[:3], sorted(want - got)[:3])
     assert all(a["tier"] == "A" for a in sc.state["alerts"] if a["setup"] == "pullback" and a["side"] == "SHORT"
                and a["s"] in sc.top3)
+    for a in sc.state["alerts"]:
+        want_a = (a["setup"] == "pullback" and a["side"] == "SHORT" and a["s"] in sc.top3) or \
+                 (a["setup"] == "levelbreak" and a["side"] == "LONG" and a["level"] == "VWAP")
+        assert (a["tier"] == "A") == want_a, a
     total += len(got)
 assert total > 50, total
 print(f"live == backtest on 8 synthetic mornings ({total} alerts)")

@@ -11,8 +11,9 @@ the rules are checked ~0.3 s later (GRACE) and the alert goes out at once:
 The rules are ai_scalp.signals() itself, so a live alert is exactly what the backtest counted.
 
 Tiers
-  A  pullback SHORT on one of the day's top-3 relative-volume AI stocks (first 5 minutes vs 20 sessions): the one
-     cell that made money before and after the in-sample cut (research/ai_scalp/report.md). Phone + page.
+  A  the backtest cells that made money before and after the in-sample cut (research/ai_scalp/report.md):
+     pullback SHORT on one of the day's top-3 relative-volume AI stocks (first 5 minutes vs 20 sessions), and
+     levelbreak LONG off VWAP (held 3+ times, then broken up on volume with CVD). Phone + page.
   B  every other signal of the three setups: page only (no edge in the backtest). PUSH_ALL=1 pushes them too.
 Entries 09:35-11:30 New York (15:35-17:30 Italy). Each alert carries your plan: $2,000 x 5 = $10,000, +$50 = price
 0.5% your way, -$100 = 1.0% against. The outcome is tracked live to 12:00 and settled after the close (--resolve).
@@ -174,6 +175,12 @@ def notify(title: str, msg: str, tags: str, urgent: bool) -> None:
         print(f"  push failed: {e}", flush=True)
 
 
+def tier_a(sig: dict, top3: bool) -> bool:
+    """The backtest cells that made money in both halves (research/ai_scalp/report.md, 1 Dec 2026)."""
+    return ((sig["setup"] == "pullback" and sig["side"] < 0 and top3)
+            or (sig["setup"] == "levelbreak" and sig["side"] > 0 and sig.get("level") == "VWAP"))
+
+
 # ===================================================================== the scanner (stream or replay)
 class Scanner:
     def __init__(self, d: str, replay: bool):
@@ -189,11 +196,13 @@ class Scanner:
         self.state = {"date": d, "status": "watching", "updated": None, "basket": BASKET, "top3": [],
                       "alerts": [], "plan": {"account": A.ACCOUNT, "leverage": A.LEVERAGE, "win_usd": A.WIN_USD,
                                              "stop_usd": A.STOP_USD},
-                      "rules": "Pullback to VWAP with a CVD turn, opening-range breakout with order flow, and "
-                               "absorption at a new high/low, on 1-minute candles of 32 AI stocks, entries 09:35-11:30 "
-                               "New York. Tier A (phone) = pullback SHORT on one of the day's 3 stocks with the highest "
-                               "first-5-minute relative volume: the only setup that made money both before and after "
-                               "the in-sample cut in the backtest (about 71% wins vs 67% needed, before costs). "
+                      "rules": "Four setups on 1-minute candles of 32 AI stocks, entries 09:35-11:30 New York, longs and "
+                               "shorts (mirror rules): pullback to VWAP with a CVD turn, opening-range breakout with order "
+                               "flow, absorption at a new high/low, and a level held then broken. Tier A (phone) = the two "
+                               "that made money both before and after the in-sample cut in the backtest: (1) pullback SHORT "
+                               "on one of the day's 3 stocks with the highest first-5-minute relative volume (about 71% wins, "
+                               "+$6 a trade) and (2) VWAP held 3+ times then broken UP on 1.5x volume with CVD rising (about "
+                               "69% wins, +$6 a trade). 66.7% wins are needed to break even with +$50 / -$100; before costs. "
                                "Tier B = everything else (no edge in the backtest), on this page only."}
         self.pool = ThreadPoolExecutor(max_workers=16)
         self._pushing = threading.Lock()
@@ -235,7 +244,7 @@ class Scanner:
                 if sig["at"] != m + 1 or key in self.seen:
                     continue
                 self.seen.add(key)
-                tier = "A" if (sig["setup"] == "pullback" and sig["side"] < 0 and s in self.top3) else "B"
+                tier = "A" if tier_a(sig, s in self.top3) else "B"
                 e, side = sig["entry"], sig["side"]
                 a = {"s": s, "tier": tier, "setup": sig["setup"], "side": "LONG" if side > 0 else "SHORT",
                      "time": hm(m + 1), "at": m + 1, "entry": round(e, 2),
@@ -266,7 +275,7 @@ class Scanner:
                      "levelbreak": f"Level held, then breakout ({a.get('level', 'level')})"}[a["setup"]]
             if a["tier"] == "A" or PUSH_ALL:
                 notify(f"{a['side']} {a['s']} {a['entry']}  ({a['time']} NY)",
-                       f"{setup}{' - TOP-3 SHORT (tested)' if a['tier'] == 'A' else ' (tier B: no edge in the test)'}."
+                       f"{setup}{(' - TOP-3 SHORT (tested)' if a['setup'] == 'pullback' else ' - VWAP BREAKOUT LONG (tested)') if a['tier'] == 'A' else ' (tier B: no edge in the test)'}."
                        f" Win +$50 at {a['target']}, stop -$100 at {a['stop']}. Structure stop {a['structure_stop']}."
                        f" {a['vwap_pct']:+.2f}% from VWAP. Rel. volume {a['rvol']}x.",
                        "chart_with_downwards_trend" if a["side"] == "SHORT" else "chart_with_upwards_trend",
