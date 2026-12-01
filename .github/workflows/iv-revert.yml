@@ -1,0 +1,52 @@
+name: IV mean reversion backtest
+
+# engine/iv_revert.py - (A) VIX fade: SPY / QQQ long when VIXY breaks below its opening range on VIX-spike or
+# VIXY-gap-up days (short = mirror), from 2021; (B) per-stock IV rank from Alpaca option bars (from Feb 2024) as a
+# filter on the AI-scalp trades. Giacomo's +$50 / -$100 rule, no costs. Commits research/iv_revert/. Run by hand.
+on:
+  push:
+    branches: [main]
+    paths: ["engine/iv_revert.py"]
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "a (VIX fade), b (IV-rank filter) or ab (both)"
+        type: choice
+        options: [ab, a, b]
+        default: ab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iv-revert
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Rule checks
+        run: python tests/ivrevert/test_rules.py
+      - name: Backtest
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "1000"
+          PART: ${{ github.event.inputs.part || 'ab' }}
+        run: python -u engine/iv_revert.py
+      - name: Publish (research folder only)
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          git add research/iv_revert
+          git diff --cached --quiet && exit 0
+          git commit -m "IV mean reversion backtest $(date -u +%F\ %H:%M)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
