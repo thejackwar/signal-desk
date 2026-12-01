@@ -543,6 +543,8 @@ def premarket(symbols: list[str], day: str, prev_close: dict[str, float]) -> dic
     start = datetime.fromisoformat(day + "T04:00").replace(tzinfo=NY)
     end = min(datetime.now(timezone.utc), datetime.fromisoformat(day + "T09:30").replace(tzinfo=NY).astimezone(timezone.utc))
     bars: dict[str, list] = {}
+    if end <= start + timedelta(minutes=1):          # before 04:00 New York: no pre-market yet
+        return {}
     for i in range(0, len(symbols), 100):
         bars.update(fetch(symbols[i:i + 100], "1Min", _iso(start), _iso(end)))
     return {s: pm_facts(b, prev_close.get(s)) for s, b in bars.items() if b}
@@ -613,9 +615,13 @@ def scan(now: datetime, demo: bool = False) -> dict:
         news_syms = sorted({s for i in items for s in tagger.tag(i)} & set(universe))
         want = sorted(set(news_syms) | sp100 | {"SPY", "QQQ", "SMH", "IWM"})
         if before_open:
-            cl, _ = prev_closes(["SPY", "QQQ", "SMH", "IWM"], day)
-            closes.update(cl)
-            pm = premarket(want, day, closes)
+            try:
+                cl, _ = prev_closes(["SPY", "QQQ", "SMH", "IWM"], day)
+                closes.update(cl)
+                pm = premarket(want, day, closes)
+                status["alpaca pre-market"] = {"ok": True, "n": len(pm)}
+            except Exception as e:  # noqa: BLE001 - the news still publishes without prices
+                pm, status["alpaca pre-market"] = {}, {"ok": False, "err": f"{type(e).__name__}: {e}"[:160]}
         else:
             pm = {}
 
