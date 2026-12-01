@@ -210,6 +210,123 @@ def simulate_usd(sig, bb, win_usd=None, stop_usd=None, end=EOD):
             "min": mins}
 
 
+# ===================================================================== "let it run" (1 Dec 2026)
+# Giacomo doesn't always close at +$50: if the move still looks promising - candles keep going his way, or a
+# level (value area high/low, fib, previous day high/low) is still ahead - he holds. Made objective like this:
+#   When a trade first reaches +$50, look at the candles CLOSED BEFORE that minute (no look-ahead):
+#     momentum  3+ of the last 5 one-minute candles closed in the trade's direction
+#     flow      CVD over those 5 minutes in the trade's direction (only checked while CVD exists, to 11:30)
+#     room      the nearest level beyond the +$50 price is at least 0.25% (another $25) further on
+#   Levels: previous day value area high / low and POC (70% of volume, from 1-minute bars), previous day high /
+#   low, today's high / low before the entry, and fib extensions 1.272 / 1.618 of today's range at the entry.
+#   Promising -> hold: the stop jumps to a profit floor (+$50 or +$25, both tested); out when price reaches
+#   that level (limit), a candle closes past the previous candle's low (long) / high (short), or 15:55.
+#   Not promising -> close at +$50 as before. The -$100 stop before +$50 is unchanged.
+RUN_RULES = {"run_mfr50": ("mfr", 50), "run_mfr25": ("mfr", 25), "run_mr50": ("mr", 50), "run_mr25": ("mr", 25)}
+ROOM = 0.0025
+
+
+def value_area(bb, share=0.70):
+    """(VAL, POC, VAH) from 1-minute bars: each bar's volume at its average price, buckets of 0.05%."""
+    if not bb:
+        return None
+    step = bb[0][4] * 0.0005
+    vol = defaultdict(float)
+    for m, o, h, l, c, v, vw in bb:
+        vol[round(vw / step)] += v
+    keys = sorted(vol)
+    poc = max(keys, key=lambda k: vol[k])
+    i = j = keys.index(poc)
+    got, tot = vol[poc], sum(vol.values())
+    while got < share * tot and (i > 0 or j < len(keys) - 1):
+        lo = vol[keys[i - 1]] if i > 0 else -1
+        hi = vol[keys[j + 1]] if j < len(keys) - 1 else -1
+        if hi >= lo:
+            j += 1
+            got += hi
+        else:
+            i -= 1
+            got += lo
+    return keys[i] * step, poc * step, keys[j] * step
+
+
+def levels_for(sig, bb, prev):
+    """Price levels a trade could run into: previous day VA / POC / high / low, today's extremes, fib extensions."""
+    lv = []
+    if prev:
+        va = value_area(prev)
+        if va:
+            lv += list(va)
+        lv += [max(b[2] for b in prev), min(b[3] for b in prev)]
+    before = [b for b in bb if b[0] < sig["at"]]
+    if before:
+        hi, lo = max(b[2] for b in before), min(b[3] for b in before)
+        rng = hi - lo
+        lv += [hi, lo, hi + 0.272 * rng, hi + 0.618 * rng, lo - 0.272 * rng, lo - 0.618 * rng]
+    return lv
+
+
+def simulate_run(sig, bb, delta, levels, rule: str):
+    """The dollar rule plus "let it run" (see above). Returns the same fields as simulate_usd + how it ended."""
+    kind, floor_usd = RUN_RULES[rule]
+    e, side = sig["entry"], sig["side"]
+    tgt = e * (1 + side * WIN_USD / SIZE)
+    stp = e * (1 - side * STOP_USD / SIZE)
+    flr = e * (1 + side * floor_usd / SIZE)
+    idx = [k for k, b in enumerate(bb) if b[0] >= sig["at"]]
+    out, why, mins, held, lvl = None, "time", 0, False, None
+    for n, k in enumerate(idx):
+        m, o, h, l, c, v, vw = bb[k]
+        if m >= EOD:
+            out, mins = o, m - sig["at"]
+            break
+        mins = m - sig["at"] + 1
+        if not held:
+            if (l <= stp) if side > 0 else (h >= stp):
+                out, why = (o if ((o < stp) if side > 0 else (o > stp)) else stp), "stop"
+                break
+            if (h >= tgt) if side > 0 else (l <= tgt):
+                if (o > tgt) if side > 0 else (o < tgt):           # opened through +$50: take the open
+                    out, why = o, "target"
+                    break
+                last5 = bb[max(0, k - 5):k]
+                mom = sum((b[4] > b[1]) if side > 0 else (b[4] < b[1]) for b in last5) >= 3
+                fl = True
+                if kind == "mfr" and delta is not None and m <= 690:
+                    fl = side * sum(delta.get(b[0], 0.0) for b in last5) > 0
+                ahead = [x for x in levels if side * (x - tgt) > tgt * ROOM]
+                lvl = (min(ahead) if side > 0 else max(ahead)) if ahead else None
+                if not (mom and fl and lvl is not None):
+                    out, why = tgt, "target"
+                    break
+                held = True
+                # the rest of this minute after +$50: only the level can be reached (cautious: no floor check)
+                if (h >= lvl) if side > 0 else (l <= lvl):
+                    out, why = lvl, "run_level"
+                    break
+                out = c
+                continue
+            out = c
+            continue
+        # holding past +$50
+        if (l <= flr) if side > 0 else (h >= flr):
+            out, why = (o if ((o < flr) if side > 0 else (o > flr)) else flr), "run_floor"
+            break
+        if (h >= lvl) if side > 0 else (l <= lvl):
+            out, why = (o if ((o > lvl) if side > 0 else (o < lvl)) else lvl), "run_level"
+            break
+        pb = bb[k - 1]
+        if (c < pb[3]) if side > 0 else (c > pb[2]):
+            out, why = c, "run_momentum"
+            break
+        out = c
+    if out is None:
+        return None
+    pct = side * (out / e - 1)
+    return {"r": round(pct / (STOP_USD / SIZE), 3), "pct": round(pct * 100, 4), "usd": round(pct * SIZE, 2),
+            "why": why, "min": mins, "held": held}
+
+
 def simulate(sig, bb, tp: str, hold: int):
     e, s, side = sig["entry"], sig["stop"], sig["side"]
     risk = abs(e - s)
@@ -282,12 +399,17 @@ def ust(rows):
     usd = [r["usd"] for r in rows]
     mean = sum(usd) / n
     sd = (sum((x - mean) ** 2 for x in usd) / max(1, n - 1)) ** 0.5
-    w = sum(r["why"] == "target" for r in rows)
-    lo = sum(r["why"] == "stop" for r in rows)
+    w = sum(r["usd"] > 0 for r in rows)
+    lo = sum(r["usd"] < 0 for r in rows)
+    wins = [x for x in usd if x > 0]
+    held = [r for r in rows if r.get("held")]
     gw = sum(x for x in usd if x > 0)
     gl = -sum(x for x in usd if x < 0)
     return {"n": n, "win": round(100 * w / n, 1), "loss": round(100 * lo / n, 1),
-            "open": round(100 * (n - w - lo) / n, 1), "avg_usd": round(mean, 2), "total_usd": round(sum(usd), 0),
+            "open": round(100 * sum(r["why"] == "time" for r in rows) / n, 1),
+            "avg_win": round(sum(wins) / len(wins), 1) if wins else None,
+            "held": round(100 * len(held) / n, 1),
+            "held_avg": round(sum(r["usd"] for r in held) / len(held), 1) if held else None, "avg_usd": round(mean, 2), "total_usd": round(sum(usd), 0),
             "pf": round(gw / gl, 2) if gl else None, "t": round(mean / (sd / n ** 0.5), 2) if sd else None,
             "avg_min": round(sum(r["min"] for r in rows) / n, 1)}
 
@@ -342,6 +464,36 @@ def build_report(trades, days, split, title):
                          f"{x['avg_usd']} | {x['total_usd']:,.0f} | {a.get('win', '-')} | {a.get('avg_usd', '-')} | "
                          f"{b['n']} | {b.get('win', '-')} | {b.get('avg_usd', '-')} | "
                          f"{b.get('total_usd', 0):,.0f} |")
+    # ---- "let it run" vs close at +$50
+    names = {"usd": "close at +$50", "run_mfr50": "run: candles+CVD+room, floor +$50",
+             "run_mfr25": "run: candles+CVD+room, floor +$25", "run_mr50": "run: candles+room, floor +$50",
+             "run_mr25": "run: candles+room, floor +$25"}
+    cells = [(f"{x}", lambda t, x=x: t["setup"] == x) for x in SETUPS] + \
+        [("pullback short top3", lambda t: t["setup"] == "pullback" and t["side"] < 0 and t["top3"])]
+    L += ["", "## Let winners run vs close at +$50", "",
+          "Win = closed in profit. Held % = trades that reached +$50 and looked promising, so were kept open; "
+          "Held avg $ = what those made in the end.", "",
+          "| Setup | Exit rule | Trades | Win % | Avg win $ | Avg $ | Total $ | Held % | Held avg $ | OOS avg $ "
+          "| OOS total $ |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+    run = {}
+    for cname, f in cells:
+        for rule, rn in names.items():
+            a = ust(pick([t for t in trades if f(t)], rule))
+            b = ust(pick([t for t in OS if f(t)], rule))
+            run[f"{cname}|{rule}"] = {"all": a, "oos": b}
+            if a["n"]:
+                L.append(f"| {cname} | {rn} | {a['n']} | {a['win']} | {a['avg_win']} | {a['avg_usd']} | "
+                         f"{a['total_usd']:,.0f} | {a['held']} | {a['held_avg'] if a['held_avg'] is not None else '-'} | "
+                         f"{b.get('avg_usd', '-')} | {b.get('total_usd', 0):,.0f} |")
+    ends = defaultdict(lambda: defaultdict(int))
+    for t in trades:
+        for rule in RUN_RULES:
+            r = t["res"].get(rule)
+            if r and r.get("held"):
+                ends[rule][r["why"]] += 1
+    L += ["", "How held trades ended: " + "; ".join(
+        f"{names[k]}: " + ", ".join(f"{w.replace('run_', '')} {n}" for w, n in sorted(v.items()))
+        for k, v in ends.items())]
     L += ["", "## Best in-sample cell per setup, then the unseen months", "",
           "| Setup | Side / filter | IS trades | IS win % | IS avg $ | OOS trades | OOS win % | OOS avg $ | OOS total $ |",
           "|---|---|---|---|---|---|---|---|---|"]
@@ -374,7 +526,7 @@ def build_report(trades, days, split, title):
           "volume >= 1.5x its 20-session average or a 2%+ gap; top3 = one of the day's 3 basket stocks with the "
           "highest first-5-minute relative volume. A gap through the stop fills at the open, so a few losses are "
           "bigger than the stop. Every trade in trades.json.gz; the older R-multiple grid is in backtest.json (\"r_grid\")."]
-    return {"grid": grid, "r_grid": rgrid, "best": best, "split": split, "sessions": [days[0], days[-1]],
+    return {"grid": grid, "run": run, "r_grid": rgrid, "best": best, "split": split, "sessions": [days[0], days[-1]],
             "rule": {"account": ACCOUNT, "leverage": LEVERAGE, "win_usd": WIN_USD, "stop_usd": STOP_USD}}, \
         "\n".join(L) + "\n"
 
@@ -397,6 +549,7 @@ def main() -> None:
     print(f"AI basket {len(BASKET)} stocks, window {win}..{days[-1]}, {len(cache)} stock-days of CVD cached",
           flush=True)
     trades, hist5, prev_close = [], defaultdict(lambda: deque(maxlen=20)), {}
+    prev_bars, today_bars = {}, {}
     cov = [0, 0]
     for d in days:
         live = d >= win
@@ -420,6 +573,9 @@ def main() -> None:
             rvol = v5 / (sum(h) / len(h)) if len(h) >= 10 and sum(h) else None
             gap = bb[0][1] / prev_close[s] - 1 if s in prev_close else None
             info[s] = (rvol, gap)
+            if s in today_bars:
+                prev_bars[s] = today_bars[s]
+            today_bars[s] = bb
             h.append(v5)
             if bb[-1][0] >= 950:
                 prev_close[s] = bb[-1][4]
@@ -442,6 +598,11 @@ def main() -> None:
                 r = simulate_usd(sig, bb)
                 if r:
                     row["res"]["usd"] = r
+                lv = levels_for(sig, bb, prev_bars.get(s))
+                for rule in RUN_RULES:
+                    r = simulate_run(sig, bb, cv, lv, rule)
+                    if r:
+                        row["res"][rule] = r
                 for tp in (TPS if sig["r_ok"] else []):
                     for hd in HOLDS:
                         r = simulate(sig, bb, tp, hd)

@@ -86,3 +86,24 @@ assert r["why"] == "target" and r["usd"] == 50.0, "short wins when price falls 0
 r = A.simulate_usd(sh, [(600 + k, 100, 100.2, 99.9, 100.1, 1, 100) for k in range(400)])
 assert r["why"] == "time" and r["usd"] == 0 and r["min"] == 355, "neither touched: out at 15:55"
 print("ai_scalp dollar rule: all checks passed")
+
+# ---- let it run: +$50 reached with 5 green candles before and a level 1% higher -> held, exits at the level
+lead = [(590 + k, 99.5 + 0.1 * k, 99.62 + 0.1 * k, 99.48 + 0.1 * k, 99.6 + 0.1 * k, 1, 100) for k in range(5)]
+s = {"side": 1, "entry": 100.0, "stop": 99.0, "at": 595}
+run = [(595, 100.0, 100.55, 99.95, 100.5, 1, 100), (596, 100.55, 100.8, 100.52, 100.75, 1, 100),
+       (597, 100.75, 101.1, 100.7, 101.0, 1, 100)]
+dl = {590 + k: 100.0 for k in range(5)}
+r = A.simulate_run(s, lead + run, dl, [101.0], "run_mfr50")
+assert r["held"] and r["why"] == "run_level" and r["usd"] == 100.0, r
+r = A.simulate_run(s, lead + run, {590 + k: -100.0 for k in range(5)}, [101.0], "run_mfr50")
+assert not r["held"] and r["usd"] == 50.0, "sellers in the last 5 minutes: not promising, close at +$50"
+r = A.simulate_run(s, lead + run, dl, [100.6], "run_mfr50")
+assert not r["held"] and r["usd"] == 50.0, "level too close (under 0.25% beyond +$50): close at +$50"
+fade = run[:1] + [(596, 100.5, 100.52, 100.2, 100.3, 1, 100)]
+r = A.simulate_run(s, lead + fade, dl, [101.0], "run_mfr25")
+assert r["held"] and r["why"] == "run_floor" and r["usd"] == 25.0, r
+r = A.simulate_run(s, lead + fade, dl, [101.0], "run_mfr50")
+assert r["why"] == "run_floor" and r["usd"] == 50.0, "floor +$50 keeps the $50"
+va = A.value_area([(570 + k, 100, 100, 100, 100, 1000 if k == 5 else 10, 100 + 0.1 * k) for k in range(20)])
+assert va[0] <= va[1] <= va[2] and abs(va[1] - 100.5) < 0.06, va
+print("ai_scalp let-it-run: all checks passed")
