@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: flush-live
+  group: flush-replay-early
   cancel-in-progress: false
 
 jobs:

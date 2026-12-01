@@ -45,6 +45,12 @@ BANDS_FROM = 600 if VERSION >= 2 else 0  # VWAP +-1/+-2 sd count as levels only 
 # EXITS=v5: Giacomo's management - stop to breakeven at +1R, then trail under each finished 5-minute candle;
 # out when CVD makes a new 10-minute low against a long (high against a short) after 5+ minutes; no level exits.
 EXITS_V5 = os.environ.get("EXITS") == "v5"
+# EARLY tier (adaptive, price only): the move must be >= EARLY_MOVE x the stock's usual first-15-minute range and
+# >= EARLY_CANDLES of today's median 1-minute candles; the turn = price back EARLY_PULL median candles off the
+# extreme on a candle closing against the move. Nothing in fixed % or fixed minutes.
+EARLY_MOVE = float(os.environ.get("EARLY_MOVE", "1.0"))
+EARLY_CANDLES = float(os.environ.get("EARLY_CANDLES", "6"))
+EARLY_PULL = float(os.environ.get("EARLY_PULL", "2"))
 
 
 def profile(bars: list[tuple]) -> dict:
@@ -78,6 +84,11 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
     "vol": {minute index: its average volume from 09:30 up to that minute}} - from the previous 20 sessions.
     With it: the flush low/high must come at 09:35 or later, the drop must be >= 1.5x range15, and volume so far
     must be >= 2x the average for that time of day.
+    rule["price_only"] (EARLY tier, adaptive): no CVD condition and no fixed % or minutes. Measured in the stock's
+    own terms: the move from the open must be >= its usual first-15-minute range (range15) and >= 6 of today's median
+    1-minute candles; the turn is price coming back 2 median candles off the high/low on a candle closing against the
+    move. Wild days need bigger moves and bigger pullbacks, quiet days smaller ones. Catches tops where buyers keep
+    buying into it (CVD still rising, absorption) as soon as price turns.
     rule["min_cvd_usd"] (v4): the CVD move behind the flush, in dollars (shares x price), must be at least this -
     so thinly traded stocks, where a CVD "turn" is a few thousand shares of noise, are left out."""
     n = len(bb)
@@ -129,14 +140,31 @@ def run_day(bb: list[tuple], cvd_d: dict[int, float], prev: list[tuple], rule: d
         c = bb[i][4]
         v3_ok = True
         loose = bool(rule and rule.get("loose"))       # live scanner "watch" tier: only the flush-after-09:35 rule
-        if rule and not loose:
+        price_only = bool(rule and rule.get("price_only"))  # live scanner "early" tier: price only, CVD ignored
+        if rule and not loose and not price_only:
             cum_v = sum(b[5] for b in bb[:i + 1])
             v3_ok = rule["vol"].get(i, 0) > 0 and cum_v >= 2 * rule["vol"][i]
-        need = max(DROP, 1.5 * rule["range15"]) if rule and not loose else DROP
+        need = max(DROP, 1.5 * rule["range15"]) if rule and not loose and not price_only else DROP
         # long: flush down with CVD, then the turn
         L = bb[lo_i][3]
         big_l = not rule or loose or -cv[cmin_i] * L >= rule.get("min_cvd_usd", 0)
         big_h = not rule or loose or cv[cmax_i] * bb[hi_i][2] >= rule.get("min_cvd_usd", 0)
+        if price_only:                                 # EARLY tier: adaptive, price only, no CVD conditions
+            # "unit" = the median 1-minute candle (high - low) so far today, as a fraction of price: it grows on wild
+            # days and shrinks on quiet ones, so every distance below is measured in this stock's own candles today.
+            rng = sorted((b[2] - b[3]) / b[4] for b in bb[:i + 1])
+            unit = rng[len(rng) // 2]
+            base = (rule or {}).get("range15") or DROP  # the stock's usual first-15-minute range (last 20 sessions)
+            need_e = max(EARLY_MOVE * base, EARLY_CANDLES * unit)
+            o = bb[i][1]
+            if want >= 0 and (op - L) / op >= need_e and i > lo_i and c - L >= EARLY_PULL * unit * L and c > o:
+                sig = {"side": 1, "i": i, "entry": c, "stop": L * (1 - V.TICK), "flush_m": mins[lo_i]}
+                break
+            H = bb[hi_i][2]
+            if want <= 0 and (H - op) / op >= need_e and i > hi_i and H - c >= EARLY_PULL * unit * H and c < o:
+                sig = {"side": -1, "i": i, "entry": c, "stop": H * (1 + V.TICK), "flush_m": mins[hi_i]}
+                break
+            continue
         if want >= 0 and v3_ok and big_l and (not rule or mins[lo_i] >= 575) and (op - L) / op >= need and cv[cmin_i] < 0 and abs(mins[cmin_i] - mins[lo_i]) <= NEAR and i > lo_i \
                 and i - lo_i > CONFIRM and i - cmin_i > CONFIRM:
             back = cv[i] - cv[cmin_i]
