@@ -1,0 +1,7 @@
+trades,per_day,win%,loss%,eod%,win%_decided,avg_usd,total_usd,avg_usd_hold,total_usd_hold,held%_of_wins,avg_held_usd,median_mins,same_bar_both,months_positive,avg_entry_spread_bps,variant,acct_total_usd_hold
+18141,72.9,49.4,35.8,14.8,58.0,-13.83,-250822.0,-11.42,-207084.0,80.0,56.1,8,17,0/12,22.8,LEVEL trend: buy support / sell resistance with the VWAP bias,-13794
+14661,58.9,48.9,35.5,15.6,57.9,-13.79,-202196.0,-11.23,-164708.0,80.1,56.5,8,16,0/12,22.3,LEVEL trend + CVD since open agrees,-20122
+14460,58.1,46.0,27.0,27.0,63.0,-8.44,-122088.0,-6.98,-100907.0,83.0,53.8,15,3,0/12,15.6,"LEVEL trend, start 10:00",-9727
+8234,33.1,48.1,21.8,30.2,68.8,-2.08,-17131.0,-0.61,-4998.0,84.7,53.6,14,0,2/12,7.4,"LEVEL trend, spread <= 8 bps",1172
+17368,69.8,49.2,35.1,15.7,58.4,-13.26,-230260.0,-10.6,-184109.0,79.6,56.8,8,14,0/12,22.1,"LEVEL trend, VWAP & value area only",-16450
+13241,53.2,44.6,37.9,17.4,54.1,-19.02,-251839.0,-17.16,-227262.0,80.4,55.2,10,7,0/12,21.5,"LEVEL trend, prior-day / pre-market / OR only",-27465

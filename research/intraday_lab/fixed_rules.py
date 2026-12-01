@@ -63,7 +63,8 @@ def fixed_manage(day, side, i, px_in, p, extra_bps, tag):
     """Returns (trade_dict, exit_index) using the +$50 / -$100 rules."""
     nospread = os.getenv("NOSPREAD") == "1"
     half = lambda j: ((0 if nospread else day.spread[j] / 2) + extra_bps) / 1e4
-    maker = tag == "L"                                   # limit order resting at the bid/ask: no spread paid on entry
+    maker = tag == "L" and os.getenv("CFD") != "1"      # limit at the exchange bid/ask: no spread on entry
+                                                         # (CFD=1: broker fills your limit at ITS ask -> you still pay the spread)
     fill = px_in if maker else px_in * (1 + side * half(i))
     sh = NOTIONAL / fill
     o, h, l, c = day.o, day.h, day.l, day.c
