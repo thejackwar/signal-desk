@@ -81,6 +81,8 @@ WIN_USD = float(os.environ.get("WIN_USD", "50"))
 STOP_USD = float(os.environ.get("STOP_USD", "100"))
 SIZE = ACCOUNT * LEVERAGE
 EOD = 955
+# target variants tested on every signal (1 Dec 2026): win at +0.75% / +1.0% instead of +0.5%, same 1% stop
+TARGETS = {"usd_t75": 75.0, "usd_t100": 100.0}
 
 
 # ===================================================================== per-minute series
@@ -685,6 +687,10 @@ def main() -> None:
                 r = simulate_usd(sig, bb)
                 if r:
                     row["res"]["usd"] = r
+                for k, tgt in TARGETS.items():                 # bigger targets, same -$100 (1%) stop
+                    r = simulate_usd(sig, bb, win_usd=tgt)
+                    if r:
+                        row["res"][k] = r
                 lv = levels_for(sig, bb, prev_bars.get(s))
                 for rule in RUN_RULES:
                     r = simulate_run(sig, bb, cv, lv, rule)
