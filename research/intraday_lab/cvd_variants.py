@@ -12,7 +12,8 @@ def nt(t):
 Q = [(nt(q["t"]), q["bp"], q["ap"]) for pg in api.pages(f"/v2/stocks/{SYM}/quotes", {"start": "2026-11-30T14:29:00Z", "end": E, "feed": "sip"}, "quotes")
      for q in pg if q.get("bp", 0) > 0 and q.get("ap", 0) >= q.get("bp", 0)]
 print("quotes", len(Q), flush=True)
-V = {k: {} for k in ["quote_excl_mid", "quote_mid_tick", "tick", "quote_excl_mid_lit", "quote_mid_tick_lit", "quote_excl_mid_with_oddlots_auctions"]}
+V = {k: {} for k in ["quote_excl_mid", "noodd_quote_excl_mid", "noodd_quote_mid_tick", "noodd_tick", "noodd_lit_excl_mid",
+                     "noodd_lit_mid_tick", "nasdaq_only_excl_mid", "noodd_vol", "all_vol"]}
 qi, bid, ask, last, ls, n = 0, 0, 0, None, 1, 0
 for pg in api.pages(f"/v2/stocks/{SYM}/trades", {"start": S, "end": E, "feed": "sip"}, "trades"):
     for t in pg:
@@ -24,11 +25,14 @@ for pg in api.pages(f"/v2/stocks/{SYM}/trades", {"start": S, "end": E, "feed": "
         last = p
         q = 1 if p >= ask else -1 if p <= bid else 0
         add = lambda k, s: V[k].__setitem__(m, V[k].get(m, 0) + s * sz)
-        if ask: add("quote_excl_mid_with_oddlots_auctions", q)
+        add("all_vol", 1)
         if c & SKIP_COND: continue
-        add("tick", ls)
+        if ask: add("quote_excl_mid", q)
+        if "I" in c: continue
+        add("noodd_vol", 1); add("noodd_tick", ls)
         if not ask: continue
-        add("quote_excl_mid", q); add("quote_mid_tick", q or ls)
-        if x != "D": add("quote_excl_mid_lit", q); add("quote_mid_tick_lit", q or ls)
+        add("noodd_quote_excl_mid", q); add("noodd_quote_mid_tick", q or ls)
+        if x != "D": add("noodd_lit_excl_mid", q); add("noodd_lit_mid_tick", q or ls)
+        if x == "Q": add("nasdaq_only_excl_mid", q)
 print("trades", n)
-json.dump(V, open(os.path.join(HERE, "cvd_variants.json"), "w"))
+json.dump(V, open(os.path.join(HERE, "cvd_variants2.json"), "w"))

@@ -19,5 +19,5 @@ jobs:
         run: cd research/intraday_lab && python cvd_variants.py
       - run: |
           git config user.name "intraday-lab-bot"; git config user.email "actions@github.com"
-          git add research/intraday_lab/cvd_variants.json && git commit -m "CVD variants NVDA 30 Nov" || echo nothing
+          git add research/intraday_lab/cvd_variants2.json && git commit -m "CVD variants NVDA 30 Nov" || echo nothing
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
