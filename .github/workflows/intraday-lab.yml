@@ -72,7 +72,15 @@ jobs:
         with: { path: research/intraday_lab/dl }
       - run: |
           cd research/intraday_lab
-          cp dl/selection/selection.csv .
+          python - <<'PY'
+          import pandas as pd, os
+          new = pd.read_csv("dl/selection/selection.csv")
+          if os.path.exists("selection.csv"):
+              old = pd.read_csv("selection.csv"); old = old[~old.date.isin(new.date.unique())]
+              new = pd.concat([old, new], ignore_index=True)
+          new.sort_values(["date", "rank"]).to_csv("selection.csv", index=False)
+          print("selection rows", len(new), new.date.min(), new.date.max())
+          PY
           python merge_days.py dl data
           rm -rf dl
           git config user.name "intraday-lab-bot"; git config user.email "actions@github.com"
