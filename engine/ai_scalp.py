@@ -43,6 +43,7 @@ Output: research/ai_scalp/backtest.json, report.md, trades.json.gz (not on the w
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import json
 import os
@@ -62,6 +63,13 @@ BASKET = ["NVDA", "AMD", "AVGO", "MU", "PLTR", "SMCI", "ORCL", "DELL", "MRVL", "
           "SNDK", "WDC", "STX", "MSFT", "GOOGL", "META", "AMZN", "TSLA", "INTC", "QCOM", "LRCX", "AMAT", "KLAC",
           "CRWD", "APP", "COHR", "GLW", "HPE", "NOW"]
 INDEX = ["QQQ", "SMH"]
+# UNIVERSE=sp500 (1 Dec 2026): the same rules on every S&P 500 stock, results in research/ai_scalp/sp500/. Lighter:
+# only the dollar rule and the target variants (no R grid, no "let it run"), so 500 stocks fit in memory and time.
+UNIVERSE = os.environ.get("UNIVERSE", "ai")
+LIGHT = UNIVERSE == "sp500"
+if UNIVERSE == "sp500":
+    BASKET = V.load_list("sp500")
+    OUT = OUT / "sp500"
 FROM = os.environ.get("WINDOW_FROM", "2026-05-28")          # first session with CVD in the cache
 WARM = 20                                                    # sessions before FROM for relative volume
 SETUPS = ["pullback", "orb", "absorption", "levelbreak"]
@@ -642,7 +650,13 @@ def main() -> None:
     for d in days:
         live = d >= win
         try:
-            bars = demo_bars(BASKET + INDEX, d) if a.demo else V.day_bars(BASKET + INDEX, d)
+            if a.demo:
+                bars = demo_bars(BASKET + INDEX, d)
+            else:
+                syms = BASKET + INDEX
+                with ThreadPoolExecutor(max_workers=6) as ex:
+                    parts = ex.map(lambda j: V.day_bars(syms[j:j + 100], d), range(0, len(syms), 100))
+                bars = {k: v for part in parts for k, v in part.items()}
         except Exception as e:                                   # noqa: BLE001
             print(f"  {d}: skipped ({e})", flush=True)
             continue
@@ -692,11 +706,11 @@ def main() -> None:
                     if r:
                         row["res"][k] = r
                 lv = levels_for(sig, bb, prev_bars.get(s))
-                for rule in RUN_RULES:
+                for rule in ([] if LIGHT else RUN_RULES):
                     r = simulate_run(sig, bb, cv, lv, rule)
                     if r:
                         row["res"][rule] = r
-                for tp in (TPS if sig["r_ok"] else []):
+                for tp in (TPS if sig["r_ok"] and not LIGHT else []):
                     for hd in HOLDS:
                         r = simulate(sig, bb, tp, hd)
                         if r:

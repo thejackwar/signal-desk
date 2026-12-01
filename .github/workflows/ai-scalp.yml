@@ -8,6 +8,12 @@ on:
     branches: [main]
     paths: ["engine/ai_scalp.py"]
   workflow_dispatch:
+    inputs:
+      universe:
+        description: "ai (the 32 AI stocks) or sp500 (every S&P 500 stock, into research/ai_scalp/sp500/)"
+        type: choice
+        options: [ai, sp500]
+        default: ai
 
 permissions:
   contents: write
@@ -19,7 +25,7 @@ concurrency:
 jobs:
   backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,6 +38,7 @@ jobs:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           ALPACA_RPM: "1000"
+          UNIVERSE: ${{ github.event.inputs.universe || 'ai' }}
         run: python -u engine/ai_scalp.py
       - name: Publish (research folder only)
         run: |
@@ -39,5 +46,5 @@ jobs:
           git config user.email "signal-desk-bot@users.noreply.github.com"
           git add research/ai_scalp
           git diff --cached --quiet && exit 0
-          git commit -m "AI scalping backtest $(date -u +%F\ %H:%M)"
+          git commit -m "AI scalping backtest ${{ github.event.inputs.universe || 'ai' }} $(date -u +%F\ %H:%M)"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
