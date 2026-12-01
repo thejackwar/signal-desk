@@ -14,6 +14,9 @@ on:
         type: choice
         options: [ai, sp500]
         default: ai
+      entry_last:
+        description: "Last entry, New York (default 11:30). 13:00 needs research/vwapcvd/cvd_late/ (cvd-late workflow)"
+        default: ""
 
 permissions:
   contents: write
@@ -39,6 +42,7 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           ALPACA_RPM: "1000"
           UNIVERSE: ${{ github.event.inputs.universe || 'ai' }}
+          ENTRY_LAST: ${{ github.event.inputs.entry_last }}
         run: python -u engine/ai_scalp.py
       - name: Theme check (S&P 500 run only)
         if: github.event.inputs.universe == 'sp500'

@@ -72,6 +72,10 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "research" / "vwapcvd"
 CACHE_DIR = OUT_DIR / "cvd"
+# Later window (1 Dec 2026, for engine/ai_scalp.py): CVD 11:30-13:00 New York for the AI scalp basket, cached in
+# research/vwapcvd/cvd_late/ (minutes 690-779). load_cache() merges both folders. CVD_LATE=1 makes --fetch fill it.
+LATE_DIR = OUT_DIR / "cvd_late"
+LATE = os.environ.get("CVD_LATE") == "1"
 WINDOW_FROM = os.environ.get("WINDOW_FROM", "2026-10-28")
 WARM_DAYS = 22                         # sessions before the window, for the relative-volume filter
 NY = ZoneInfo("America/New_York")
@@ -381,18 +385,24 @@ def load_list(universe: str) -> list[str]:
     return sorted({l.split("#")[0].strip().replace("-", ".") for l in f.read_text().splitlines()} - {""})
 
 
-def load_cache() -> dict[str, dict[int, float]]:
+def load_cache(only_late: bool = False) -> dict[str, dict[int, float]]:
     out: dict[str, dict[int, float]] = {}
-    for f in sorted(CACHE_DIR.glob("*.json.gz")):
+    dirs = [LATE_DIR] if only_late else [CACHE_DIR, LATE_DIR]
+    for f in sorted(x for d in dirs for x in d.glob("*.json.gz")):
         for k, v in json.loads(gzip.decompress(f.read_bytes())).items():
-            out[k] = {int(m): x for m, x in v.items()}
+            out.setdefault(k, {}).update({int(m): x for m, x in v.items()})
     return out
+
+
+def ai_basket() -> list[str]:
+    js = json.loads((ROOT / "engine" / "themes.json").read_text())
+    return sorted(next(v for k, v in js.items() if k.startswith("AI")).split())
 
 
 def _fetch_one(job: tuple[str, str]):
     s, d = job
     try:
-        return f"{s}|{d}", day_cvd(s, d), None
+        return f"{s}|{d}", (day_cvd(s, d, "13:00", "11:30") if LATE else day_cvd(s, d)), None
     except Exception as e:                       # noqa: BLE001 - one bad stock-day must not stop the shard
         return f"{s}|{d}", None, str(e)[:200]
 
@@ -400,14 +410,15 @@ def _fetch_one(job: tuple[str, str]):
 def fetch(shard: int, shards: int) -> None:
     t0 = time.time()
     days = [d for d in trading_days() if d >= WINDOW_FROM]
-    syms = sorted(set(load_list("sp500")) | set(load_list("sp100")))
-    have = load_cache()
+    syms = ai_basket() if LATE else sorted(set(load_list("sp500")) | set(load_list("sp100")))
+    have = load_cache(only_late=True) if LATE else {k: v for k, v in load_cache().items() if min(v, default=0) < 690}
     jobs = [(s, d) for d in days for s in syms][shard::shards]
     todo = [j for j in jobs if f"{j[0]}|{j[1]}" not in have]
     print(f"shard {shard}/{shards}: {len(days)} sessions {days[0]}..{days[-1]}, {len(jobs)} stock-days, "
           f"{len(todo)} to fetch", flush=True)
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    out_f = CACHE_DIR / f"{os.environ.get('RUN_TAG', datetime.now(timezone.utc).strftime('%Y%m%d%H%M'))}-{shard:02d}.json.gz"
+    cdir = LATE_DIR if LATE else CACHE_DIR
+    cdir.mkdir(parents=True, exist_ok=True)
+    out_f = cdir / f"{os.environ.get('RUN_TAG', datetime.now(timezone.utc).strftime('%Y%m%d%H%M'))}-{shard:02d}.json.gz"
     got: dict[str, dict] = {}
     budget = float(os.environ.get("MAX_SECONDS", "19000"))
 

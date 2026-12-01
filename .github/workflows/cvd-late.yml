@@ -1,0 +1,71 @@
+name: CVD later window (AI basket)
+
+# engine/vwap_cvd.py --fetch with CVD_LATE=1: bid/ask CVD 11:30-13:00 New York for the 32 AI scalp stocks
+# (engine/themes.json), cached in research/vwapcvd/cvd_late/ next to the 09:30-11:30 cache. Then the AI scalp backtest
+# with entries up to 13:00 (research/ai_scalp/to1300/). Run by hand, outside 09:20-12:00 New York (the live scanner).
+on:
+  workflow_dispatch:
+    inputs:
+      window_from:
+        description: "First session (YYYY-MM-DD)"
+        default: "2026-05-28"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: cvd-late
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch late CVD (shard ${{ matrix.shard }} of 8)
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "1200"
+          CVD_LATE: "1"
+          WINDOW_FROM: ${{ github.event.inputs.window_from }}
+          RUN_TAG: late-${{ github.run_id }}
+          MAX_SECONDS: "16000"
+        run: python -u engine/vwap_cvd.py --fetch --shard ${{ matrix.shard }} --shards 8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cvdlate-${{ matrix.shard }}
+          path: research/vwapcvd/cvd_late/late-${{ github.run_id }}-*.json.gz
+          if-no-files-found: ignore
+  publish:
+    needs: fetch
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: research/vwapcvd/cvd_late
+          pattern: cvdlate-*
+          merge-multiple: true
+      - name: Publish the cache
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          git add research/vwapcvd/cvd_late
+          git diff --cached --quiet && exit 0
+          git commit -m "CVD 11:30-13:00 cache (AI basket) $(date -u +%F\ %H:%M)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+      - name: Then the AI scalp backtest with entries to 13:00
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ai-scalp.yml -R ${{ github.repository }} -f universe=ai -f entry_last=13:00

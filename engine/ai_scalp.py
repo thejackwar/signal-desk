@@ -77,6 +77,12 @@ TPS = ["1", "1.5", "2"]
 HOLDS = [10, 20, 45]
 HARD = 705                                                   # 11:45 New York
 FIRST, LAST = 575, 689                                       # signal bars 09:35..11:29: entries up to 11:30,
+_EL = os.environ.get("ENTRY_LAST")                           # e.g. 13:00: test a later window (needs cvd_late/)
+if _EL:
+    LAST = int(_EL[:2]) * 60 + int(_EL[3:5]) - 1
+    HARD = max(HARD, LAST + 16)
+    if UNIVERSE != "sp500":
+        OUT = OUT / f"to{_EL.replace(':', '')}"
                                                              # the first 2 hours (Giacomo, 1 Dec 2026)
 MIN_RISK, MAX_RISK = 0.001, 0.01
 GAP_MIN = 15
