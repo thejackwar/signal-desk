@@ -156,12 +156,12 @@ async function drawToday() {
     <p class="fine">Scan ${esc(D.ny_time)} New York · news since ${esc(D.news_since || "–")} · ${D.stories} stories · ${D.sources_ok}/${D.sources_total} sources answered</p>
     ${mk.length ? `<div class="strip">${mk.map(([k, v]) => `<span class="chip">${esc(k)}<b class="${tone(v.gap)}">${pc(v.gap)}</b></span>`).join("")}</div>` : ""}
     <h2>Watchlist for the open</h2>
-    <p>S&P 100 names with a real story whose pre-market agrees (or hasn't reacted yet), strongest first. Entries and exits are yours.</p>
+    <p>S&P 500 stocks and your added stocks (like SpaceX and Anthropic) with a real story whose pre-market agrees (or hasn't reacted yet), strongest first. Entries and exits are yours.</p>
     ${D.watchlist.length ? `<div class="cards">${D.watchlist.map(card).join("")}</div>` : `<div class="empty">Nothing strong enough this morning.</div>`}
     <h2>Every stock with news</h2>
     <p>Tap a row for its stories. "Pre-market disagrees" often means the market doesn't buy the story: a fade candidate, or one to leave alone.</p>
     <div class="tw"><table id="all"><thead><tr><th>Stock</th><th>Side</th><th>Score</th><th>News</th><th>Gap</th><th>vs VWAP</th><th>Stories</th><th>Read</th><th>Catalyst</th></tr></thead><tbody>
-    ${D.all.map((r, i) => `<tr class="click" data-i="${i}"><td><b>${esc(r.s)}</b>${r.sp100 ? "" : ' <span class="fine">S&P 500</span>'}</td><td class="${r.dir === "long" ? "up" : "down"}">${r.dir}</td>
+    ${D.all.map((r, i) => `<tr class="click" data-i="${i}"><td><b>${esc(r.s)}</b>${r.added ? ' <span class="fine">added</span>' : r.sp100 ? "" : ' <span class="fine">S&P 500</span>'}</td><td class="${r.dir === "long" ? "up" : "down"}">${r.dir}</td>
       <td>${sg(r.score)}</td><td class="${tone(r.news)}">${sg(r.news)}</td><td class="${tone(r.gap)}">${pc(r.gap)}</td><td class="${tone(r.trend)}">${pc(r.trend)}</td>
       <td>${r.stories_n} / ${r.sources} src</td><td><span class="read ${r.read.replace(" ", "")}">${esc(r.read)}</span></td><td>${esc(r.catalysts[0] || "")}</td></tr>`).join("")}
     </tbody></table></div>

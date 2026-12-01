@@ -85,7 +85,7 @@ SOURCE_WEIGHT = {
     "seekingalpha": 0.7, "yahoo": 0.7, "yahoo_stock": 0.7, "finnhub_stock": 0.9, "google": 0.6, "reddit": 0.25, "stocktwits": 0.25,
 }
 
-AI_COMPLEX = {"NVDA", "AMD", "AVGO", "MSFT", "GOOGL", "GOOG", "META", "AMZN", "ORCL", "PLTR", "QCOM",
+AI_COMPLEX = {"ANT", "NVDA", "AMD", "AVGO", "MSFT", "GOOGL", "GOOG", "META", "AMZN", "ORCL", "PLTR", "QCOM",
               "INTC", "MU", "SMCI", "ARM", "TSM", "ANET", "DELL", "IBM", "NOW", "CRM", "TSLA", "MRVL"}
 
 
@@ -122,6 +122,9 @@ CATALYSTS: list[tuple[str, re.Pattern, int, float]] = [(n, re.compile(p, _C), d,
     ("FDA setback", r"\bfda\b[^.]{0,30}\b(rejects?|declines?|delays?|complete response)\b|\bcomplete response letter\b|(trial|study) (fails?|failed|halted)|missed (its )?primary endpoint|clinical hold", -1, 0.9),
     ("buyback / dividend up", r"\b(buyback|repurchase)\b|\b(raises?|hikes?|increases?|boosts?)\b[^.]{0,20}\bdividend\b|special dividend", 1, 0.4),
     ("stock split", r"\bstock split\b", 1, 0.4),
+    ("IPO priced strong", r"\b(prices?|priced)\b[^.]{0,30}\babove (the )?(marketed |expected )?range\b|\bupsized?\b[^.]{0,20}\bipo\b|\bipo\b[^.]{0,30}\b(oversubscribed|soars?|pops?|jumps?)\b", 1, 0.6),
+    ("IPO priced weak", r"\b(prices?|priced)\b[^.]{0,30}\bbelow (the )?(marketed |expected )?range\b|\bipo\b[^.]{0,30}\b(downsized?|postponed|pulled|delayed|flops?|slumps?)\b", -1, 0.6),
+    ("delay / launch setback", r"\b(delay(s|ed)?|postpone[sd]?|scrubbed|pushed back)\b|\b(launch|rocket|starship|test)\b[^.]{0,25}\b(fails?|failed|failure|explodes?|exploded)\b", -1, 0.3),
     ("index add", r"\b(join|added to|to join|inclusion in)\b[^.]{0,20}\b(s&p 500|nasdaq[- ]100|dow)\b", 1, 0.6),
     # bad stuff
     ("share sale / dilution", r"\b(public offering|secondary offering|share sale|stock offering|convertible (notes|senior notes|offering)|at[- ]the[- ]market offering|prices? [^.]{0,20}offering)\b", -1, 0.6),
@@ -187,9 +190,19 @@ def read_headline(title: str, summary: str = "") -> tuple[int, float, list[str]]
 
 # ======================================================================= ticker tagging
 def load_names() -> dict[str, str]:
-    """ticker -> company name (S&P 500, engine/names500.json)."""
+    """ticker -> company name: S&P 500 (engine/names500.json) + your added stocks (engine/extra_tickers.json)."""
     raw = json.loads((ENGINE / "names500.json").read_text())
-    return {k.replace("-", "."): v[0] for k, v in raw.items()}
+    names = {k.replace("-", "."): v[0] for k, v in raw.items()}
+    names.update(load_extras())
+    return names
+
+
+def load_extras() -> dict[str, str]:
+    """Stocks added by hand (e.g. ANT Anthropic, SPCX SpaceX): always scanned, always eligible for the watchlist."""
+    f = ENGINE / "extra_tickers.json"
+    if not f.exists():
+        return {}
+    return {k.upper(): v[0] for k, v in json.loads(f.read_text()).items() if not k.startswith("_")}
 
 
 def load_sp100() -> set[str]:
@@ -638,7 +651,8 @@ def scan(now: datetime, demo: bool = False) -> dict:
         items, status = run_jobs(broad)
         items = [i for i in items if i.t >= since]
         hot = {s for i in items for s in tagger.tag(i)}
-        deep_syms = sorted(sp100 | (hot & set(universe)))[:250]
+        extras = set(load_extras())
+        deep_syms = sorted(extras) + sorted((sp100 | (hot & set(universe))) - extras)[:300]
         deep = [(f"yahoo {s}", yahoo, s) for s in deep_syms]
         deep += [(f"google {s}", google, s, _SUFFIX.sub("", names[s]).strip(" ,.")) for s in deep_syms]
         if os.getenv("FINNHUB_API_KEY"):
@@ -652,7 +666,7 @@ def scan(now: datetime, demo: bool = False) -> dict:
             mv, status["alpaca movers"] = {}, {"ok": False, "err": str(e)[:160]}
         before_open = now.astimezone(NY).hour * 60 + now.astimezone(NY).minute < 570
         news_syms = sorted({s for i in items for s in tagger.tag(i)} & set(universe))
-        want = sorted(set(news_syms) | sp100 | {"SPY", "QQQ", "SMH", "IWM"})
+        want = sorted(set(news_syms) | sp100 | set(load_extras()) | {"SPY", "QQQ", "SMH", "IWM"})
         if before_open:
             try:
                 cl, _ = prev_closes(["SPY", "QQQ", "SMH", "IWM"], day)
@@ -667,20 +681,21 @@ def scan(now: datetime, demo: bool = False) -> dict:
     items = dedupe(items)
     news = score_news(items, now, tagger)
     rows = []
+    added = set(load_extras())
     for s in sorted(set(news) | {k for k in pm if k in names}):
         n = news.get(s, {"news": 0.0, "n": 0, "sources": 0, "catalysts": [], "stories": []})
         p = pm.get(s, {})
         c = combine(n["news"], p.get("gap"), p.get("trend"), n["n"] > 0)
         if abs(n["news"]) < MIN_NEWS and c["read"] not in ("no story", "weak news"):
             continue
-        rows.append({"s": s, "name": names.get(s, s), "sp100": s in sp100, "dir": "long" if c["score"] > 0 else "short",
+        rows.append({"s": s, "name": names.get(s, s), "sp100": s in sp100, "added": s in added, "dir": "long" if c["score"] > 0 else "short",
                      **c, "news": n["news"], "stories_n": n["n"], "sources": n["sources"],
                      "catalysts": n["catalysts"], "spill": n.get("spill"),
                      "gap": _pct(p.get("gap")), "trend": _pct(p.get("trend")), "pm_usd": p.get("usd"),
                      "last": p.get("last"), "pc": p.get("pc"), "stories": n["stories"]})
     order = {"confirmed": 0, "unpriced": 1, "fighting": 2, "no pre-market": 3, "weak news": 4, "no story": 5}
     rows.sort(key=lambda r: (order.get(r["read"], 5), -abs(r["score"])))
-    watch = [r for r in rows if r["read"] in ("confirmed", "unpriced", "no pre-market") and r["sp100"]][:5]
+    watch = [r for r in rows if r["read"] in ("confirmed", "unpriced", "no pre-market")][:8]
 
     macro = [{"title": i.title if i.src != "benzinga" else None, "src": i.publisher or i.src, "url": i.url,
               "t": i.t.astimezone(NY).strftime("%m-%d %H:%M"), "dir": read_headline(i.title)[0]}

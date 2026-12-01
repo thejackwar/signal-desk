@@ -178,3 +178,12 @@ def test_google_brand_noise_law_firms_and_brokers():
     assert nd.score_news(noise, NOW, t) == {}
     real = nd.score_news([nd.Item("google", "Uber shares fall after FTC sues over subscriptions", NOW, syms=["UBER"])], NOW, t)
     assert real["UBER"]["news"] < 0
+
+
+def test_added_stocks_and_ipo_rules():
+    t = nd.Tagger(nd.load_names())
+    assert t.tag(nd.Item("cnbc", "SpaceX IPO prices above range", NOW)) == ["SPCX"]
+    assert "ANT" in t.tag(nd.Item("cnbc", "Anthropic signs AI compute deal with Google", NOW))
+    assert d("SpaceX IPO prices above range") == 1
+    assert d("Elon Musk says SpaceX Starship launch delayed") == -1
+    assert d("Starship test flight explodes after liftoff") == -1
