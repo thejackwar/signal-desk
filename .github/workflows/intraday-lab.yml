@@ -1,0 +1,81 @@
+name: Intraday Lab data
+
+# Push research/intraday_lab/run.txt ("start end" on the first line) to (re)build the dataset.
+on:
+  push:
+    branches: [session-anatomy]
+    paths: ["research/intraday_lab/run.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: intraday-lab
+  cancel-in-progress: false
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      days: ${{ steps.s.outputs.days }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas numpy scipy requests orjson
+      - id: s
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          cd research/intraday_lab
+          read START END < run.txt
+          echo "days=$(python select_in_play.py --start $START --end $END --top 30)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with: { name: selection, path: research/intraday_lab/selection.csv }
+
+  day:
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        date: ${{ fromJson(needs.select.outputs.days) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas numpy scipy requests orjson pyarrow
+      - uses: actions/download-artifact@v4
+        with: { name: selection, path: research/intraday_lab }
+      - env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: cd research/intraday_lab && python day_flow.py --date ${{ matrix.date }} --out day_out
+      - uses: actions/upload-artifact@v4
+        with: { name: "day-${{ matrix.date }}", path: research/intraday_lab/day_out/, retention-days: 30 }
+
+  merge:
+    needs: [select, day]
+    if: always() && needs.select.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas pyarrow
+      - uses: actions/download-artifact@v4
+        with: { path: research/intraday_lab/dl }
+      - run: |
+          cd research/intraday_lab
+          cp dl/selection/selection.csv .
+          python merge_days.py dl data
+          rm -rf dl
+          git config user.name "intraday-lab-bot"; git config user.email "actions@github.com"
+          git add selection.csv data
+          git commit -m "Intraday Lab: S&P 500 stocks-in-play minute dataset" || echo "nothing to commit"
+          git pull --rebase && git push
