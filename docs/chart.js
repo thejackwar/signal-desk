@@ -666,7 +666,7 @@ function baseOptions(showTime, logo = false) {
     grid: { vertLines: { color: v("--c-grid") }, horzLines: { color: v("--c-grid") } },
     rightPriceScale: { borderColor: v("--c-grid"), minimumWidth: 78 },
     timeScale: { borderColor: v("--c-grid"), visible: showTime, timeVisible: STEP[S.tf] < 86400, secondsVisible: false, minBarSpacing: 0.3, rightOffset: 0 },
-    crosshair: { mode: LW.CrosshairMode.Normal, vertLine: { color: "#8B95AE", width: 1, style: LW.LineStyle.LargeDashed, labelBackgroundColor: "#363B44" }, horzLine: { color: "#8B95AE", width: 1, style: LW.LineStyle.LargeDashed, labelBackgroundColor: "#363B44" } },
+    crosshair: { mode: LW.CrosshairMode.Normal, vertLine: { color: "#8B95AE", width: 1, style: LW.LineStyle.LargeDashed, labelBackgroundColor: "#363B44", labelVisible: false }, horzLine: { color: "#8B95AE", width: 1, style: LW.LineStyle.LargeDashed, labelBackgroundColor: "#363B44" } },
     handleScale: { axisPressedMouseMove: { time: true, price: true } },
   };
 }
@@ -1267,6 +1267,7 @@ function render(keepRange) {
       if (syncing) return;
       const i = prm.logical === undefined || prm.logical === null || !prm.point ? null : Math.round(prm.logical);
       updateLegends(i);
+      showTimeTag(i);
       syncing = true;
       for (const b of charts) {
         if (b === a) continue;
@@ -1277,6 +1278,26 @@ function render(keepRange) {
       }
       syncing = false;
     });
+  }
+
+  // date + time under the crosshair, on the bottom time axis (works even when a pane below has no data)
+  const axisChart = charts[charts.length - 1].chart, axisEl = axisChart.chartElement?.()?.parentElement || mainEl;
+  const tTag = document.createElement("div"); tTag.className = "ttag"; axisEl.appendChild(tTag);
+  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const p2 = x => String(x).padStart(2, "0");
+  function showTimeTag(i) {
+    const nb = c.length;
+    if (i === null || !nb) { tTag.style.display = "none"; return; }
+    const t = i < nb ? c[Math.max(0, i)].time : c[nb - 1].time + (i - nb + 1) * step;   // future space: project forward
+    const x = axisChart.timeScale().logicalToCoordinate(i);
+    if (x === null) { tTag.style.display = "none"; return; }
+    const d = new Date(t * 1000);                // candles carry exchange wall-clock time "as if UTC"
+    const day = `${DOW[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}`;
+    tTag.textContent = step < 86400 ? `${day}  ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}` : day;
+    tTag.style.display = "flex";
+    const w = tTag.offsetWidth, plotW = axisEl.clientWidth - axisChart.priceScale("right").width();
+    tTag.style.left = `${Math.max(0, Math.min(plotW - w, x - w / 2))}px`;
+    tTag.style.height = `${axisChart.timeScale().height()}px`;
   }
 
   // text marks (trendline breaks, first point of a line being drawn)
