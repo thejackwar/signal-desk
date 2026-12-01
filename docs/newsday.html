@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<script src="account.js?v=3"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080B12">
+<title>News Day</title>
+<script src="sections.js?v=4" defer></script>
+<link rel="icon" href="favicon.ico?v=3" sizes="any">
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=3">
+<link rel="apple-touch-icon" href="icon-180.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+:root {
+  --bg: #080B12; --panel: #131417; --panel-2: #181A1E; --line: #25272E; --line-2: #31353E;
+  --fg: #D6E7FF; --muted: #96A2BD; --faint: #6C7588;
+  --up: #2fd6a0; --up-2: #1c8f6b; --down: #f0566a; --down-2: #9c3443;
+  --blue: #6cb4ff; --blue-bg: rgba(108,180,255,.12); --amber: #f2b84b;
+  --font: Inter, Sora, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: radial-gradient(1200px 600px at 50% -200px, #1F2126 0%, var(--bg) 60%) no-repeat, var(--bg); color: var(--fg);
+  font: 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; font-feature-settings: "tnum"; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+a { color: var(--blue); text-decoration: none; } a:hover { text-decoration: underline; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 22px; }
+@media (max-width: 560px) { .wrap { padding: 0 16px; } }
+.bar { position: sticky; top: 0; z-index: 20; background: rgba(8,11,18,.86); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+.bar-in { max-width: 980px; margin: 0 auto; padding: 0 22px; height: 48px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.back { font-size: 14px; } .bar-title { font-size: 15px; font-weight: 600; }
+.k { font: 500 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.hero { padding: 40px 0 10px; }
+.hero h1 { font-size: clamp(34px, 7vw, 52px); line-height: 1.04; letter-spacing: -.035em; margin: 10px 0 12px; font-weight: 700; }
+.hero p { color: var(--muted); font-size: 17px; max-width: 680px; margin: 0; }
+.fine { color: var(--faint); font-size: 13px; }
+.tabs { display: inline-flex; gap: 2px; background: #0F1012; border: 1px solid var(--line); border-radius: 6px; padding: 2px; margin: 22px 0 6px; }
+.tabs button, .seg button { font: 500 13px var(--font); color: var(--muted); background: none; border: 0; border-radius: 4px; padding: 7px 12px; cursor: pointer; }
+.tabs button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--blue-bg); color: var(--fg); box-shadow: inset 0 0 0 1px rgba(108,180,255,.35); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; background: #0F1012; border: 1px solid var(--line); border-radius: 6px; padding: 2px; }
+.seg button { font-size: 12.5px; padding: 6px 10px; }
+h2 { font-size: 24px; letter-spacing: -.02em; margin: 38px 0 6px; }
+h2 + p { color: var(--muted); margin: 0 0 10px; }
+.strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.chip { border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 8px 12px; font: 500 13px var(--mono); }
+.chip b { font-weight: 600; margin-left: 6px; }
+.up { color: var(--up); } .down { color: var(--down); } .amber { color: var(--amber); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.card { border: 1px solid var(--line); border-radius: 4px; padding: 14px; background: linear-gradient(180deg, var(--panel-2), var(--panel)); }
+.card .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card .sym { font: 700 22px var(--font); letter-spacing: -.02em; }
+.card .side { font: 600 12px var(--mono); padding: 2px 8px; border-radius: 3px; }
+.side.long { background: rgba(47,214,160,.14); color: var(--up); } .side.short { background: rgba(240,86,106,.14); color: var(--down); }
+.card .nums { display: flex; gap: 14px; font: 500 12.5px var(--mono); color: var(--muted); margin: 8px 0; flex-wrap: wrap; }
+.card .nums b { color: var(--fg); font-weight: 600; }
+.cats { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.cat { font: 500 11px var(--mono); border: 1px solid var(--line-2); border-radius: 3px; padding: 2px 6px; color: var(--muted); }
+.stories { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; font-size: 13.5px; }
+.stories li { display: grid; grid-template-columns: 14px 1fr; gap: 6px; }
+.stories .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: var(--line-2); }
+.dot.p { background: var(--up); } .dot.n { background: var(--down); }
+.stories small { color: var(--faint); font-family: var(--mono); font-size: 11px; }
+.read { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.read.confirmed { color: var(--up); } .read.fighting { color: var(--down); } .read.unpriced { color: var(--amber); } .read.nostory { color: var(--faint); }
+.tw { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+th:first-child, td:first-child { text-align: left; }
+tr.click { cursor: pointer; } tr.click:hover td { background: rgba(255,255,255,.02); } tr.sel td { background: var(--blue-bg); }
+tr.detail td { white-space: normal; text-align: left; background: #0d0f13; }
+.note { border-left: 2px solid var(--blue); padding: 4px 0 4px 14px; color: var(--muted); margin: 16px 0; font-size: 15px; }
+.note b { color: var(--fg); }
+.empty { padding: 26px 0; text-align: center; color: var(--muted); }
+.cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.cmp > div { border: 1px solid var(--line); border-radius: 4px; padding: 14px; background: var(--panel); }
+.cmp b { display: block; font: 600 24px var(--font); letter-spacing: -.02em; margin-top: 4px; }
+.cmp small { color: var(--muted); }
+.ctl { display: grid; gap: 8px; margin: 8px 0 12px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .row > .k { min-width: 70px; }
+svg.chart { display: block; width: 100%; height: auto; background: #0d0f13; border: 1px solid var(--line); border-radius: 4px; }
+details { margin: 10px 0; } summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+pre.rules { white-space: pre-wrap; font: 12.5px/1.55 var(--mono); color: var(--muted); background: #0d0f13; border: 1px solid var(--line); border-radius: 4px; padding: 12px; }
+footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<nav class="bar" aria-label="Page">
+  <div class="bar-in">
+    <a class="back" href="index.html#terminal" aria-label="Back to the Terminal">‹ Terminal</a>
+    <span class="bar-title">News Day</span>
+    <span></span>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="k">Day trading · news before the open</span>
+    <h1>What moved overnight.</h1>
+    <p>Every fresh story on every stock since yesterday's close: wires, SEC filings, press releases, media, Reddit and StockTwits. Each is read for direction, then checked against the pre-market, so you know before 09:30 New York which names have a story the market already believes.</p>
+    <div class="tabs" role="group" aria-label="View">
+      <button data-tab="today" aria-pressed="true">This morning</button>
+      <button data-tab="bt" aria-pressed="false">Does it work?</button>
+    </div>
+  </section>
+
+  <section id="today"></section>
+  <section id="bt" hidden></section>
+
+  <footer><p class="fine">Information only, not investment advice. Headlines link to the publishers; Benzinga headlines (via Alpaca) are shown as a link with their catalyst, not their text. Scans run at about 07:00, 08:00, 08:25 and 09:25 New York (engine/news_day.py); backtest: engine/news_day_backtest.py.</p></footer>
+</main>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "#";
+const pc = (x, d = 2) => x == null ? "–" : (x > 0 ? "+" : "") + Number(x).toFixed(d) + "%";
+const tone = x => x == null ? "" : x > 0 ? "up" : x < 0 ? "down" : "";
+const sg = x => (x > 0 ? "+" : "") + Number(x).toFixed(2);
+async function load(p) { try { const r = await fetch(p + "?t=" + Date.now()); return r.ok ? r.json() : null; } catch { return null; } }
+const READ = { confirmed: "news + pre-market agree", fighting: "pre-market disagrees", unpriced: "pre-market flat", "no story": "moving, no story found",
+  "weak news": "moving, only weak/old news", "no pre-market": "no pre-market data", quiet: "quiet" };
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("#today").hidden = b.dataset.tab !== "today"; $("#bt").hidden = b.dataset.tab !== "bt";
+  if (b.dataset.tab === "bt" && !BT_DONE) drawBt();
+});
+
+// ------------------------------------------------------------------ this morning
+function story(s) {
+  const title = s.title ? esc(s.title) : `<i>${esc(s.src)} headline</i>${s.why?.length ? " · " + esc(s.why.join(", ")) : ""}`;
+  return `<li><span class="dot ${s.dir > 0 ? "p" : s.dir < 0 ? "n" : ""}"></span><span><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${title}</a><br><small>${esc(s.src)} · ${esc(s.t)} NY</small></span></li>`;
+}
+function card(r) {
+  return `<div class="card"><div class="top"><span><span class="sym"><a href="chart.html#${esc(r.s)}">${esc(r.s)}</a></span> <span class="fine">${esc(r.name)}</span></span>
+    <span class="side ${r.dir}">${r.dir.toUpperCase()}</span></div>
+    <div class="read ${r.read.replace(" ", "")}">${esc(READ[r.read] || r.read)}</div>
+    <div class="nums"><span>score <b>${sg(r.score)}</b></span><span>news <b class="${tone(r.news)}">${sg(r.news)}</b></span>
+      <span>gap <b class="${tone(r.gap)}">${pc(r.gap)}</b></span><span>vs PM VWAP <b class="${tone(r.trend)}">${pc(r.trend)}</b></span>
+      ${r.pm_usd ? `<span>PM <b>$${(r.pm_usd / 1e6).toFixed(1)}M</b></span>` : ""}</div>
+    <div class="cats">${r.catalysts.map(c => `<span class="cat">${esc(c)}</span>`).join("")}${r.spill ? `<span class="cat">AI follow-through from ${esc(r.spill)}</span>` : ""}</div>
+    <ul class="stories">${r.stories.slice(0, 4).map(story).join("")}</ul></div>`;
+}
+async function drawToday() {
+  const D = await load("data/newsday/today.json"), el = $("#today");
+  if (!D) { el.innerHTML = `<div class="empty">The first morning scan hasn't run yet. It runs before every US open.</div>`; return; }
+  const mk = Object.entries(D.market || {});
+  el.innerHTML = `
+    <p class="fine">Scan ${esc(D.ny_time)} New York · news since ${esc(D.news_since || "–")} · ${D.stories} stories · ${D.sources_ok}/${D.sources_total} sources answered</p>
+    ${mk.length ? `<div class="strip">${mk.map(([k, v]) => `<span class="chip">${esc(k)}<b class="${tone(v.gap)}">${pc(v.gap)}</b></span>`).join("")}</div>` : ""}
+    <h2>Watchlist for the open</h2>
+    <p>S&P 100 names with a real story whose pre-market agrees (or hasn't reacted yet), strongest first. Entries and exits are yours.</p>
+    ${D.watchlist.length ? `<div class="cards">${D.watchlist.map(card).join("")}</div>` : `<div class="empty">Nothing strong enough this morning.</div>`}
+    <h2>Every stock with news</h2>
+    <p>Tap a row for its stories. "Pre-market disagrees" often means the market doesn't buy the story: a fade candidate, or one to leave alone.</p>
+    <div class="tw"><table id="all"><thead><tr><th>Stock</th><th>Side</th><th>Score</th><th>News</th><th>Gap</th><th>vs VWAP</th><th>Stories</th><th>Read</th><th>Catalyst</th></tr></thead><tbody>
+    ${D.all.map((r, i) => `<tr class="click" data-i="${i}"><td><b>${esc(r.s)}</b>${r.sp100 ? "" : ' <span class="fine">S&P 500</span>'}</td><td class="${r.dir === "long" ? "up" : "down"}">${r.dir}</td>
+      <td>${sg(r.score)}</td><td class="${tone(r.news)}">${sg(r.news)}</td><td class="${tone(r.gap)}">${pc(r.gap)}</td><td class="${tone(r.trend)}">${pc(r.trend)}</td>
+      <td>${r.stories_n} / ${r.sources} src</td><td><span class="read ${r.read.replace(" ", "")}">${esc(r.read)}</span></td><td>${esc(r.catalysts[0] || "")}</td></tr>`).join("")}
+    </tbody></table></div>
+    <h2>Market-wide news</h2><p>Fed, inflation, jobs, tariffs, geopolitics: the stories that move everything at once.</p>
+    ${D.macro.length ? `<ul class="stories">${D.macro.map(story).join("")}</ul>` : `<div class="empty">None found.</div>`}
+    <h2>Moving without a story</h2><p>Top US movers right now (Alpaca) with no news we could find. Often small caps, or a story we missed.</p>
+    ${D.moving_without_news.length ? `<div class="strip">${D.moving_without_news.map(m => `<span class="chip">${esc(m.s)}<b class="${tone(m.chg)}">${pc(m.chg, 1)}</b></span>`).join("")}</div>` : `<div class="empty">None.</div>`}
+    <details><summary>Sources (${D.sources_ok}/${D.sources_total} answered)</summary><div class="tw"><table><thead><tr><th>Source</th><th>Status</th><th>Items</th></tr></thead><tbody>
+      ${Object.entries(D.sources).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="${v.ok ? "up" : "down"}">${v.ok ? "ok" + (v.feeds_ok ? " " + esc(v.feeds_ok) : "") : esc(v.err || "failed")}</td><td>${v.n ?? 0}</td></tr>`).join("")}
+    </tbody></table></div></details>
+    <details><summary>How a stock is scored</summary><pre class="rules">${esc(D.rules)}</pre></details>`;
+  el.querySelectorAll("#all tr.click").forEach(tr => tr.onclick = () => {
+    const nx = tr.nextElementSibling;
+    if (nx && nx.classList.contains("detail")) { nx.remove(); tr.classList.remove("sel"); return; }
+    tr.classList.add("sel");
+    const r = D.all[+tr.dataset.i];
+    tr.insertAdjacentHTML("afterend", `<tr class="detail"><td colspan="9"><ul class="stories">${r.stories.map(story).join("") || "<li>No stories (moving without news).</li>"}</ul></td></tr>`);
+  });
+}
+
+// ------------------------------------------------------------------ backtest
+let BT_DONE = false, B = null, V = null;
+const HL = { "1000": "to 10:00", "1030": "to 10:30", "1200": "to 12:00", eod: "to close" };
+const OPT = { signal: [["follow", "Follow the news"], ["fade", "Fade it"]], filter: [["any", "Any"], ["confirmed", "Pre-market agrees"], ["unpriced", "Pre-market flat"], ["fighting", "Pre-market disagrees"]],
+  entry: [["open", "At the open"], ["orb", "5-min range break"]], stop: [["or", "Range"], ["1", "1%"], ["2", "2%"]], exit: [["1030", "10:30"], ["1200", "12:00"], ["eod", "Close"]] };
+function corr(rows, title, sub) {
+  const part = (r, p) => Object.keys(HL).map(h => { const x = r[p]?.[h]; return x ? `<td class="${tone(x.avg)}" title="t = ${x.t}">${pc(x.avg, 2)} <span class="fine">${x.hit}%</span></td>` : "<td>–</td>"; }).join("");
+  return `<h2>${title}</h2><p>${sub}</p><div class="tw"><table><thead><tr><th>Group</th><th>Days</th>${Object.values(HL).map(h => `<th>${h}</th>`).join("")}<th>Close, 1st half</th><th>Close, 2nd half</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(r.group)}</td><td>${r.n.toLocaleString()}</td>${part(r, "all")}
+      <td class="${tone(r["first half"]?.eod?.avg)}">${pc(r["first half"]?.eod?.avg)}</td><td class="${tone(r["second half"]?.eod?.avg)}">${pc(r["second half"]?.eod?.avg)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function statCards(s, label) {
+  if (!s || !s.n) return `<div><span class="k">${label}</span><b>–</b><small>no trades</small></div>`;
+  return `<div><span class="k">${label}</span><b class="${tone(s.total)}">${pc(s.total, 1)}</b><small>${s.n} trades over ${s.days} days · ${pc(s.cagr, 0)} a year if it kept up · win ${s.win}% · avg ${pc(s.avg, 3)} · PF ${s.pf ?? "–"} · worst fall ${pc(s.maxdd, 1)}${s.spy_cagr != null ? ` (SPY ${pc(s.spy_cagr, 0)} a year)` : ""}</small></div>`;
+}
+async function drawBt() {
+  BT_DONE = true;
+  const el = $("#bt");
+  B = await load("data/newsday/backtest.json");
+  if (!B) { el.innerHTML = `<div class="empty">The backtest hasn't run yet (News Day backtest workflow).</div>`; return; }
+  V = { ...B.default };
+  const ds = B.default_stats, wf = B.walk_forward;
+  const verdict = (ds.n && B.default_split["first half"].cagr > 0 && B.default_split["second half"].cagr > 0)
+    ? `The fixed rules made money in both halves.` : `The fixed rules did <b>not</b> make money in both halves.`;
+  el.innerHTML = `
+    <div class="note">${B.demo ? "<b>Demo data</b> - made-up prices. " : ""}S&P 100, ${esc(B.from)} to ${esc(B.to)} (Alpaca only serves the last ~7-8 months of news, so this is a first look, not years of proof): ${B.with_news.toLocaleString()} stock-days with overnight news, scored by the same rules as the morning scan. ${verdict}
+      Rank correlation between the 09:25 score and the open-to-close move: <b>${B.ic.all ? B.ic.all.ic.toFixed(3) : "–"}</b> (t ${B.ic.all?.t ?? "–"}; first half ${B.ic["first half"]?.ic?.toFixed(3) ?? "–"}, second half ${B.ic["second half"]?.ic?.toFixed(3) ?? "–"}). Above 0.02 with |t| over 2 in both halves would be a real edge.</div>
+    ${corr(B.tables.read, "News vs what the pre-market did", "Average move from the 09:30 open, in the news direction (for moves without news: the gap direction), and how often it went that way.")}
+    ${corr(B.tables.strength, "By news strength", "Is a stronger story followed by a bigger move after the open?")}
+    ${corr(B.tables.catalyst, "By catalyst", "Which kinds of story keep moving after the open (at least 30 days each).")}
+    <h2>Trade it</h2><p>Up to 3 trades a day, a third of the account each, no leverage, no costs, flat by the close. Pick the rules; the fixed rules chosen before the first run are selected.</p>
+    <div class="ctl" id="ctl"></div><div class="cmp" id="res"></div>
+    <div class="note">Walk-forward: the best combination on the first half was <b>${wf.picked_on_first_half ? esc(Object.values(wf.picked_on_first_half).join(" · ")) : "–"}</b>, ${pc(wf.train?.total, 1)} there; on the unseen second half it made <b>${pc(wf.test?.total, 1)}</b> (${wf.test?.n ?? 0} trades).</div>
+    <h2>Trades, fixed rules</h2><p>The last ${B.trades.length}. Tap one to see the day: entry, stop and exit on 5-minute candles.</p>
+    <div id="tchart"></div>
+    <div class="tw"><table id="trades"><thead><tr><th>Day</th><th>Stock</th><th>Side</th><th>Catalyst</th><th>News</th><th>Gap</th><th>In</th><th>Out</th><th>Exit</th><th>Result</th></tr></thead><tbody>
+      ${B.trades.slice().reverse().map((t, i) => `<tr class="click" data-i="${B.trades.length - 1 - i}"><td>${esc(t.d)}</td><td><b>${esc(t.s)}</b></td><td class="${t.side === "long" ? "up" : "down"}">${t.side}</td><td>${esc(t.cat)}</td>
+        <td>${sg(t.news)}</td><td class="${tone(t.gap)}">${pc(t.gap)}</td><td>${t.in} <span class="fine">${t.ent_at}</span></td><td>${t.out}</td><td>${esc(t.why)} ${esc(t.at)}</td><td class="${tone(t.pct)}">${pc(t.pct, 2)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <details><summary>Exact rules and limits</summary><pre class="rules">${esc(B.rules)}\n\nLimits: ${esc(B.limits)}</pre></details>`;
+  drawCtl(); drawRes();
+  el.querySelectorAll("#trades tr.click").forEach(tr => tr.onclick = () => {
+    el.querySelectorAll("#trades tr.sel").forEach(x => x.classList.remove("sel")); tr.classList.add("sel");
+    tradeChart(B.trades[+tr.dataset.i]); $("#tchart").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+}
+function drawCtl() {
+  $("#ctl").innerHTML = Object.entries(OPT).map(([k, opts]) => `<div class="row"><span class="k">${k}</span><span class="seg">${opts.map(([v, l]) =>
+    `<button data-k="${k}" data-v="${v}" aria-pressed="${V[k] === v}">${l}</button>`).join("")}</span></div>`).join("");
+  $("#ctl").querySelectorAll("button").forEach(b => b.onclick = () => { V[b.dataset.k] = b.dataset.v; drawCtl(); drawRes(); });
+}
+function drawRes() {
+  const g = B.grid.find(g => Object.keys(OPT).every(k => g[k] === V[k]));
+  $("#res").innerHTML = g ? statCards(g.all, "Whole period") + statCards(g.train, "First half") + statCards(g.test, "Second half (unseen)") : "";
+}
+function tradeChart(t) {
+  const bars = t.bars, W = 720, Hh = 260, pad = 36;
+  const lo = Math.min(...bars.map(b => b[3]), t.sl), hi = Math.max(...bars.map(b => b[2]), t.sl);
+  const x = i => pad + (i + .5) * (W - pad - 8) / bars.length, y = v => 10 + (hi - v) / (hi - lo || 1) * (Hh - 34);
+  const bw = Math.max(1.5, (W - pad - 8) / bars.length * .6), mi = m => bars.findIndex(b => b[0] >= m);
+  const hm = s => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+  const iIn = Math.max(0, mi(hm(t.ent_at))), iOut = (() => { const k = mi(hm(t.at) - (t.why === "time" ? 5 : 0)); return k < 0 ? bars.length - 1 : k; })();
+  const line = (v, c, lbl) => `<line x1="${pad}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="4 4" stroke-width="1"/><text x="${pad - 4}" y="${y(v) + 4}" fill="${c}" font-size="10" text-anchor="end" font-family="monospace">${lbl}</text>`;
+  const candles = bars.map((b, i) => { const up = b[4] >= b[1], c = up ? "#2fd6a0" : "#f0566a";
+    return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(b[2])}" y2="${y(b[3])}" stroke="${c}"/><rect x="${x(i) - bw / 2}" y="${y(Math.max(b[1], b[4]))}" width="${bw}" height="${Math.max(1, Math.abs(y(b[1]) - y(b[4])))}" fill="${c}"/>`; }).join("");
+  const ticks = [570, 600, 660, 720, 780, 840, 900, 955].map(m => { const i = mi(m); return i < 0 ? "" : `<text x="${x(i)}" y="${Hh - 6}" fill="#6C7588" font-size="10" text-anchor="middle" font-family="monospace">${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}</text>`; }).join("");
+  $("#tchart").innerHTML = `<p class="fine"><b>${esc(t.s)}</b> ${esc(t.d)} · ${esc(t.side)} · ${esc(t.cat)} · gap ${pc(t.gap)} · ${pc(t.pct, 2)} (${esc(t.why)} ${esc(t.at)}) · <a href="chart.html#${esc(t.s)}">open the full chart</a></p>
+    <svg class="chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(t.s)} on ${esc(t.d)}, 5-minute candles">
+    ${candles}${line(t.in, "#6cb4ff", "in")}${line(t.sl, "#f0566a", "stop")}${line(t.out, "#f2b84b", "out")}
+    <circle cx="${x(iIn)}" cy="${y(t.in)}" r="5" fill="none" stroke="#6cb4ff" stroke-width="2"/><circle cx="${x(iOut)}" cy="${y(t.out)}" r="5" fill="none" stroke="#f2b84b" stroke-width="2"/>${ticks}</svg>`;
+}
+drawToday();
+</script>
+</body>
+</html>
