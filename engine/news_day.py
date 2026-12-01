@@ -140,7 +140,8 @@ POS_WORDS = re.compile(r"\b(surges?|soars?|jumps?|rall(y|ies)|climbs?|gains?|ris
 NEG_WORDS = re.compile(r"\b(plunges?|plummets?|sinks?|tumbles?|slumps?|drops?|falls?|slides?|crash\w*|bearish|weak|slows?|warns?|concerns?|fears?|worst)\b", _C)
 # headlines that only describe a price move already seen (e.g. "NVDA shares are trading higher") say
 # nothing new; they count a little less
-PRICE_ONLY = re.compile(r"\b(shares (are )?(trading|moving)|stock (is )?(up|down|higher|lower)|movers?|mid-day|premarket movers|what's going on)\b", _C)
+PRICE_ONLY = re.compile(r"\b((rises?|falls?|jumps?|drops?|gains?|slides?|soars?|sinks?|surges?|plunges?|climbs?|tumbles?|up|down) "
+                        r"\d+(\.\d+)?(?=%)|shares (are )?(trading|moving)|stock (is )?(up|down|higher|lower)|movers?|mid-day|premarket movers|what's going on)\b", _C)
 OPINION = re.compile(r"(\?\s*$|\b(price prediction|stock forecast|should you|is it time|best (ai )?stocks?|top \d+|\d+ (best|top) |"
                      r"stocks? to (buy|sell|watch)|buy now|could soar|millionaire|forever|prediction:|here's why|here's what|"
                      r"what to (expect|know|watch)|feature highlights|bull of the day|bear of the day|motley fool|zacks)\b)", _C)
@@ -214,12 +215,16 @@ TICKER_WORDS = {"ALL", "NOW", "KEY", "CAT", "LOW", "HAS", "CAN", "ARE", "IT", "O
 # banks are also the analysts: "AMD upgraded at Goldman Sachs" is not Goldman news
 BROKER_TICKERS = {"GS", "MS", "JPM", "C", "BAC", "WFC", "SCHW", "RJF", "JEF", "UBS", "BCS", "DB", "HSBC", "EVR", "PJT"}
 ANALYST = re.compile(r"\b(upgrade|downgrade|price target|rating|initiat|maintains|reiterat|analysts?|"
-                     r"overweight|underweight|outperform|underperform|neutral|equal[- ]weight|top pick|says|warns|sees|expects|predicts)\w*", _C)
+                     r"overweight|underweight|outperform|underperform|neutral|equal[- ]weight|top pick|says|warns|sees|expects|predicts|(cuts?|raises?|lifts?|lowers?) (its )?(price )?target)\w*", _C)
 TRUST_SOURCE_TAGS = {"benzinga", "sec"}       # these tag their own tickers well; don't guess from names
 BUSINESS = re.compile(r"\b(shares?|stocks?|earnings|revenue|profit|sales|guidance|outlook|forecast|analysts?|price target|"
                       r"upgrade\w*|downgrade\w*|deal|acquir\w*|merger|takeover|buyout|fda|sec|lawsuit|investors?|ceo|cfo|"
                       r"quarter\w*|billion|million|contract|tariffs?|probe|regulators?|antitrust|layoffs?|dividend|buyback|"
                       r"offering|ipo|valuation|market|nasdaq|nyse|premarket|recall|outage|guidance|order|partnership)\b", _C)
+# automated / content-farm publishers (Google shows them after " - "): their stories count 40%
+CONTENT_FARMS = re.compile(r" - (simply wall st|marketbeat|gotrade|wisevoter|biggo finance|mexc|blockchain\.news|ad-hoc-news\S*|"
+                           r"kotak neo|equitypandit|tradingview|zacks|the motley fool|motley fool|investorplace|24/7 wall st\.?|"
+                           r"benzinga india|stocktitan|stock titan|tipranks|ainvest|coincentral|finimize)$", _C)
 # law-firm "investor alert" press releases: they trail old news and say nothing new
 LAW_FIRM = re.compile(r"\b(rosen|pomerantz|levi & korsinsky|bronstein|glancy|faruqi|kessler topaz|robbins geller|bragar|"
                       r"schall law|gainey mckenna|portnoy|frank r\. cruz|howard g\. smith|investor alert|shareholder alert|"
@@ -520,6 +525,8 @@ def score_news(items: list[Item], at: datetime, tagger: Tagger | None = None) ->
         age_h = max(0.0, (at - it.t).total_seconds() / 3600)
         fresh = 0.5 ** (age_h / HALF_LIFE_H)
         w = SOURCE_WEIGHT.get(it.src, 0.5) * fresh / (1 + 0.3 * (len(syms) - 1))   # shared stories count less
+        if CONTENT_FARMS.search(it.title):
+            w *= 0.4
         for sym in syms:
             p = per[sym]
             p["raw"] += d * s * w
