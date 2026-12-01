@@ -189,13 +189,13 @@ const OPT = { signal: [["follow", "Follow the news"], ["fade", "Fade it"]], filt
   entry: [["open", "At the open"], ["orb", "5-min range break"]], stop: [["or", "Range"], ["1", "1%"], ["2", "2%"]], exit: [["1030", "10:30"], ["1200", "12:00"], ["eod", "Close"]] };
 function corr(rows, title, sub) {
   const part = (r, p) => Object.keys(HL).map(h => { const x = r[p]?.[h]; return x ? `<td class="${tone(x.avg)}" title="t = ${x.t}">${pc(x.avg, 2)} <span class="fine">${x.hit}%</span></td>` : "<td>–</td>"; }).join("");
-  return `<h2>${title}</h2><p>${sub}</p><div class="tw"><table><thead><tr><th>Group</th><th>Days</th>${Object.values(HL).map(h => `<th>${h}</th>`).join("")}<th>Close, 2021-23</th><th>Close, 2024-now</th></tr></thead><tbody>
+  return `<h2>${title}</h2><p>${sub}</p><div class="tw"><table><thead><tr><th>Group</th><th>Days</th>${Object.values(HL).map(h => `<th>${h}</th>`).join("")}<th>Close, 1st half</th><th>Close, 2nd half</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(r.group)}</td><td>${r.n.toLocaleString()}</td>${part(r, "all")}
-      <td class="${tone(r["2021-23"]?.eod?.avg)}">${pc(r["2021-23"]?.eod?.avg)}</td><td class="${tone(r["2024-now"]?.eod?.avg)}">${pc(r["2024-now"]?.eod?.avg)}</td></tr>`).join("")}</tbody></table></div>`;
+      <td class="${tone(r["first half"]?.eod?.avg)}">${pc(r["first half"]?.eod?.avg)}</td><td class="${tone(r["second half"]?.eod?.avg)}">${pc(r["second half"]?.eod?.avg)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function statCards(s, label) {
   if (!s || !s.n) return `<div><span class="k">${label}</span><b>–</b><small>no trades</small></div>`;
-  return `<div><span class="k">${label}</span><b class="${tone(s.cagr)}">${pc(s.cagr, 1)} a year</b><small>${s.n} trades · win ${s.win}% · avg ${pc(s.avg, 3)} · PF ${s.pf ?? "–"} · worst fall ${pc(s.maxdd, 1)}${s.spy_cagr != null ? ` · SPY ${pc(s.spy_cagr, 1)}` : ""}</small></div>`;
+  return `<div><span class="k">${label}</span><b class="${tone(s.total)}">${pc(s.total, 1)}</b><small>${s.n} trades over ${s.days} days · ${pc(s.cagr, 0)} a year if it kept up · win ${s.win}% · avg ${pc(s.avg, 3)} · PF ${s.pf ?? "–"} · worst fall ${pc(s.maxdd, 1)}${s.spy_cagr != null ? ` (SPY ${pc(s.spy_cagr, 0)} a year)` : ""}</small></div>`;
 }
 async function drawBt() {
   BT_DONE = true;
@@ -204,17 +204,17 @@ async function drawBt() {
   if (!B) { el.innerHTML = `<div class="empty">The backtest hasn't run yet (News Day backtest workflow).</div>`; return; }
   V = { ...B.default };
   const ds = B.default_stats, wf = B.walk_forward;
-  const verdict = (ds.n && B.default_split["2021-23"].cagr > 0 && B.default_split["2024-now"].cagr > 0)
+  const verdict = (ds.n && B.default_split["first half"].cagr > 0 && B.default_split["second half"].cagr > 0)
     ? `The fixed rules made money in both halves.` : `The fixed rules did <b>not</b> make money in both halves.`;
   el.innerHTML = `
-    <div class="note">${B.demo ? "<b>Demo data</b> - made-up prices. " : ""}S&P 100, ${esc(B.from)} to ${esc(B.to)}: ${B.with_news.toLocaleString()} stock-days with overnight news, scored by the same rules as the morning scan. ${verdict}
-      Rank correlation between the 09:25 score and the open-to-close move: <b>${B.ic.all ? B.ic.all.ic.toFixed(3) : "–"}</b> (t ${B.ic.all?.t ?? "–"}; 2021-23 ${B.ic["2021-23"]?.ic?.toFixed(3) ?? "–"}, 2024-now ${B.ic["2024-now"]?.ic?.toFixed(3) ?? "–"}). Above 0.02 with |t| over 2 in both halves would be a real edge.</div>
+    <div class="note">${B.demo ? "<b>Demo data</b> - made-up prices. " : ""}S&P 100, ${esc(B.from)} to ${esc(B.to)} (Alpaca only serves the last ~7-8 months of news, so this is a first look, not years of proof): ${B.with_news.toLocaleString()} stock-days with overnight news, scored by the same rules as the morning scan. ${verdict}
+      Rank correlation between the 09:25 score and the open-to-close move: <b>${B.ic.all ? B.ic.all.ic.toFixed(3) : "–"}</b> (t ${B.ic.all?.t ?? "–"}; first half ${B.ic["first half"]?.ic?.toFixed(3) ?? "–"}, second half ${B.ic["second half"]?.ic?.toFixed(3) ?? "–"}). Above 0.02 with |t| over 2 in both halves would be a real edge.</div>
     ${corr(B.tables.read, "News vs what the pre-market did", "Average move from the 09:30 open, in the news direction (for moves without news: the gap direction), and how often it went that way.")}
     ${corr(B.tables.strength, "By news strength", "Is a stronger story followed by a bigger move after the open?")}
     ${corr(B.tables.catalyst, "By catalyst", "Which kinds of story keep moving after the open (at least 30 days each).")}
     <h2>Trade it</h2><p>Up to 3 trades a day, a third of the account each, no leverage, no costs, flat by the close. Pick the rules; the fixed rules chosen before the first run are selected.</p>
     <div class="ctl" id="ctl"></div><div class="cmp" id="res"></div>
-    <div class="note">Walk-forward: the best combination on 2021-23 was <b>${wf.picked_on_2021_23 ? esc(Object.values(wf.picked_on_2021_23).join(" · ")) : "–"}</b>, ${pc(wf.train?.cagr, 1)} a year there; on the unseen 2024-now it made <b>${pc(wf.test?.cagr, 1)}</b> a year (${wf.test?.n ?? 0} trades).</div>
+    <div class="note">Walk-forward: the best combination on the first half was <b>${wf.picked_on_first_half ? esc(Object.values(wf.picked_on_first_half).join(" · ")) : "–"}</b>, ${pc(wf.train?.total, 1)} there; on the unseen second half it made <b>${pc(wf.test?.total, 1)}</b> (${wf.test?.n ?? 0} trades).</div>
     <h2>Trades, fixed rules</h2><p>The last ${B.trades.length}. Tap one to see the day: entry, stop and exit on 5-minute candles.</p>
     <div id="tchart"></div>
     <div class="tw"><table id="trades"><thead><tr><th>Day</th><th>Stock</th><th>Side</th><th>Catalyst</th><th>News</th><th>Gap</th><th>In</th><th>Out</th><th>Exit</th><th>Result</th></tr></thead><tbody>
@@ -235,7 +235,7 @@ function drawCtl() {
 }
 function drawRes() {
   const g = B.grid.find(g => Object.keys(OPT).every(k => g[k] === V[k]));
-  $("#res").innerHTML = g ? statCards(g.all, "All years") + statCards(g.train, "2021-23") + statCards(g.test, "2024-now (unseen)") : "";
+  $("#res").innerHTML = g ? statCards(g.all, "Whole period") + statCards(g.train, "First half") + statCards(g.test, "Second half (unseen)") : "";
 }
 function tradeChart(t) {
   const bars = t.bars, W = 720, Hh = 260, pad = 36;

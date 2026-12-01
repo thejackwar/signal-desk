@@ -98,6 +98,7 @@ class Item:
     summary: str = ""
     syms: list[str] = field(default_factory=list)
     publisher: str = ""
+    pre: tuple | None = None  # (direction, strength, catalysts) for archived items that have no text
 
 
 # ======================================================================= headline -> direction
@@ -516,7 +517,7 @@ def score_news(items: list[Item], at: datetime, tagger: Tagger | None = None) ->
         syms = tagger.tag(it) if tagger else it.syms
         if not syms or len(syms) > MAX_SYMBOLS_PER_ITEM:
             continue
-        d, s, cats = read_headline(it.title, it.summary)
+        d, s, cats = it.pre if it.pre else read_headline(it.title, it.summary)
         if it.src == "sec":
             for code in it.summary.split():
                 if code in SEC_ITEM_DIR:

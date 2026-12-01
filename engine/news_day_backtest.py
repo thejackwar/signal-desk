@@ -1,5 +1,5 @@
 """News Day backtest: does overnight news, read the way engine/news_day.py reads it, predict the move
-after the 09:30 open? S&P 100, 5-minute bars incl. pre-market, Alpaca/Benzinga headlines, from 2021.
+after the 09:30 open? S&P 100, 5-minute bars incl. pre-market, Alpaca/Benzinga headlines (as far back as Alpaca serves).
 
 The earlier news study (research/news-study) asked whether news predicts the next 1-10 *days*: it didn't.
 This asks the intraday question instead: news published between yesterday's 16:00 close and 09:25 today,
@@ -10,8 +10,8 @@ group), it records the pre-market (gap at 09:25, VWAP trend, dollar volume), the
 and the price at 10:00, 10:30, 12:00 and the close. Then:
 
   1. Correlation tables: return from the open, signed in the news direction, by what the pre-market did
-     (confirmed / fighting / unpriced / no story), by catalyst, and by news strength. Split 2021-23 vs
-     2024-now so a pattern has to hold twice.
+     (confirmed / fighting / unpriced / no story), by catalyst, and by news strength. Split into a first and
+     a second half of the period with news, so a pattern has to hold twice.
   2. Strategy grid (nothing tuned in advance, every combination reported):
        signal   follow  trade in the news direction  |  fade  trade against it
        filter   any | confirmed (pre-market agrees) | unpriced (flat pre-market) | fighting
@@ -21,10 +21,12 @@ and the price at 10:00, 10:30, 12:00 and the close. Then:
        exit     1030 | 1200 | eod (15:55 close). Intraday only: never held overnight.
      Up to 3 trades a day (strongest score first), a third of the account each, no leverage, no costs
      (costs are added once the broker is chosen). Stop first when a bar touches both.
-  3. Walk-forward: the best combination on 2021-23, judged only on 2024-now.
+  3. Walk-forward: the best combination on the first half, judged only on the second half.
 
-Limits: current S&P 100 members (survivorship); the backtest only has Benzinga headlines, the live scanner
-reads many more sources; a news timestamp is when Benzinga published it.
+Limits: Alpaca serves only about the last 7-8 months of news (nothing before mid-April 2026 as of Dec 2026), so
+the test covers that period only - months, not years: treat every number as a first look. Each month fetched is
+archived as scores (research/news-day/archive) so the history grows from here. Current S&P 100 members; only
+Benzinga headlines (the live scanner reads many more sources); a news timestamp is when Benzinga published it.
 
     python engine/news_day_backtest.py          # ALPACA_KEY_ID / ALPACA_SECRET_KEY
     python engine/news_day_backtest.py --demo   # synthetic news and prices, writes /tmp/newsday-bt-demo.json
@@ -52,9 +54,13 @@ from news_day import NY, Item, MIN_NEWS, _alpaca, _iso, combine, load_sp100, sco
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "data" / "newsday" / "backtest.json"
+# Alpaca only serves about the last 7-8 months of news (found 1 Dec 2026: nothing before mid-April 2026), so every
+# fetched month is archived as scores only - time, tickers, direction, strength, catalysts; never headline text - and
+# the archive is read for months the API no longer serves. Archived months keep the rules they were scored with.
+ARCHIVE = ROOT / "research" / "news-day" / "archive"
 CACHE = Path(os.getenv("NEWSDAY_CACHE", "/tmp/newsday-cache"))
-FROM = "2021-01-04"
-SPLIT = "2024-01-01"
+FROM = "2021-01-04"          # bars from here; the test itself starts at the first session with news
+SPLIT = None                 # set in main(): the middle of the period that has news
 KEEP_NEWS = 0.10
 NO_NEWS_GAP = 0.015
 PER_DAY = 3
@@ -104,6 +110,24 @@ def news_month(syms: list[str], y: int, m: int) -> list[dict]:
     CACHE.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(out))
     return out
+
+
+def archive_month(y: int, m: int, raw: list[dict]) -> None:
+    """Scores only (Alpaca's terms: no republishing headlines)."""
+    from news_day import read_headline
+    rows = []
+    for n in raw:
+        d, st_, cats = read_headline(n["h"])
+        rows.append([n["t"], n["s"], d, st_, cats])
+    ARCHIVE.mkdir(parents=True, exist_ok=True)
+    (ARCHIVE / f"{y}-{m:02d}.json.gz").write_bytes(gzip.compress(json.dumps(rows, separators=(",", ":")).encode(), mtime=0))
+
+
+def load_archive(y: int, m: int) -> list[dict] | None:
+    f = ARCHIVE / f"{y}-{m:02d}.json.gz"
+    if not f.exists():
+        return None
+    return [{"t": t, "s": s_, "pre": (d, st_, cats)} for t, s_, d, st_, cats in json.loads(gzip.decompress(f.read_bytes()))]
 
 
 def ny_min(t: str) -> tuple[str, int]:
@@ -177,7 +201,7 @@ def table(cands: list[dict], key) -> list[dict]:
     rows = []
     for g, cs in groups.items():
         row = {"group": g, "n": len(cs)}
-        for part, sub in (("all", cs), ("2021-23", [c for c in cs if c["d"] < SPLIT]), ("2024-now", [c for c in cs if c["d"] >= SPLIT])):
+        for part, sub in (("all", cs), ("first half", [c for c in cs if c["d"] < SPLIT]), ("second half", [c for c in cs if c["d"] >= SPLIT])):
             r = {}
             for h in H:
                 xs = [x for x in (signed(c, h) for c in sub) if x is not None]
@@ -198,7 +222,7 @@ def strength(c: dict) -> str:
 def daily_ic(cands: list[dict]) -> dict:
     """Rank correlation between the morning score and the open->close move, per day, averaged."""
     out = {}
-    for part, lo, hi in (("all", "", "9"), ("2021-23", "", SPLIT), ("2024-now", SPLIT, "9")):
+    for part, lo, hi in (("all", "", "9"), ("first half", "", SPLIT), ("second half", SPLIT, "9")):
         by = defaultdict(list)
         for c in cands:
             if lo <= c["d"] < hi and "eod" in c["px"] and abs(c["news"]) >= KEEP_NEWS:
@@ -337,7 +361,13 @@ def main() -> None:
         d0 = date.fromisoformat(FROM) - timedelta(days=7)
         y, m = d0.year, d0.month
         while (y, m) <= (date.today().year, date.today().month):
-            news += news_month(syms, y, m)
+            got = news_month(syms, y, m)
+            done = (y, m) < (date.today().year, date.today().month)
+            if got and done:
+                archive_month(y, m, got)          # full month: keep its scores for when the API forgets it
+            elif not got:
+                got = load_archive(y, m) or []
+            news += got
             print(f"  {y}-{m:02d}: {len(news)} headlines so far", flush=True)
             y, m = (y + 1, 1) if m == 12 else (y, m + 1)
 
@@ -383,8 +413,13 @@ def main() -> None:
             d = next((x for x in sessions if x > dny), None)
         tagged = [s for s in n["s"] if s in sset]
         if d and d >= FROM and tagged and len(n["s"]) <= 6:
-            news_by_day[d].append(Item("benzinga", n["h"], tt, syms=tagged))
+            news_by_day[d].append(Item("benzinga", n.get("h", ""), tt, syms=tagged, pre=n.get("pre")))
     print(f"{sum(map(len, news_by_day.values()))} overnight headlines on {len(news_by_day)} sessions", flush=True)
+    global SPLIT
+    first = min(news_by_day) if news_by_day else days[0]
+    days = [d for d in days if d >= first]          # no news data before this: the no-news group would be fake
+    SPLIT = days[len(days) // 2]
+    print(f"testing {days[0]} to {days[-1]} ({len(days)} sessions), halves split at {SPLIT}", flush=True)
 
     cands = build(days, pcs, news_by_day, opens, fetch_day)
     print(f"{len(cands)} stock-days ({time.time() - t0:.0f}s)", flush=True)
@@ -411,21 +446,21 @@ def main() -> None:
         for s_ in (s_all, s_tr, s_te):
             s_.pop("curve", None)
         grid.append({**v, "all": s_all, "train": s_tr, "test": s_te})
-        if s_tr.get("n", 0) >= 100 and (best is None or s_tr["cagr"] > best):
+        if s_tr.get("n", 0) >= 40 and (best is None or s_tr["cagr"] > best):
             best, best_v = s_tr["cagr"], v
     dflt = run(by_day, DEFAULT)
     res = {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M+00:00"),
-        "from": FROM, "to": days[-1], "split": SPLIT, "demo": a.demo,
+        "from": days[0], "to": days[-1], "split": SPLIT, "demo": a.demo,
         "rules": __doc__.split("Then:")[1].split("Limits:")[0].strip(),
         "limits": __doc__.split("Limits:")[1].split("    python")[0].strip(),
         "stock_days": len(cands), "with_news": sum(abs(c["news"]) >= KEEP_NEWS for c in cands),
         "tables": tables, "ic": daily_ic(cands),
         "default": DEFAULT, "default_stats": stats(dflt, days, spy),
-        "default_split": {"2021-23": _nc(stats([t for t in dflt if t["d"] < SPLIT], train_days, spy)),
-                          "2024-now": _nc(stats([t for t in dflt if t["d"] >= SPLIT], test_days, spy))},
+        "default_split": {"first half": _nc(stats([t for t in dflt if t["d"] < SPLIT], train_days, spy)),
+                          "second half": _nc(stats([t for t in dflt if t["d"] >= SPLIT], test_days, spy))},
         "grid": grid, "spy_cagr": stats([{"d": days[0], "pct": 0}], days, spy).get("spy_cagr"),
-        "walk_forward": {"picked_on_2021_23": best_v, "train": _nc(next((g["train"] for g in grid if best_v and key(g) == key(best_v)), {})),
+        "walk_forward": {"picked_on_first_half": best_v, "train": _nc(next((g["train"] for g in grid if best_v and key(g) == key(best_v)), {})),
                          "test": _nc(next((g["test"] for g in grid if best_v and key(g) == key(best_v)), {}))},
         "trades": [{**t, "bars": _bars_for(by_day, t)} for t in dflt[-200:]],
     }

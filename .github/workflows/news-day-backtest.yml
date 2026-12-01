@@ -8,6 +8,8 @@ on:
   push:
     branches: [main, news-day]
     paths: ["engine/news_day.py", "engine/news_day_backtest.py", ".github/workflows/news-day-backtest.yml"]
+  schedule:
+    - cron: "17 6 2 * *"        # monthly: archives last month's news scores before Alpaca stops serving them (~7-8 months)
   workflow_dispatch: {}
 
 permissions:
@@ -19,6 +21,7 @@ concurrency:
 
 jobs:
   run:
+    if: github.event_name != 'schedule' || vars.EXTERNAL_SCHEDULER != 'on'   # the scheduler Worker starts it on time instead
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
@@ -42,7 +45,7 @@ jobs:
         run: |
           git config user.name "signal-desk-bot"
           git config user.email "signal-desk-bot@users.noreply.github.com"
-          git add docs/data/newsday/backtest.json
+          git add docs/data/newsday/backtest.json research/news-day/archive
           git diff --cached --quiet && exit 0
           git commit -m "News Day backtest $(date -u +%F\ %H:%M) [skip ci]"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

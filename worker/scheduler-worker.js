@@ -21,6 +21,7 @@ const SCHEDULE = [
   ["maxpain.yml",          "20 13 * * 1-5",        "Max pain (backup, in case the gamma levels didn't run)"],
   ["news-day.yml",         "0 12,13 * * 1-5",      "News Day: morning news scan, 07:00 and 08:00 New York"],
   ["news-day.yml",         "25 13,14 * * 1-5",     "News Day: final news + pre-market scan at 09:25 New York"],
+  ["news-day-backtest.yml", "17 6 2 * *",          "News Day backtest, monthly: archives last month's news scores before Alpaca forgets them"],
   ["flush-live.yml",       "25 13,14 * * 1-5",     "Open move + CVD reversal scanner: 09:25 New York, scans the 50 biggest S&P 500 stocks every minute to 12:30 (phone alerts)"],
   // OFF ["gamma-setup.yml",      "1-59/5 13-21 * * 1-5", "Gamma rejection setup: every 5 min while the US market is open", { job: "live" }],
   // OFF ["session-momentum.yml", "2-59/5 13-21 * * 1-5", "Session Momentum (QQQ first 5-min candle): every 5 min while the US market is open", { job: "live" }],
