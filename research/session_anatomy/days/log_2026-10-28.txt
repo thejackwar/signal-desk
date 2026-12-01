@@ -1,0 +1,70 @@
+bars 1Min …
+bars 1Day …
+trades (CVD) …
+  AAPL: 566,879 trades
+  MSFT: 497,640 trades
+  META: 611,173 trades
+  BRK.B: 83,386 trades
+  LLY: 93,731 trades
+  V: 150,662 trades
+  WMT: 142,791 trades
+  TSLA: 848,914 trades
+  MA: 96,334 trades
+  XOM: 169,684 trades
+  NFLX: 346,261 trades
+  JNJ: 126,520 trades
+  JPM: 108,948 trades
+  COST: 75,237 trades
+  ABBV: 62,031 trades
+  PLTR: 272,148 trades
+  AVGO: 381,926 trades
+  PG: 96,491 trades
+  AMD: 336,325 trades
+  HD: 71,922 trades
+  BAC: 142,490 trades
+  UNH: 107,930 trades
+  GE: 118,425 trades
+  ORCL: 725,013 trades
+  CSCO: 129,369 trades
+  IBM: 69,922 trades
+  NVDA: 1,554,088 trades
+  CAT: 108,102 trades
+  CVX: 117,780 trades
+  MS: 81,551 trades
+  PM: 51,118 trades
+  GS: 64,030 trades
+  CRM: 94,981 trades
+  TMUS: 104,727 trades
+  RTX: 71,367 trades
+  MRK: 102,273 trades
+  ABT: 68,064 trades
+  MU: 764,416 trades
+  MCD: 87,826 trades
+  AXP: 64,088 trades
+  AMZN: 446,529 trades
+  AMAT: 156,564 trades
+  KO: 241,959 trades
+  PEP: 79,778 trades
+  INTU: 55,086 trades
+  LRCX: 157,732 trades
+  LIN: 64,008 trades
+  DIS: 79,244 trades
+  SPCX: 1,133,372 trades
+  GOOGL: 819,569 trades
+  SPY: 444,221 trades
+  WFC: 136,568 trades
+  QQQ: 568,566 trades
+API calls: 3417
+no data for: ['ANT']
+40/51 names closed above their open; median open→close +0.60%.
+13 names reversed their first-30-min direction and went further the other way: MSFT, AVGO, JPM, ORCL, XOM, NFLX, AMD, GE, CVX, MS, GS, TMUS, DIS
+Absorption (CVD strongly against price — passive side won): LLY, WMT, V, XOM, BAC, GS, AXP, PM, TMUS
+Peak long confluence (above VWAP + CVD rising + price rising): 45% of names at 10:09 ET; peak short confluence 53% at 09:31 ET.
+Shape cluster 1 (Open drive up, faded): MSFT, META, NFLX, PLTR, CSCO, CRM, DIS
+Shape cluster 2 (Open flush down, recovered): GOOGL, AMZN, AVGO, TSLA, ORCL, AMD, MU, SPCX
+Shape cluster 3 (Open flush down, recovered): JPM, XOM, BAC, GE, CVX, WFC, IBM, MS, CAT, GS, AXP, TMUS, RTX, LRCX, AMAT
+Shape cluster 4 (Range / chop): NVDA, AAPL, HD, UNH, MRK, ABT, INTU
+Shape cluster 5 (Late-day selling): WMT, COST, PEP
+Shape cluster 6 (Open flush down, recovered): BRK.B, LLY, V, MA, JNJ, ABBV, PG, KO, PM, MCD, LIN
+SPCX: -1.46% o→c, shape 'Range / chop', RVOL 0.86, trend score -29, CVD -2.8% of vol, β 1.56, most similar: TSLA (0.85), META (0.57), CAT (0.43)
+done in 714s → day_out

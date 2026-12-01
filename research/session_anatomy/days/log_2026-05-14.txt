@@ -1,0 +1,68 @@
+bars 1Min …
+bars 1Day …
+trades (CVD) …
+  META: 304,531 trades
+  AAPL: 641,945 trades
+  BRK.B: 97,963 trades
+  LLY: 89,857 trades
+  JPM: 137,731 trades
+  MSFT: 569,192 trades
+  V: 115,728 trades
+  AMZN: 468,898 trades
+  WMT: 161,786 trades
+  MA: 85,246 trades
+  TSLA: 1,113,229 trades
+  COST: 74,134 trades
+  JNJ: 116,831 trades
+  GOOGL: 676,627 trades
+  ABBV: 77,475 trades
+  NFLX: 292,750 trades
+  PLTR: 550,360 trades
+  XOM: 141,182 trades
+  BAC: 196,720 trades
+  AMD: 437,783 trades
+  PG: 121,743 trades
+  GE: 99,167 trades
+  UNH: 141,065 trades
+  CVX: 105,099 trades
+  HD: 111,072 trades
+  KO: 230,368 trades
+  MS: 68,084 trades
+  CAT: 67,253 trades
+  GS: 71,314 trades
+  MU: 902,042 trades
+  PM: 75,634 trades
+  AXP: 64,139 trades
+  TMUS: 56,427 trades
+  CRM: 142,557 trades
+  MRK: 79,995 trades
+  IBM: 97,778 trades
+  RTX: 74,112 trades
+  MCD: 99,222 trades
+  ABT: 125,381 trades
+  LRCX: 108,209 trades
+  ORCL: 320,640 trades
+  PEP: 85,969 trades
+  LIN: 51,265 trades
+  DIS: 94,286 trades
+  AMAT: 249,114 trades
+  AVGO: 441,970 trades
+  INTU: 71,395 trades
+  WFC: 131,246 trades
+  SPY: 580,969 trades
+  CSCO: 699,020 trades
+  QQQ: 608,123 trades
+  NVDA: 2,507,739 trades
+API calls: 3317
+no data for: ['ANT', 'SPCX']
+22/50 names closed above their open; median open→close -0.14%.
+14 names reversed their first-30-min direction and went further the other way: MSFT, JPM, ORCL, NFLX, JNJ, BAC, PG, WFC, MU, GS, PM, CRM, PEP, DIS
+Absorption (CVD strongly against price — passive side won): AMZN, NFLX, JNJ, BAC, UNH, IBM, CRM, ABT, LIN
+Peak long confluence (above VWAP + CVD rising + price rising): 56% of names at 11:59 ET; peak short confluence 54% at 09:33 ET.
+Shape cluster 1 (Open drive up, faded): AMZN, GE, MU
+Shape cluster 2 (Open drive up, faded): META, JPM, MA, NFLX, JNJ, ABBV, HD, BAC, PG, CSCO, WFC, MS, TMUS, MRK, RTX, ABT, MCD, PEP
+Shape cluster 3 (Range / chop): DIS
+Shape cluster 4 (Open flush down, recovered): BRK.B, LLY, WMT, V, XOM, COST, CVX
+Shape cluster 5 (Range / chop): GOOGL, UNH, CAT, GS, AXP, LRCX, AMAT, LIN
+Shape cluster 6 (Open flush down, recovered): NVDA, AAPL, MSFT, AVGO, TSLA, ORCL, PLTR, AMD, KO, IBM, PM, CRM, INTU
+done in 588s → day_out

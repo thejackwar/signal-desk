@@ -1,0 +1,69 @@
+bars 1Min …
+bars 1Day …
+trades (CVD) …
+  META: 272,278 trades
+  BRK.B: 107,762 trades
+  JPM: 207,654 trades
+  MSFT: 668,240 trades
+  LLY: 86,569 trades
+  V: 123,130 trades
+  GOOGL: 584,136 trades
+  AAPL: 554,537 trades
+  MA: 79,436 trades
+  AVGO: 507,722 trades
+  WMT: 207,805 trades
+  TSLA: 1,330,150 trades
+  JNJ: 145,045 trades
+  COST: 75,136 trades
+  ABBV: 98,426 trades
+  HD: 84,868 trades
+  AMD: 370,622 trades
+  ORCL: 556,435 trades
+  PG: 141,288 trades
+  AMZN: 509,981 trades
+  GE: 102,931 trades
+  UNH: 169,904 trades
+  NFLX: 625,812 trades
+  BAC: 288,542 trades
+  CVX: 210,383 trades
+  IBM: 121,811 trades
+  XOM: 298,057 trades
+  MS: 78,097 trades
+  KO: 226,153 trades
+  GS: 73,349 trades
+  PM: 52,215 trades
+  AXP: 100,041 trades
+  CAT: 95,630 trades
+  TMUS: 61,321 trades
+  MU: 534,159 trades
+  MRK: 119,392 trades
+  CRM: 202,625 trades
+  RTX: 84,203 trades
+  MCD: 70,115 trades
+  ABT: 111,718 trades
+  AMAT: 117,444 trades
+  LRCX: 162,929 trades
+  LIN: 72,817 trades
+  SPCX: 69 trades
+  PEP: 84,365 trades
+  DIS: 114,109 trades
+  INTU: 117,548 trades
+  WFC: 182,991 trades
+  NVDA: 2,322,313 trades
+  CSCO: 192,623 trades
+  PLTR: 666,135 trades
+  SPY: 1,152,806 trades
+  QQQ: 1,116,189 trades
+API calls: 5576
+no data for: ['ANT']
+21/50 names closed above their open; median open→close -0.20%.
+13 names reversed their first-30-min direction and went further the other way: GOOGL, AMZN, META, AVGO, TSLA, JNJ, COST, ABBV, BAC, PG, KO, TMUS, MRK
+Absorption (CVD strongly against price — passive side won): BRK.B, NFLX, CVX, TMUS, MCD
+Peak long confluence (above VWAP + CVD rising + price rising): 68% of names at 11:18 ET; peak short confluence 72% at 09:33 ET.
+Shape cluster 1 (Range / chop): NVDA, AAPL, MSFT, GOOGL, AMZN, META, BRK.B, JPM, LLY, WMT, V, ORCL, MA, JNJ, COST, HD, BAC, AMD, PG, UNH, GE, KO, CSCO, WFC, IBM, MU, MS, CAT, GS, AXP, PM, CRM, TMUS, MRK, MCD, LRCX, AMAT, LIN, PEP, DIS, INTU
+Shape cluster 2 (Open drive up, faded): ABT
+Shape cluster 3 (Late-day selling): XOM, CVX
+Shape cluster 4 (Open drive up, faded): PLTR, ABBV
+Shape cluster 5 (Open drive up, faded): AVGO, TSLA, NFLX
+Shape cluster 6 (Range / chop): RTX
+done in 905s → day_out

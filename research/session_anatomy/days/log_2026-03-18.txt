@@ -1,0 +1,79 @@
+bars 1Min …
+bars 1Day …
+trades (CVD) …
+  META: 307,878 trades
+  BRK.B: 112,796 trades
+  MSFT: 613,791 trades
+  JPM: 165,879 trades
+  LLY: 145,763 trades
+  GOOGL: 466,101 trades
+  V: 189,783 trades
+  AAPL: 550,106 trades
+  WMT: 207,903 trades
+  MA: 108,951 trades
+  JNJ: 137,219 trades
+  COST: 77,038 trades
+  AMZN: 513,297 trades
+  ABBV: 133,140 trades
+  AVGO: 366,021 trades
+  NFLX: 537,201 trades
+  HD: 101,861 trades
+  TSLA: 1,153,014 trades
+  AMD: 390,649 trades
+  UNH: 116,103 trades
+  GE: 102,598 trades
+  PG: 162,921 trades
+  BAC: 217,036 trades
+  CVX: 185,074 trades
+  ORCL: 244,462 trades
+  PLTR: 417,469 trades
+  IBM: 99,634 trades
+  MS: 112,619 trades
+  KO: 241,692 trades
+  CAT: 61,084 trades
+  GS: 50,424 trades
+  PM: 72,292 trades
+  CRM: 127,032 trades
+  TMUS: 83,458 trades
+  RTX: 63,026 trades
+  MRK: 102,814 trades
+  MCD: 85,516 trades
+  AXP: 82,070 trades
+  ABT: 95,364 trades
+  NVDA: 1,941,622 trades
+  AMAT: 92,914 trades
+  LIN: 53,188 trades
+  PEP: 80,112 trades
+  SPCX: 121 trades
+  LRCX: 177,840 trades
+  DIS: 138,544 trades
+  INTU: 68,676 trades
+  MU: 793,386 trades
+  CSCO: 175,278 trades
+  XOM: 220,150 trades
+  WFC: 123,656 trades
+  QQQ: 945,793 trades
+  SPY: 1,027,543 trades
+API calls: 5023
+no data for: ['ANT']
+8/50 names closed above their open; median open→close -1.07%.
+Strong trend days (|Trend Day Score| ≥ 60): MCD (-70), CSCO (-68), ABBV (-67), V (-66), MA (-66), AMZN (-63), BRK.B (-62), HD (-62), AAPL (-61)
+  trend days vs rest — relative volume: 0.67 vs 0.61
+  trend days vs rest — pre-market change %: 0.51 vs 0.49
+  trend days vs rest — share of volume in first 30 min: 9.04 vs 12.38
+  trend days vs rest — % time on the trend side of VWAP: 94.36 vs 78.97
+  trend days vs rest — CVD as % of volume: 2.17 vs 4.01
+  trend days vs rest — CVD↔price correlation: 0.49 vs 0.43
+  trend days vs rest — efficiency ratio: 0.13 vs 0.04
+  trend days vs rest — first-30-min return %: 0.28 vs 0.59
+  trend days vs rest — VWAP crosses: 8.00 vs 18.00
+21 names reversed their first-30-min direction and went further the other way: AAPL, MSFT, GOOGL, META, AVGO, TSLA, ORCL, PLTR, BAC, UNH, GE, CSCO, IBM, MU, CAT, AXP, LRCX, AMAT, LIN, DIS, INTU
+Absorption (CVD strongly against price — passive side won): JPM, BAC, KO, MS, CAT, CRM, ABT, LRCX
+Peak long confluence (above VWAP + CVD rising + price rising): 40% of names at 09:35 ET; peak short confluence 68% at 10:28 ET.
+Shape cluster 1 (Range / chop): ORCL, NFLX, CRM
+Shape cluster 2 (Mixed): JPM, AMD, MU, MS, LRCX, AMAT
+Shape cluster 3 (Mixed): JNJ, MRK
+Shape cluster 4 (Mixed): LLY
+Shape cluster 5 (Trend down): NVDA, AAPL, MSFT, GOOGL, AMZN, META, AVGO, TSLA, BRK.B, WMT, V, MA, COST, PLTR, ABBV, HD, BAC, PG, UNH, GE, KO, CSCO, WFC, IBM, CAT, GS, AXP, PM, TMUS, ABT, MCD, PEP, DIS, INTU
+Shape cluster 6 (Inverted V (rally then sell-off)): XOM, CVX, RTX, LIN
+done in 571s → day_out

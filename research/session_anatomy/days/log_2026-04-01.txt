@@ -1,0 +1,69 @@
+bars 1Min …
+bars 1Day …
+trades (CVD) …
+  MSFT: 697,510 trades
+  META: 537,256 trades
+  BRK.B: 104,738 trades
+  AAPL: 596,796 trades
+  JPM: 188,339 trades
+  LLY: 201,123 trades
+  V: 170,374 trades
+  MA: 111,379 trades
+  WMT: 211,025 trades
+  GOOGL: 799,375 trades
+  JNJ: 149,286 trades
+  COST: 75,533 trades
+  AVGO: 342,098 trades
+  ABBV: 96,534 trades
+  AMZN: 615,401 trades
+  NFLX: 575,583 trades
+  TSLA: 1,246,481 trades
+  HD: 90,600 trades
+  UNH: 132,246 trades
+  GE: 127,937 trades
+  AMD: 551,957 trades
+  PLTR: 486,571 trades
+  BAC: 192,662 trades
+  PG: 153,505 trades
+  KO: 259,869 trades
+  CVX: 339,526 trades
+  IBM: 85,586 trades
+  NVDA: 2,062,265 trades
+  MS: 103,974 trades
+  ORCL: 301,602 trades
+  CAT: 88,191 trades
+  GS: 73,789 trades
+  PM: 146,068 trades
+  CRM: 127,093 trades
+  TMUS: 106,662 trades
+  RTX: 74,673 trades
+  MRK: 97,498 trades
+  ABT: 98,584 trades
+  MCD: 106,664 trades
+  LRCX: 157,685 trades
+  AXP: 79,356 trades
+  AMAT: 105,381 trades
+  PEP: 88,672 trades
+  SPCX: 83 trades
+  INTU: 76,169 trades
+  LIN: 61,737 trades
+  DIS: 108,221 trades
+  MU: 1,058,091 trades
+  CSCO: 189,496 trades
+  WFC: 151,913 trades
+  XOM: 494,306 trades
+  QQQ: 1,174,733 trades
+  SPY: 1,240,449 trades
+API calls: 5715
+no data for: ['ANT']
+22/50 names closed above their open; median open→close -0.08%.
+10 names reversed their first-30-min direction and went further the other way: AMZN, AVGO, TSLA, BRK.B, JPM, JNJ, CSCO, WFC, ABT, DIS
+Absorption (CVD strongly against price — passive side won): NFLX, COST, HD, BAC, GE, KO, AXP, AMAT, LIN, PEP
+Peak long confluence (above VWAP + CVD rising + price rising): 48% of names at 10:53 ET; peak short confluence 58% at 09:31 ET.
+Shape cluster 1 (Mixed): AAPL, TMUS, MRK
+Shape cluster 2 (Trend down): XOM, ABBV, CVX
+Shape cluster 3 (Range / chop): COST, PG
+Shape cluster 4 (Open flush down, recovered): WMT, NFLX, UNH, KO, PM, MCD, LIN, PEP
+Shape cluster 5 (Mixed): AVGO, JPM, ORCL, JNJ, BAC, WFC, MS, DIS
+Shape cluster 6 (Mixed): NVDA, MSFT, GOOGL, AMZN, META, TSLA, BRK.B, LLY, V, MA, PLTR, HD, AMD, GE, CSCO, IBM, MU, CAT, GS, AXP, CRM, RTX, ABT, LRCX, AMAT, INTU
+done in 414s → day_out

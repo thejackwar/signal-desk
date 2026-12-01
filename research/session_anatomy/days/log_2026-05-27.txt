@@ -1,0 +1,68 @@
+bars 1Min …
+bars 1Day …
+trades (CVD) …
+  META: 521,331 trades
+  MSFT: 586,183 trades
+  AAPL: 735,877 trades
+  BRK.B: 111,044 trades
+  GOOGL: 652,808 trades
+  LLY: 109,332 trades
+  JPM: 237,890 trades
+  MA: 73,142 trades
+  V: 140,249 trades
+  WMT: 265,123 trades
+  JNJ: 125,075 trades
+  COST: 90,750 trades
+  TSLA: 1,103,010 trades
+  NFLX: 261,916 trades
+  AMZN: 625,097 trades
+  ABBV: 73,128 trades
+  XOM: 204,261 trades
+  PG: 176,643 trades
+  UNH: 114,010 trades
+  AMD: 540,360 trades
+  BAC: 246,169 trades
+  GE: 99,924 trades
+  CVX: 169,276 trades
+  PLTR: 487,200 trades
+  AVGO: 373,308 trades
+  KO: 256,676 trades
+  HD: 120,965 trades
+  CAT: 89,295 trades
+  ORCL: 188,784 trades
+  IBM: 143,630 trades
+  GS: 75,646 trades
+  PM: 72,170 trades
+  MS: 97,884 trades
+  TMUS: 52,519 trades
+  AXP: 87,543 trades
+  RTX: 69,288 trades
+  MRK: 98,622 trades
+  CRM: 217,179 trades
+  ABT: 122,398 trades
+  MCD: 98,879 trades
+  LRCX: 157,198 trades
+  AMAT: 140,960 trades
+  PEP: 96,222 trades
+  DIS: 105,654 trades
+  LIN: 52,585 trades
+  MU: 1,646,808 trades
+  INTU: 163,987 trades
+  CSCO: 193,807 trades
+  WFC: 157,255 trades
+  SPY: 597,991 trades
+  QQQ: 639,004 trades
+  NVDA: 2,549,371 trades
+API calls: 3711
+no data for: ['ANT', 'SPCX']
+30/50 names closed above their open; median open→close +0.33%.
+4 names reversed their first-30-min direction and went further the other way: AVGO, BRK.B, GS, CRM
+Absorption (CVD strongly against price — passive side won): XOM, CVX, CSCO, CAT, TMUS, RTX, LIN, INTU
+Peak long confluence (above VWAP + CVD rising + price rising): 44% of names at 10:14 ET; peak short confluence 60% at 09:31 ET.
+Shape cluster 1 (Mixed): GOOGL, WMT, JNJ, COST, KO, TMUS, LIN, PEP
+Shape cluster 2 (Open drive up, faded): AAPL, MSFT, BRK.B, JPM, LLY, V, MA, NFLX, PLTR, HD, BAC, PG, WFC, AXP, PM, CRM, MRK, ABT, MCD, DIS, INTU
+Shape cluster 3 (Open drive up, faded): AVGO, AMD, MU, LRCX, AMAT
+Shape cluster 4 (Range / chop): TSLA
+Shape cluster 5 (Open flush down, recovered): NVDA, AMZN, META, ORCL, XOM, ABBV, GE, CVX, CSCO, IBM, MS, CAT, GS, RTX
+Shape cluster 6 (Trend up): UNH
+done in 499s → day_out

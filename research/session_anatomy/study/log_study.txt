@@ -3,21 +3,21 @@
 /home/runner/work/signal-desk/signal-desk/research/session_anatomy/aggregate.py:44: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
   df[out] = df[col] / prior
 {
- "n_days": 20,
- "n_stock_days": 1025,
- "n_trend": 92,
+ "n_days": 249,
+ "n_stock_days": 12571,
+ "n_trend": 687,
  "cvd_bias": {
-  "quote_median_pct": 0.7237026841255705,
-  "quote_share_negative": 43.1219512195122,
-  "tick_median_pct": -4.017673710880933,
-  "tick_share_negative": 83.60975609756098,
-  "quote_vs_return_corr": 0.05613228450368838,
-  "tick_vs_return_corr": 0.21220668625834946
+  "quote_median_pct": -0.15544782098455998,
+  "quote_share_negative": 51.29265770423992,
+  "tick_median_pct": -4.490536807933898,
+  "tick_share_negative": 85.24381513006125,
+  "quote_vs_return_corr": 0.16703754572893814,
+  "tick_vs_return_corr": 0.28096226842368854
  }
 }
-scanner @30m: hit 12.0% vs base 9.0% | rest-of-day with move: picks -0.02% vs all +0.08%
-  top AUC: [('RVOL first 30m', 0.68), ('range / ATR 30m', 0.63), ('|distance from VWAP| ATR 30m', 0.6), ('pre-market RVOL', 0.57), ('CVD agrees with move 30m', 0.57), ('move with the gap 30m', 0.57), ('VWAP crosses 30m', 0.44), ('close at extreme of range 30m', 0.56)]
-  direction match: {'move first 30m': 67, 'gap': 36, 'pre-market': 37, 'side of VWAP at 30m': 65, 'CVD first 30m': 46, 'rel. strength vs SPY 30m': 60}
-scanner @60m: hit 15.0% vs base 9.0% | rest-of-day with move: picks +0.08% vs all +0.01%
-  top AUC: [('RVOL first 60m', 0.69), ('range / ATR 60m', 0.63), ('move in ATRs (60m)', 0.6), ('|distance from VWAP| ATR 60m', 0.58), ('pre-market RVOL', 0.57), ('efficiency 60m', 0.57), ('% time one side of VWAP 60m', 0.56), ('close at extreme of range 60m', 0.56)]
-  direction match: {'move first 60m': 76, 'gap': 36, 'pre-market': 37, 'side of VWAP at 60m': 74, 'CVD first 60m': 46, 'rel. strength vs SPY 60m': 66}
+scanner @30m: hit 10.7% vs base 5.5% | rest-of-day with move: picks -0.01% vs all +0.00%
+  top AUC: [('range / ATR 30m', 0.67), ('move in ATRs (30m)', 0.64), ('|distance from VWAP| ATR 30m', 0.63), ('efficiency 30m', 0.62), ('|move first 30m %|', 0.6), ('|rel. strength vs SPY| 30m', 0.6), ('RVOL first 30m', 0.6), ('close at extreme of range 30m', 0.59)]
+  direction match: {'move first 30m': 80, 'gap': 49, 'pre-market': 49, 'side of VWAP at 30m': 80, 'CVD first 30m': 61, 'rel. strength vs SPY 30m': 78}
+scanner @60m: hit 12.4% vs base 5.5% | rest-of-day with move: picks -0.04% vs all -0.00%
+  top AUC: [('range / ATR 60m', 0.7), ('move in ATRs (60m)', 0.68), ('efficiency 60m', 0.66), ('|distance from VWAP| ATR 60m', 0.64), ('|move first 60m %|', 0.64), ('|rel. strength vs SPY| 60m', 0.63), ('% time one side of VWAP 60m', 0.62), ('close at extreme of range 60m', 0.61)]
+  direction match: {'move first 60m': 87, 'gap': 49, 'pre-market': 49, 'side of VWAP at 60m': 88, 'CVD first 60m': 62, 'rel. strength vs SPY 60m': 85}
