@@ -167,3 +167,14 @@ def test_many_weak_opinion_pieces_do_not_saturate():
 def test_non_english_dropped():
     sc = nd.score_news([nd.Item("cnbc", "英伟达 股价 大涨 创新高 Nvidia", NOW, syms=["NVDA"])], NOW)
     assert "NVDA" not in sc
+
+
+def test_google_brand_noise_law_firms_and_brokers():
+    t = nd.Tagger(nd.load_names())
+    noise = [nd.Item("google", "Man accused in Uber driver attack arrested", NOW, syms=["UBER"]),
+             nd.Item("google", "4 injured in crash involving Amazon vehicle", NOW, syms=["AMZN"]),
+             nd.Item("cnbc", "ROSEN, LEADING TRIAL ATTORNEYS, Encourages Netflix Investors to Secure Counsel", NOW),
+             nd.Item("google", "Bank of America downgrades Volvo to neutral from buy", NOW, syms=["BAC"])]
+    assert nd.score_news(noise, NOW, t) == {}
+    real = nd.score_news([nd.Item("google", "Uber shares fall after FTC sues over subscriptions", NOW, syms=["UBER"])], NOW, t)
+    assert real["UBER"]["news"] < 0

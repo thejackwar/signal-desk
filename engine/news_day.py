@@ -214,8 +214,16 @@ TICKER_WORDS = {"ALL", "NOW", "KEY", "CAT", "LOW", "HAS", "CAN", "ARE", "IT", "O
 # banks are also the analysts: "AMD upgraded at Goldman Sachs" is not Goldman news
 BROKER_TICKERS = {"GS", "MS", "JPM", "C", "BAC", "WFC", "SCHW", "RJF", "JEF", "UBS", "BCS", "DB", "HSBC", "EVR", "PJT"}
 ANALYST = re.compile(r"\b(upgrade|downgrade|price target|rating|initiat|maintains|reiterat|analysts?|"
-                     r"overweight|underweight|outperform|underperform|neutral|equal[- ]weight|top pick|says)\w*", _C)
+                     r"overweight|underweight|outperform|underperform|neutral|equal[- ]weight|top pick|says|warns|sees|expects|predicts)\w*", _C)
 TRUST_SOURCE_TAGS = {"benzinga", "sec"}       # these tag their own tickers well; don't guess from names
+BUSINESS = re.compile(r"\b(shares?|stocks?|earnings|revenue|profit|sales|guidance|outlook|forecast|analysts?|price target|"
+                      r"upgrade\w*|downgrade\w*|deal|acquir\w*|merger|takeover|buyout|fda|sec|lawsuit|investors?|ceo|cfo|"
+                      r"quarter\w*|billion|million|contract|tariffs?|probe|regulators?|antitrust|layoffs?|dividend|buyback|"
+                      r"offering|ipo|valuation|market|nasdaq|nyse|premarket|recall|outage|guidance|order|partnership)\b", _C)
+# law-firm "investor alert" press releases: they trail old news and say nothing new
+LAW_FIRM = re.compile(r"\b(rosen|pomerantz|levi & korsinsky|bronstein|glancy|faruqi|kessler topaz|robbins geller|bragar|"
+                      r"schall law|gainey mckenna|portnoy|frank r\. cruz|howard g\. smith|investor alert|shareholder alert|"
+                      r"encourages .{0,40}investors|class action filed|lead plaintiff deadline|investors? (who|with) losses)\b", _C)
 PER_STOCK_FEEDS = {"yahoo_stock", "google", "finnhub_stock"}   # feed per ticker: keep the ticker only if the headline names it
 
 
@@ -258,7 +266,7 @@ class Tagger:
         by_name |= {self.safe[m[0].lower()] for m in self.safe_re.findall(it.title)}
         by_name |= {self.short[m[0]] for m in self.short_re.findall(it.title)}
         by_name |= {w for w in self.upper_re.findall(it.title) if w in self.tickers and w not in TICKER_WORDS}
-        if ANALYST.search(it.title) and len(by_name) > 1:
+        if ANALYST.search(it.title):
             by_name -= BROKER_TICKERS
         if it.src in PER_STOCK_FEEDS:
             return sorted((found & by_name | set(self.cashtag.findall(text)) & found) & self.tickers)
@@ -496,7 +504,9 @@ def score_news(items: list[Item], at: datetime, tagger: Tagger | None = None) ->
     """Per ticker: news score -1..+1, how many stories/sources, catalysts and the top stories."""
     per: dict[str, dict] = defaultdict(lambda: {"raw": 0.0, "n": 0, "srcs": set(), "cats": defaultdict(float), "top": []})
     for it in items:
-        if sum(ord(ch) > 0x2FF for ch in it.title) > 3:      # not English
+        if sum(ord(ch) > 0x2FF for ch in it.title) > 3 or LAW_FIRM.search(it.title):   # not English / law-firm ads
+            continue
+        if it.src == "google" and not BUSINESS.search(it.title):                       # everyday stories about a brand
             continue
         syms = tagger.tag(it) if tagger else it.syms
         if not syms or len(syms) > MAX_SYMBOLS_PER_ITEM:
