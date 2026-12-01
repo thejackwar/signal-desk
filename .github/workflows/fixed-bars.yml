@@ -1,0 +1,26 @@
+name: Intraday Lab fixed-universe bars
+on:
+  push:
+    branches: [session-anatomy]
+    paths: ["research/intraday_lab/fixed_bars.py"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bars:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas numpy scipy requests orjson pyarrow
+      - env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: cd research/intraday_lab && python fixed_bars.py
+      - run: |
+          cd research/intraday_lab
+          git config user.name "intraday-lab-bot"; git config user.email "actions@github.com"
+          git add data_fixed selection_fixed.csv && git commit -m "Intraday Lab: fixed-universe 1-min bars" || echo nothing
+          git pull --rebase && git push
