@@ -1,0 +1,45 @@
+name: News Day (morning news scan)
+
+# engine/news_day.py - every fresh story on every stock since yesterday's close, read for direction and
+# checked against the pre-market. Runs ~07:00, 08:00, 08:25 and 09:25 New York (both UTC hours, so it is
+# right in summer and winter time; a run that lands after 09:30 keeps the morning scan and does nothing).
+on:
+  schedule:
+    - cron: "0 12,13 * * 1-5"
+    - cron: "25 13,14 * * 1-5"
+  push:                                   # one check run when the scanner changes on its branch
+    branches: [news-day]
+    paths: ["engine/news_day.py", ".github/workflows/news-day.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news-day
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.event_name != 'schedule' || vars.EXTERNAL_SCHEDULER != 'on'   # the scheduler Worker starts it on time instead (worker/README.md)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scan the news and the pre-market
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}     # optional: more company news (free key at finnhub.io)
+        run: python -u engine/news_day.py
+      - name: Publish
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          git add docs/data/newsday
+          git diff --cached --quiet && exit 0
+          git commit -m "News Day scan $(date -u +%FT%H:%M)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

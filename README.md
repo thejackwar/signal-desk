@@ -95,6 +95,15 @@ engine/
 .github/workflows/backtest.yml  reruns the backtest every Saturday
 .github/workflows/options.yml   options backtest (Saturdays) and options paper trades (after each daily scan)
 .github/workflows/live-trades.yml  updates the live trades after each daily scan (stocks, crypto, commodities)
+
+News Day (Dec 2026): news-driven day trading, page docs/newsday.html (Terminal tab row)
+  engine/news_day.py            morning scan: every fresh story since yesterday's close (Alpaca/Benzinga, SEC 8-Ks,
+                                press-release wires, CNBC, MarketWatch, Yahoo, Google News, Reddit, StockTwits, Finnhub
+                                if FINNHUB_API_KEY is set), read for direction, checked against the pre-market
+                                -> docs/data/newsday/today.json (+ days/<date>.json). Workflow news-day.yml, ~07:00-09:25 NY
+  engine/news_day_backtest.py   the same scoring vs the move after the open, S&P 100 since 2021, 5-min bars, no costs
+                                -> docs/data/newsday/backtest.json. Workflow news-day-backtest.yml
+  tests/newsday/                python -m pytest tests/newsday -q
 ```
 
 ## Put it online (about 10 minutes, free)
