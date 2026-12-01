@@ -68,21 +68,21 @@ ENGINE = ROOT / "engine"
 OUT_DIR = ROOT / "docs" / "data" / "newsday"
 NY = ZoneInfo("America/New_York")
 DATA = "https://data.alpaca.markets"
-UA = "Mozilla/5.0 (signal-desk news scanner; personal research)"
-SEC_UA = os.getenv("SEC_USER_AGENT", "signal-desk personal research signal-desk-bot@users.noreply.github.com")
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+SEC_UA = os.getenv("SEC_USER_AGENT", "SignalDesk Research signal-desk-bot@users.noreply.github.com")   # SEC wants "Name email"
 TIMEOUT = 20
 
 HALF_LIFE_H = 6.0
 W_NEWS, W_GAP, W_TREND = 0.55, 0.30, 0.15
 GAP_FULL, TREND_FULL = 0.02, 0.005
-MIN_NEWS = 0.25          # |news| needed to be on the watchlist
+MIN_NEWS = 0.30          # |news| needed to be on the watchlist (one fresh tone-only headline is not enough)
 AI_SPILL = 0.25
 MAX_SYMBOLS_PER_ITEM = 6  # round-ups tagging many tickers say little about any one of them
 
 SOURCE_WEIGHT = {
     "benzinga": 1.0, "sec": 1.0, "finnhub": 0.9, "globenewswire": 0.9, "prnewswire": 0.9,
     "businesswire": 0.9, "cnbc": 0.8, "marketwatch": 0.8, "investing": 0.7, "nasdaq": 0.7,
-    "seekingalpha": 0.7, "yahoo": 0.7, "google": 0.6, "reddit": 0.25, "stocktwits": 0.25,
+    "seekingalpha": 0.7, "yahoo": 0.7, "yahoo_stock": 0.7, "finnhub_stock": 0.9, "google": 0.6, "reddit": 0.25, "stocktwits": 0.25,
 }
 
 AI_COMPLEX = {"NVDA", "AMD", "AVGO", "MSFT", "GOOGL", "GOOG", "META", "AMZN", "ORCL", "PLTR", "QCOM",
@@ -111,12 +111,12 @@ CATALYSTS: list[tuple[str, re.Pattern, int, float]] = [(n, re.compile(p, _C), d,
     ("earnings beat", r"\b(beats?|tops?|topped|exceeds?|exceeded|surpass(es|ed)?|crush(es|ed)?)\b[^.]{0,50}\b(estimates?|expectations|consensus|forecasts?|views?)\b|better[- ]than[- ]expected|record (quarterly )?(revenue|sales|profit|earnings)", 1, 0.8),
     ("earnings miss", r"\b(miss(es|ed)?|falls? short|fell short|trails?|lags?)\b[^.]{0,50}\b(estimates?|expectations|consensus|forecasts?|views?)\b|worse[- ]than[- ]expected", -1, 0.8),
     # analysts
-    ("upgrade", r"\bupgrade[sd]?\b|\bto (buy|outperform|overweight)\b|initiat\w* [^.]{0,30}\b(buy|outperform|overweight)\b", 1, 0.5),
-    ("downgrade", r"\bdowngrade[sd]?\b|\bto (sell|underperform|underweight)\b|initiat\w* [^.]{0,30}\b(sell|underperform|underweight)\b", -1, 0.5),
+    ("upgrade", r"\bupgrade[sd]?\b|\b(raised|raises|lifts?|lifted|moves?|moved|bumps?|bumped) to (buy|outperform|overweight)\b|initiat\w* [^.]{0,30}\b(buy|outperform|overweight)\b", 1, 0.5),
+    ("downgrade", r"\bdowngrade[sd]?\b|\b(cut|cuts|lowered|lowers|moves?|moved) to (sell|underperform|underweight|neutral|hold)\b|initiat\w* [^.]{0,30}\b(sell|underperform|underweight)\b", -1, 0.5),
     # deals, products, AI
     ("acquired (target)", r"\b(to be acquired|agrees? to be (bought|acquired)|buyout offer|takeover (bid|offer|approach)|receives? [^.]{0,20}(bid|offer)|go[- ]private)\b", 1, 1.0),
     ("big contract / partnership", r"\b(wins?|won|awarded|secures?|lands?|inks?|signs?)\b[^.]{0,40}\b(contract|deal|order|agreement|partnership)\b|\b(strategic|multi-?year|multibillion|billion[- ]dollar) (partnership|deal|agreement|collaboration|contract)\b|\bpartners? with\b", 1, 0.6),
-    ("AI deal / demand", r"\b(ai|artificial intelligence|data ?cent(er|re)s?|gpus?|accelerators?|chips?)\b[^.]{0,40}\b(deal|order|demand|partnership|contract|surge|boom|capex)\b|\b(openai|anthropic|xai|stargate)\b", 1, 0.4),
+    ("AI deal / demand", r"\b(ai|artificial intelligence|data ?cent(er|re)s?|gpus?|accelerators?|chips?|openai|anthropic|xai|stargate)\b[^.]{0,40}\b(deal|order|orders|partnership|contract|agreement|demand (surge|boom|jumps?|soars?))\b", 1, 0.4),
     ("FDA approval", r"\bfda\b[^.]{0,30}\b(approv\w*|clear\w*|grants?)\b|\bapproval\b[^.]{0,30}\b(fda|ema)\b|positive (phase|trial|topline)|met (its )?primary endpoint", 1, 0.9),
     ("FDA setback", r"\bfda\b[^.]{0,30}\b(rejects?|declines?|delays?|complete response)\b|\bcomplete response letter\b|(trial|study) (fails?|failed|halted)|missed (its )?primary endpoint|clinical hold", -1, 0.9),
     ("buyback / dividend up", r"\b(buyback|repurchase)\b|\b(raises?|hikes?|increases?|boosts?)\b[^.]{0,20}\bdividend\b|special dividend", 1, 0.4),
@@ -124,7 +124,7 @@ CATALYSTS: list[tuple[str, re.Pattern, int, float]] = [(n, re.compile(p, _C), d,
     ("index add", r"\b(join|added to|to join|inclusion in)\b[^.]{0,20}\b(s&p 500|nasdaq[- ]100|dow)\b", 1, 0.6),
     # bad stuff
     ("share sale / dilution", r"\b(public offering|secondary offering|share sale|stock offering|convertible (notes|senior notes|offering)|at[- ]the[- ]market offering|prices? [^.]{0,20}offering)\b", -1, 0.6),
-    ("probe / lawsuit", r"\b(probe|investigat\w*|subpoena|lawsuit|sued|sues|class action|antitrust|indict\w*|fraud|sec charges|doj)\b", -1, 0.5),
+    ("probe / lawsuit", r"\b(probe|investigat\w*|subpoena|lawsuit|sued|sues|class action|antitrust|indict\w*|fraud|sec charges|doj|accus\w*|alleg\w*|stole|steal\w*|trade secrets|whistleblower)\b", -1, 0.5),
     ("recall / outage / breach", r"\b(recall\w*|outage|data breach|hack(ed)?|cyberattack|grounded|crash(es)?|explosion|fire at)\b", -1, 0.5),
     ("CEO / CFO exit", r"\b(ceo|cfo|chief executive|chief financial officer|founder)\b[^.]{0,40}\b(resigns?|steps? down|departs?|ousted|fired|to leave|exit)\b", -1, 0.6),
     ("export curbs / tariffs / ban", r"\b(export (curbs?|controls?|restrictions?|ban)|tariffs?|sanctions?|banned|ban on|blacklist\w*|entity list)\b", -1, 0.5),
@@ -141,6 +141,9 @@ NEG_WORDS = re.compile(r"\b(plunges?|plummets?|sinks?|tumbles?|slumps?|drops?|fa
 # headlines that only describe a price move already seen (e.g. "NVDA shares are trading higher") say
 # nothing new; they count a little less
 PRICE_ONLY = re.compile(r"\b(shares (are )?(trading|moving)|stock (is )?(up|down|higher|lower)|movers?|mid-day|premarket movers|what's going on)\b", _C)
+OPINION = re.compile(r"(\?\s*$|\b(price prediction|stock forecast|should you|is it time|best (ai )?stocks?|top \d+|\d+ (best|top) |"
+                     r"stocks? to (buy|sell|watch)|buy now|could soar|millionaire|forever|prediction:|here's why|here's what|"
+                     r"what to (expect|know|watch)|feature highlights|bull of the day|bear of the day|motley fool|zacks)\b)", _C)
 PT_RE = re.compile(r"price target", _C)
 PT_FROM = re.compile(r"to \$?([\d,]+(?:\.\d+)?)\s+from \$?([\d,]+(?:\.\d+)?)", _C)
 MACRO = re.compile(r"\b(fed|fomc|powell|rate (cut|hike)|cpi|inflation|pce|jobs report|payrolls|unemployment|gdp|"
@@ -173,6 +176,8 @@ def read_headline(title: str, summary: str = "") -> tuple[int, float, list[str]]
             found.append("tone")
     if PRICE_ONLY.search(text):
         total *= 0.5
+    if OPINION.search(text):
+        total *= 0.3
     total = max(-1.0, min(1.0, total))
     d = 0 if abs(total) < 1e-9 else (1 if total > 0 else -1)
     return d, round(abs(total), 3), found
@@ -202,7 +207,7 @@ AMBIGUOUS = {"target", "visa", "gap", "match", "block", "ball", "fox", "news", "
 # tickers that are also everyday capitalised words: only tagged as $CASHTAG or (NYSE: X)
 TICKER_WORDS = {"ALL", "NOW", "KEY", "CAT", "LOW", "HAS", "CAN", "ARE", "IT", "ON", "A", "C", "D", "F", "K", "L", "O",
                 "T", "V", "MO", "MA", "MS", "GS", "PM", "SO", "DE", "GE", "HD", "BA", "CB", "ED", "ES", "FE", "PG",
-                "BK", "CI", "CL", "DG", "EA", "EL", "IP", "IR", "LH", "LW", "MU", "PH", "RF", "RL", "TT", "UPS", "USB",
+                "BK", "CI", "CL", "DG", "EA", "EL", "IP", "IR", "LH", "LW", "MU", "PH", "RF", "RL", "TT", "USB",
                 "AI", "EV", "CEO", "CFO", "FDA", "SEC", "IPO", "ETF", "GDP", "CPI", "FED", "USA", "NYSE", "COST",
                 "TECH", "WELL", "FAST", "META", "BALL", "ROST", "AME", "ATO", "AEE", "AEP", "AMP", "APA", "ETR", "HUM",
                 "MET", "PEG", "PPL", "SPG", "STT", "TEL", "VST", "WAT", "WM", "ZTS", "DAY", "HAL", "LUV", "MAR", "NI"}
@@ -211,24 +216,34 @@ BROKER_TICKERS = {"GS", "MS", "JPM", "C", "BAC", "WFC", "SCHW", "RJF", "JEF", "U
 ANALYST = re.compile(r"\b(upgrade|downgrade|price target|rating|initiat|maintains|reiterat|analysts?|"
                      r"overweight|underweight|outperform|underperform|neutral|equal[- ]weight|top pick|says)\w*", _C)
 TRUST_SOURCE_TAGS = {"benzinga", "sec"}       # these tag their own tickers well; don't guess from names
+PER_STOCK_FEEDS = {"yahoo_stock", "google", "finnhub_stock"}   # feed per ticker: keep the ticker only if the headline names it
 
 
 class Tagger:
     def __init__(self, names: dict[str, str]):
         self.tickers = set(names)
         alias: dict[str, str] = {}
+        short: dict[str, str] = {}                   # 4 letters or fewer ("UPS", "AMD", "3M"): exact case only
         for t, n in names.items():
-            short = _SUFFIX.sub("", n).strip(" ,.&").lower()
-            short = re.sub(r"\s+", " ", short)
-            if len(short) >= 3:
-                alias[short] = t
-        alias.update({k: v for k, v in EXTRA_ALIASES.items() if v in self.tickers})
-        # "Apple" alone is fine in a business headline; the ambiguous ones need "shares"/"stock"/"Inc" nearby
+            name = re.sub(r"\s+", " ", _SUFFIX.sub("", n).strip(" ,.&"))
+            if len(name) <= 4 and len(name) >= 2:
+                short[name] = t
+            elif len(name) >= 5:
+                alias[name.lower()] = t
+        for k, v in EXTRA_ALIASES.items():
+            if v in self.tickers:
+                if len(k) > 4:
+                    alias[k] = v
+                else:
+                    short[k.title() if k.isalpha() and len(k) == 4 else k.upper()] = v
+        # the ambiguous ones need "shares"/"stock"/"Inc"... nearby
         self.safe = {a: t for a, t in alias.items() if a not in AMBIGUOUS}
         self.ambig = {a: t for a, t in alias.items() if a in AMBIGUOUS}
+        self.short = {a: t for a, t in short.items() if a.lower() not in AMBIGUOUS and a.upper() not in TICKER_WORDS}
         self.safe_re = re.compile(r"\b(" + "|".join(sorted(map(re.escape, self.safe), key=len, reverse=True)) + r")('s)?\b", _C)
         self.ambig_re = re.compile(r"\b(" + "|".join(sorted(map(re.escape, self.ambig), key=len, reverse=True)) + r")('s)?\b"
                                    r"(?=[^.]{0,25}\b(shares|stock|inc|corp|earnings|ceo|revenue|sales|quarter)\b)", _C)
+        self.short_re = re.compile(r"(?<![\w-])(" + "|".join(sorted(map(re.escape, self.short), key=len, reverse=True)) + r")('s)?(?![\w-])")
         self.upper_re = re.compile(r"\b([A-Z]{3,5})\b")
         self.cashtag = re.compile(r"\$([A-Z]{1,5}(?:\.[AB])?)\b")
         self.exch = re.compile(r"\((?:NYSE|NASDAQ|Nasdaq|NasdaqGS|NasdaqGM|NYSE American|Cboe)[^:)]*:\s*([A-Z]{1,5}(?:\.[AB])?)\)")
@@ -241,9 +256,12 @@ class Tagger:
         found |= set(self.cashtag.findall(text)) | set(self.exch.findall(text))
         by_name = {self.ambig[m[0].lower()] for m in self.ambig_re.findall(it.title)}
         by_name |= {self.safe[m[0].lower()] for m in self.safe_re.findall(it.title)}
+        by_name |= {self.short[m[0]] for m in self.short_re.findall(it.title)}
         by_name |= {w for w in self.upper_re.findall(it.title) if w in self.tickers and w not in TICKER_WORDS}
         if ANALYST.search(it.title) and len(by_name) > 1:
             by_name -= BROKER_TICKERS
+        if it.src in PER_STOCK_FEEDS:
+            return sorted((found & by_name | set(self.cashtag.findall(text)) & found) & self.tickers)
         found |= by_name
         if "GOOGL" in found:
             found.discard("GOOG")
@@ -391,14 +409,14 @@ BROAD_FEEDS = [
     ("investing", "Investing.com", "https://www.investing.com/rss/news_25.rss"),
     ("nasdaq", "Nasdaq", "https://www.nasdaq.com/feed/rssoutbound?category=Markets"),
     ("seekingalpha", "Seeking Alpha", "https://seekingalpha.com/market_currents.xml"),
-    ("yahoo", "Yahoo Finance", "https://finance.yahoo.com/news/rssindex"),
 ]
-REDDIT = ["wallstreetbets", "stocks", "StockMarket", "investing", "options"]
+# Reddit refuses GitHub's servers without OAuth: off unless REDDIT_ON=1 (e.g. when run from a home PC)
+REDDIT = ["wallstreetbets", "stocks", "StockMarket", "investing", "options"] if os.getenv("REDDIT_ON") == "1" else []
 
 
 def yahoo(sym: str) -> list[Item]:
     return rss(f"https://feeds.finance.yahoo.com/rss/2.0/headline?s={sym.replace('.', '-')}&region=US&lang=en-US",
-               "yahoo", "Yahoo Finance", [sym])
+               "yahoo_stock", "Yahoo Finance", [sym])
 
 
 def google(sym: str, name: str) -> list[Item]:
@@ -430,7 +448,7 @@ def finnhub(sym: str | None, day: datetime) -> list[Item]:
             "symbol": sym, "from": (day - timedelta(days=2)).strftime("%Y-%m-%d"), "to": day.strftime("%Y-%m-%d"), "token": key}))
     else:
         js = json.loads(_get("https://finnhub.io/api/v1/news", {"category": "general", "token": key}))
-    return [Item("finnhub", clean(n.get("headline")), datetime.fromtimestamp(n.get("datetime", 0), timezone.utc),
+    return [Item("finnhub_stock" if sym else "finnhub", clean(n.get("headline")), datetime.fromtimestamp(n.get("datetime", 0), timezone.utc),
                  n.get("url", ""), clean(n.get("summary"))[:500],
                  [sym] if sym else [x for x in (n.get("related") or "").split(",") if x], n.get("source", "Finnhub"))
             for n in js if n.get("headline")]
@@ -478,6 +496,8 @@ def score_news(items: list[Item], at: datetime, tagger: Tagger | None = None) ->
     """Per ticker: news score -1..+1, how many stories/sources, catalysts and the top stories."""
     per: dict[str, dict] = defaultdict(lambda: {"raw": 0.0, "n": 0, "srcs": set(), "cats": defaultdict(float), "top": []})
     for it in items:
+        if sum(ord(ch) > 0x2FF for ch in it.title) > 3:      # not English
+            continue
         syms = tagger.tag(it) if tagger else it.syms
         if not syms or len(syms) > MAX_SYMBOLS_PER_ITEM:
             continue
@@ -501,7 +521,8 @@ def score_news(items: list[Item], at: datetime, tagger: Tagger | None = None) ->
     out = {}
     for sym, p in per.items():
         top = sorted(p["top"], key=lambda x: -x[0])[:6]
-        out[sym] = {"news": round(math.tanh(p["raw"]), 3), "n": p["n"], "sources": len(p["srcs"]),
+        # the three strongest stories decide (a pile of weak opinion pieces must not add up to a catalyst)
+        out[sym] = {"news": round(math.tanh(sum(x[2] * x[0] for x in top[:3] if x[2]) * 1.2), 3), "n": p["n"], "sources": len(p["srcs"]),
                     "catalysts": [c for c, _ in sorted(p["cats"].items(), key=lambda kv: -abs(kv[1])) if c != "tone"][:4],
                     "stories": [{"title": it.title if it.src != "benzinga" else None, "src": it.publisher or it.src,
                                  "feed": it.src, "url": it.url, "t": it.t.astimezone(NY).strftime("%m-%d %H:%M"),

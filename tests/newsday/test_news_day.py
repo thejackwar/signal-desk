@@ -139,3 +139,31 @@ def test_backtest_facts_use_only_premarket_before_0925():
     f = bt.facts(bars, 100)
     assert abs(f["gap"] - 0.02) < 1e-9            # the 09:25 bar (closes 09:30) is not known at 09:25
     assert f["o"] == 103 and f["px"]["eod"] == 104
+
+
+# ---------------------------------------------------------------- found on the first live run (1 Dec 2026)
+def test_per_stock_feed_must_name_the_company():
+    t = nd.Tagger(nd.load_names())
+    tag = lambda h, src, sym: t.tag(nd.Item(src, h, NOW, syms=[sym]))
+    assert tag("Some NTSB documents allowed in UPS plane crash lawsuit", "google", "UPS") == ["UPS"]
+    assert tag("Over 100 celebrate birthday as actor recalls costume mix-ups", "google", "UPS") == []
+    assert tag("Compass upgraded by Morgan Stanley, price target raised to $13", "google", "TGT") == []
+    assert tag("Atlantic American gets Nasdaq delisting notice", "google", "NDAQ") == []
+
+
+def test_ai_name_drop_is_not_a_deal():
+    assert d("Apple accuses OpenAI of stealing trade secrets") == -1          # a lawsuit, not a deal
+    assert d("Microsoft AI chief criticises Anthropic") == 0
+    assert d("Oracle signs $30 billion AI data center contract") == 1
+
+
+def test_many_weak_opinion_pieces_do_not_saturate():
+    junk = [nd.Item("yahoo_stock", f"Nvidia: 5 best AI stocks to buy now #{i}", NOW, syms=["NVDA"]) for i in range(80)]
+    real = [nd.Item("benzinga", "Nvidia beats estimates, raises outlook", NOW, syms=["NVDA"])]
+    assert nd.score_news(junk, NOW, nd.Tagger(nd.load_names()))["NVDA"]["news"] < 0.3
+    assert nd.score_news(real, NOW)["NVDA"]["news"] > 0.7
+
+
+def test_non_english_dropped():
+    sc = nd.score_news([nd.Item("cnbc", "英伟达 股价 大涨 创新高 Nvidia", NOW, syms=["NVDA"])], NOW)
+    assert "NVDA" not in sc
