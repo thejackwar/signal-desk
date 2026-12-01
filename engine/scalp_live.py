@@ -1,0 +1,487 @@
+"""Live AI scalping alerts: the backtested setups of engine/ai_scalp.py, as fast as the data allows.
+
+Speed (1 Dec 2026, "entrance is key"): instead of downloading each minute after it closes (how flush_live.py works,
+several seconds late), this keeps ONE live connection to Alpaca's SIP stream (Algo Trader Plus) and receives every
+trade and NBBO quote of the AI basket as it happens. It builds the 1-minute candles and the bid/ask CVD itself
+(trade at/above the ask = buy, at/below the bid = sell - the same rule as the backtest's CVD), so when a minute closes
+the rules are checked ~0.3 s later (GRACE) and the alert goes out at once:
+  * phone: ntfy topic <NTFY_PREFIX>-scalp, urgent priority
+  * the page docs/scalp.html: listens to the same ntfy channel (instant) and reads docs/data/scalp/live.json
+    (committed on every alert, a few seconds to a minute behind).
+The rules are ai_scalp.signals() itself, so a live alert is exactly what the backtest counted.
+
+Tiers
+  A  pullback SHORT on one of the day's top-3 relative-volume AI stocks (first 5 minutes vs 20 sessions): the one
+     cell that made money before and after the in-sample cut (research/ai_scalp/report.md). Phone + page.
+  B  every other signal of the three setups: page only (no edge in the backtest). PUSH_ALL=1 pushes them too.
+Entries 09:35-11:30 New York (15:35-17:30 Italy). Each alert carries your plan: $2,000 x 5 = $10,000, +$50 = price
+0.5% your way, -$100 = 1.0% against. The outcome is tracked live to 12:00 and settled after the close (--resolve).
+
+Robustness: the candles of minutes already closed are replaced every minute by Alpaca's own 1-minute bars (REST),
+so VWAP and volume match the backtest; a dropped connection reconnects, and the CVD of the minutes it missed (or
+the minutes before a late start) is rebuilt from REST trades + quotes.
+
+    python engine/scalp_live.py                   # live (needs ALPACA_KEY_ID / ALPACA_SECRET_KEY, websockets)
+    python engine/scalp_live.py --replay 2026-11-27   # a past morning at full speed from REST data, no push
+    python engine/scalp_live.py --resolve         # settle today's alerts with the full day's bars (after 16:00)
+    python engine/scalp_live.py --check           # connect, log in, count 15 s of NVDA messages
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+import time
+import urllib.request
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ai_scalp as A  # noqa: E402
+import vwap_cvd as V  # noqa: E402
+
+NY = ZoneInfo("America/New_York")
+STREAM = os.environ.get("ALPACA_STREAM", "wss://stream.data.alpaca.markets/v2/sip")
+OUT_DIR = V.ROOT / "docs" / "data" / "scalp"
+LIVE, HIST = OUT_DIR / "live.json", OUT_DIR / "history.json"
+BASKET = A.BASKET
+ENTRY_UNTIL = A.LAST + 1                      # 690 = 11:30, last entry
+TRACK_UNTIL = int(os.environ.get("TRACK_UNTIL", "720"))   # follow outcomes live to 12:00, then --resolve
+GRACE = float(os.environ.get("GRACE", "0.35"))            # seconds after the minute for late prints
+PUSH_ALL = os.environ.get("PUSH_ALL") == "1"
+SKIP_PRICE = V.SKIP_COND | {"I"}              # odd lots and special prints don't set the candle's price
+SITE = os.environ.get("SITE_URL", "https://thejackwar.github.io/signal-desk/")
+
+
+def hm(m: int) -> str:
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+def ny_now() -> datetime:
+    return datetime.now(NY)
+
+
+# ===================================================================== state built from the stream
+class Book:
+    """Per stock: last NBBO, own 1-minute candles, per-minute CVD delta. Minutes are New York minutes of the day."""
+
+    def __init__(self, d: str):
+        u = datetime.fromisoformat(V.utc(d, "09:30").replace("Z", "+00:00"))
+        self.off = u.hour * 60 + u.minute - 570                  # UTC minus New York, minutes
+        self.bid: dict[str, float] = {}
+        self.ask: dict[str, float] = {}
+        self.bars: dict[str, dict[int, list]] = defaultdict(dict)  # m -> [o, h, l, c, v, pv]
+        self.delta: dict[str, dict[int, float]] = defaultdict(lambda: defaultdict(float))
+        self.n = 0
+
+    def minute(self, t: str) -> int:
+        return V._sec(t) // 60_000_000_000 - self.off
+
+    def quote(self, s: str, bp: float, ap: float) -> None:
+        if bp and ap and ap >= bp:
+            self.bid[s], self.ask[s] = bp, ap
+
+    def trade(self, s: str, p: float, size: float, conds, m: int) -> None:
+        self.n += 1
+        if not 570 <= m < 960:
+            return
+        cs = set(conds or ())
+        if not (cs & V.SKIP_COND) and s in self.ask:
+            side = 1 if p >= self.ask[s] else -1 if p <= self.bid[s] else 0
+            if side:
+                self.delta[s][m] += side * size
+        b = self.bars[s].get(m)
+        if b is None:
+            if cs & SKIP_PRICE:
+                self.bars[s][m] = [None, None, None, None, size, 0.0]
+                return
+            self.bars[s][m] = [p, p, p, p, size, p * size]
+            return
+        b[4] += size
+        if cs & SKIP_PRICE:
+            return
+        if b[0] is None:
+            b[0] = b[1] = b[2] = b[3] = p
+        else:
+            b[1], b[2], b[3] = max(b[1], p), min(b[2], p), p
+        b[5] += p * size
+
+    def own_bars(self, s: str, upto: int) -> list[tuple]:
+        out = []
+        for m in sorted(k for k in self.bars[s] if k < upto):
+            o, h, l, c, v, pv = self.bars[s][m]
+            if o is not None and v:
+                out.append((m, o, h, l, c, v, pv / v if pv else c))
+        return out
+
+
+def merged(rest: list[tuple], own: list[tuple]) -> list[tuple]:
+    """Alpaca's bars where it has them, our own candles for the newest minutes."""
+    last = rest[-1][0] if rest else 0
+    return list(rest) + [b for b in own if b[0] > last]
+
+
+# ===================================================================== REST helpers
+def bars_range(syms, d, a, b):
+    raw = V.paged("bars", "bars", {"symbols": ",".join(syms), "timeframe": "1Min", "start": V.utc(d, a),
+                                   "end": V.utc(d, b), "limit": "10000", "adjustment": "split", "feed": "sip"})
+    out = {}
+    for s, rows in raw.items():
+        out[s] = [(m, x["o"], x["h"], x["l"], x["c"], x["v"], x.get("vw") or x["c"])
+                  for x in rows for dd, m in [V.minute(x["t"])] if dd == d and 570 <= m < 960 and x.get("v")]
+    return out
+
+
+def first5_history(days: list[str]) -> dict[str, list[float]]:
+    h: dict[str, list[float]] = defaultdict(list)
+    for d in days[-20:]:
+        for s, bb in bars_range(BASKET, d, "09:30", "09:35").items():
+            if bb and bb[0][0] == 570:
+                h[s].append(sum(b[5] for b in bb))
+    return h
+
+
+def notify(title: str, msg: str, tags: str, urgent: bool) -> None:
+    prefix = os.environ.get("NTFY_PREFIX", "").strip()
+    if not prefix or os.environ.get("NO_PUSH"):
+        print(f"  (no phone push) {title}: {msg}", flush=True)
+        return
+    req = urllib.request.Request(f"https://ntfy.sh/{prefix}-scalp", data=msg.encode(), method="POST",
+                                 headers={"Title": title, "Tags": tags, "Priority": "5" if urgent else "3",
+                                          "Click": SITE + "scalp.html"})
+    try:
+        urllib.request.urlopen(req, timeout=10).read()
+    except Exception as e:                                            # noqa: BLE001
+        print(f"  push failed: {e}", flush=True)
+
+
+# ===================================================================== the scanner (stream or replay)
+class Scanner:
+    def __init__(self, d: str, replay: bool):
+        self.d, self.replay = d, replay
+        self.book = Book(d)
+        self.rest: dict[str, list[tuple]] = {}
+        self.cvd_fix: dict[str, dict[int, float]] = defaultdict(dict)   # REST-rebuilt minutes (gaps)
+        self.hist5: dict[str, list[float]] = {}
+        self.top3: set[str] = set()
+        self.rvol: dict[str, float] = {}
+        self.seen: set[tuple] = set()
+        self.state = {"date": d, "status": "watching", "updated": None, "basket": BASKET, "top3": [],
+                      "alerts": [], "plan": {"account": A.ACCOUNT, "leverage": A.LEVERAGE, "win_usd": A.WIN_USD,
+                                             "stop_usd": A.STOP_USD},
+                      "rules": "Pullback to VWAP with a CVD turn, opening-range breakout with order flow, and "
+                               "absorption at a new high/low, on 1-minute candles of 32 AI stocks, entries 09:35-11:30 "
+                               "New York. Tier A (phone) = pullback SHORT on one of the day's 3 stocks with the highest "
+                               "first-5-minute relative volume: the only setup that made money both before and after "
+                               "the in-sample cut in the backtest (about 71% wins vs 67% needed, before costs). "
+                               "Tier B = everything else (no edge in the backtest), on this page only."}
+        self.pool = ThreadPoolExecutor(max_workers=16)
+
+    # ---- data for one stock up to (not including) minute `upto`
+    def day(self, s: str, upto: int):
+        bb = merged([b for b in self.rest.get(s, []) if b[0] < upto], self.book.own_bars(s, upto))
+        dl = dict(self.book.delta[s])
+        dl.update(self.cvd_fix.get(s, {}))
+        return bb, dl
+
+    def set_top3(self) -> None:
+        for s in BASKET:
+            bb = [b for b in self.rest.get(s, []) if b[0] < 575] or self.book.own_bars(s, 575)
+            h = self.hist5.get(s, [])
+            if bb and len(h) >= 10 and sum(h):
+                self.rvol[s] = sum(b[5] for b in bb) / (sum(h) / len(h))
+        self.top3 = set(sorted(self.rvol, key=lambda s: -self.rvol[s])[:3])
+        self.state["top3"] = [{"s": s, "rvol": round(self.rvol[s], 2)} for s in
+                              sorted(self.top3, key=lambda s: -self.rvol[s])]
+        print(f"  top 3 by first-5-minute relative volume: "
+              f"{', '.join(f'{s} {self.rvol[s]:.1f}x' for s in sorted(self.top3, key=lambda s: -self.rvol[s]))}",
+              flush=True)
+
+    def decide(self, m: int) -> list[dict]:
+        """Minute m just closed: run the backtest's rules on every stock, return the new alerts."""
+        if m == 574:
+            self.set_top3()
+        new = []
+        if m + 1 > ENTRY_UNTIL:
+            return new
+        for s in BASKET:
+            bb, dl = self.day(s, m + 1)
+            if not bb or bb[0][0] != 570:
+                continue
+            for sig in A.signals(bb, dl):
+                key = (s, sig["setup"], sig["side"], sig["at"])
+                if sig["at"] != m + 1 or key in self.seen:
+                    continue
+                self.seen.add(key)
+                tier = "A" if (sig["setup"] == "pullback" and sig["side"] < 0 and s in self.top3) else "B"
+                e, side = sig["entry"], sig["side"]
+                a = {"s": s, "tier": tier, "setup": sig["setup"], "side": "LONG" if side > 0 else "SHORT",
+                     "time": hm(m + 1), "at": m + 1, "entry": round(e, 2),
+                     "target": round(e * (1 + side * A.WIN_USD / A.SIZE), 2),
+                     "stop": round(e * (1 - side * A.STOP_USD / A.SIZE), 2),
+                     "structure_stop": round(sig["stop"], 2), "vwap_pct": sig["stretch"],
+                     "rvol": round(self.rvol[s], 2) if s in self.rvol else None, "top3": s in self.top3,
+                     "detected": None, "result": "open", "usd": None}
+                new.append(a)
+        return new
+
+    def track(self, upto: int) -> None:
+        for a in self.state["alerts"]:
+            if a["result"] != "open":
+                continue
+            bb, _ = self.day(a["s"], upto)
+            r = A.simulate_usd({"side": 1 if a["side"] == "LONG" else -1, "entry": a["entry"], "at": a["at"]}, bb)
+            if r and r["why"] in ("target", "stop"):
+                a["result"], a["usd"], a["closed"] = ("WIN" if r["why"] == "target" else "LOSS"), r["usd"], \
+                    hm(a["at"] + r["min"])
+
+    def emit(self, m: int, new: list[dict], t_close: float) -> None:
+        for a in new:
+            a["detected"] = round(time.time() - t_close, 2) if not self.replay else None
+            self.state["alerts"].append(a)
+            setup = {"pullback": "Pullback to VWAP + CVD turn", "orb": "Opening-range breakout + CVD",
+                     "absorption": "Absorption at a new extreme"}[a["setup"]]
+            if a["tier"] == "A" or PUSH_ALL:
+                notify(f"{a['side']} {a['s']} {a['entry']}  ({a['time']} NY)",
+                       f"{setup}{' - TOP-3 SHORT (tested)' if a['tier'] == 'A' else ' (tier B: no edge in the test)'}."
+                       f" Win +$50 at {a['target']}, stop -$100 at {a['stop']}. Structure stop {a['structure_stop']}."
+                       f" {a['vwap_pct']:+.2f}% from VWAP. Rel. volume {a['rvol']}x.",
+                       "chart_with_downwards_trend" if a["side"] == "SHORT" else "chart_with_upwards_trend",
+                       a["tier"] == "A")
+            print(f"  {hm(m + 1)} {a['tier']} {a['side']} {a['s']} {a['setup']} at {a['entry']}"
+                  + (f" (+{a['detected']}s)" if a["detected"] is not None else ""), flush=True)
+
+    def save(self, push_git: bool) -> None:
+        self.state["updated"] = ny_now().strftime("%H:%M:%S") if not self.replay else "replay"
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
+        LIVE.write_text(json.dumps(self.state, indent=1))
+        if push_git and not self.replay and os.environ.get("GIT_PUSH"):
+            os.system('git add docs/data/scalp && git commit -qm "Scalp alerts live" && '
+                      '(git pull -q --rebase && git push -q || true) >/dev/null 2>&1 &')
+
+    # ---- REST refresh / gap repair (run in threads)
+    def refresh_rest(self, upto: int) -> None:
+        try:
+            got = bars_range(BASKET, self.d, "09:30", hm(upto))
+            for s, bb in got.items():
+                self.rest[s] = bb
+        except Exception as e:                                        # noqa: BLE001
+            print(f"  REST bars refresh failed: {e}", flush=True)
+
+    def repair_cvd(self, m0: int, m1: int) -> None:
+        """Rebuild CVD for minutes m0..m1-1 from REST trades + quotes (late start or a dropped connection)."""
+        if m1 <= m0:
+            return
+        print(f"  rebuilding CVD {hm(m0)}-{hm(m1)} from REST", flush=True)
+
+        def one(s):
+            try:
+                return s, V.day_cvd(s, self.d, hm(m1), hm(m0))
+            except Exception as e:                                    # noqa: BLE001
+                print(f"  {s}: CVD rebuild failed ({e})", flush=True)
+                return s, None
+        for s, dl in self.pool.map(one, BASKET):
+            if dl is not None:
+                fix = self.cvd_fix[s]
+                for m in range(m0, m1):
+                    fix[m] = dl.get(m, 0.0)
+
+
+# ===================================================================== live
+async def live(sc: Scanner) -> None:
+    import websockets                                                # installed by the workflow
+    loop = asyncio.get_running_loop()
+    key, sec = os.environ["ALPACA_KEY_ID"], os.environ["ALPACA_SECRET_KEY"]
+    book = sc.book
+    connected_from: list[int] = []                                   # minute each connection started
+    gaps: list[tuple[int, int]] = []
+
+    async def reader():
+        tries = 0
+        while True:
+            try:
+                async with websockets.connect(STREAM, max_size=None, ping_interval=20, ping_timeout=20) as ws:
+                    print("  stream: " + await ws.recv(), flush=True)
+                    await ws.send(json.dumps({"action": "auth", "key": key, "secret": sec}))
+                    msg = await ws.recv()
+                    print("  stream: " + msg, flush=True)
+                    if '"authenticated"' not in msg:
+                        raise RuntimeError(msg)
+                    await ws.send(json.dumps({"action": "subscribe", "trades": BASKET, "quotes": BASKET}))
+                    now = ny_now()
+                    mnow = now.hour * 60 + now.minute
+                    if connected_from and mnow >= 570:
+                        gaps.append((connected_from[-1], mnow + 1))   # rebuild the minutes around the drop
+                    connected_from.append(mnow)
+                    tries = 0
+                    async for raw in ws:
+                        for x in json.loads(raw):
+                            T = x.get("T")
+                            if T == "q":
+                                book.quote(x["S"], x.get("bp"), x.get("ap"))
+                            elif T == "t":
+                                book.trade(x["S"], x["p"], x["s"], x.get("c"), book.minute(x["t"]))
+                            elif T == "error":
+                                print(f"  stream error: {x}", flush=True)
+            except Exception as e:                                    # noqa: BLE001
+                tries += 1
+                print(f"  stream dropped ({e}); reconnecting ({tries})", flush=True)
+                if tries > 30:
+                    raise
+                await asyncio.sleep(min(5, tries))
+
+    async def clock():
+        start = ny_now()
+        m_start = start.hour * 60 + start.minute
+        if m_start >= 570:                                           # late start: rebuild what we missed
+            await loop.run_in_executor(None, sc.repair_cvd, 570, m_start + 1)
+            await loop.run_in_executor(None, sc.refresh_rest, m_start + 1)
+        sc.save(True)
+        for m in range(max(570, m_start), TRACK_UNTIL):
+            close = datetime(*map(int, sc.d.split("-")), (m + 1) // 60, (m + 1) % 60, tzinfo=NY)
+            wait = (close - ny_now()).total_seconds() + GRACE
+            if wait > 0:
+                await asyncio.sleep(wait)
+            t_close = close.timestamp()
+            while gaps and gaps[0][1] <= m + 1:
+                g = gaps.pop(0)
+                await loop.run_in_executor(None, sc.repair_cvd, g[0], g[1])
+            if m == 574:
+                await loop.run_in_executor(None, sc.refresh_rest, 575)   # exact first-5-minute volume
+            new = sc.decide(m)
+            sc.emit(m, new, t_close)
+            sc.track(m + 1)
+            if new or m % 5 == 4:
+                sc.save(True)
+            if m % 10 == 0:
+                print(f"  {hm(m + 1)} {book.n:,} trades so far", flush=True)
+            loop.run_in_executor(None, sc.refresh_rest, m + 1)          # Alpaca's bars for the closed minutes
+        sc.state["status"] = "done for today (settled after the close)"
+        sc.save(True)
+
+    rd = asyncio.create_task(reader())
+    try:
+        await clock()
+    finally:
+        rd.cancel()
+
+
+# ===================================================================== replay / resolve / check
+def replay(d: str) -> Scanner:
+    """A past morning at full speed: REST bars + CVD (cache if present), minute by minute through decide()."""
+    os.environ["NO_PUSH"] = "1"
+    sc = Scanner(d, True)
+    days = [x for x in V.trading_days() if x < d]
+    sc.hist5 = first5_history(days)
+    full = bars_range(BASKET, d, "09:30", "16:00")
+    cache = V.load_cache()
+    for s in BASKET:
+        dl = cache.get(f"{s}|{d}")
+        if dl is None:
+            try:
+                dl = V.day_cvd(s, d, "11:30", "09:30")
+            except Exception as e:                                   # noqa: BLE001
+                print(f"  {s}: no CVD ({e})", flush=True)
+                dl = {}
+        sc.cvd_fix[s] = dict(dl)
+    for m in range(570, ENTRY_UNTIL):
+        sc.rest = {s: [b for b in bb if b[0] <= m] for s, bb in full.items()}
+        new = sc.decide(m)
+        sc.emit(m, new, time.time())
+    sc.rest = full
+    sc.track(960)
+    # parity with the backtest: the same signals as ai_scalp on the whole day
+    want = {(s, x["setup"], x["side"], x["at"]) for s in BASKET if full.get(s)
+            for x in A.signals(full[s], sc.cvd_fix[s]) if x["at"] <= ENTRY_UNTIL}
+    got = {(a["s"], a["setup"], 1 if a["side"] == "LONG" else -1, a["at"]) for a in sc.state["alerts"]}
+    print(f"parity with the backtest: {len(got)} live alerts, {len(want)} backtest signals, "
+          f"{'IDENTICAL' if got == want else f'DIFFERENT: only live {sorted(got - want)[:5]}, only test {sorted(want - got)[:5]}'}",
+          flush=True)
+    return sc
+
+
+def resolve() -> None:
+    if not LIVE.exists():
+        print("no live.json")
+        return
+    st = json.loads(LIVE.read_text())
+    d = st["date"]
+    full = bars_range(BASKET, d, "09:30", "16:00")
+    for a in st["alerts"]:
+        bb = full.get(a["s"], [])
+        r = A.simulate_usd({"side": 1 if a["side"] == "LONG" else -1, "entry": a["entry"], "at": a["at"]}, bb)
+        if r:
+            a["result"] = {"target": "WIN", "stop": "LOSS"}.get(r["why"], "CLOSED 15:55")
+            a["usd"], a["closed"] = r["usd"], hm(a["at"] + r["min"])
+    st["status"] = "settled"
+    LIVE.write_text(json.dumps(st, indent=1))
+    hist = json.loads(HIST.read_text()) if HIST.exists() else []
+    hist = [h for h in hist if h.get("date") != d] + [{"date": d, **a} for a in st["alerts"]]
+    HIST.write_text(json.dumps(hist, indent=1))
+    A_ = [h for h in hist if h["tier"] == "A" and h.get("usd") is not None]
+    print(f"{d}: settled {len(st['alerts'])} alerts; tier A all-time {len(A_)} trades, "
+          f"{sum(h['usd'] for h in A_):+.0f}$", flush=True)
+
+
+async def check() -> None:
+    import websockets
+    key, sec = os.environ["ALPACA_KEY_ID"], os.environ["ALPACA_SECRET_KEY"]
+    n = defaultdict(int)
+    async with websockets.connect(STREAM, max_size=None) as ws:
+        print(await ws.recv())
+        await ws.send(json.dumps({"action": "auth", "key": key, "secret": sec}))
+        print(await ws.recv())
+        await ws.send(json.dumps({"action": "subscribe", "trades": ["NVDA"], "quotes": ["NVDA"]}))
+        t0 = time.time()
+        while time.time() - t0 < 15:
+            try:
+                raw = await asyncio.wait_for(ws.recv(), 15 - (time.time() - t0))
+            except asyncio.TimeoutError:
+                break
+            for x in json.loads(raw):
+                n[x.get("T")] += 1
+                if x.get("T") in ("subscription", "error"):
+                    print(x)
+    print(f"15 s of NVDA: {dict(n)} (few or none outside US market hours is normal)")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--replay")
+    ap.add_argument("--resolve", action="store_true")
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args()
+    if a.check:
+        asyncio.run(check())
+        return
+    if a.resolve:
+        resolve()
+        return
+    if a.replay:
+        sc = replay(a.replay)
+        sc.save(False)
+        return
+    now = ny_now()
+    if now.weekday() >= 5 or not (9 * 60 + 10 <= now.hour * 60 + now.minute <= 11 * 60 + 20):
+        print(f"New York time {now:%a %H:%M}: not the morning window, nothing to do.")
+        return
+    d = now.date().isoformat()
+    days = [x for x in V.trading_days() if x < d]
+    sc = Scanner(d, False)
+    t0 = time.time()
+    sc.hist5 = first5_history(days)
+    print(f"{d}: streaming {len(BASKET)} AI stocks, history ready in {time.time() - t0:.0f}s", flush=True)
+    notify("Scalp alerts on", f"Streaming {len(BASKET)} AI stocks. Entries 09:35-11:30 New York.", "eyes", False)
+    asyncio.run(live(sc))
+    A_ = [a for a in sc.state["alerts"] if a["tier"] == "A"]
+    notify("Scalp alerts done", f"{len(A_)} tier-A alert{'s' if len(A_) != 1 else ''} today" +
+           (": " + ", ".join(f"{a['side']} {a['s']} {a['result']}" for a in A_) if A_ else "."), "checkered_flag", False)
+
+
+if __name__ == "__main__":
+    main()

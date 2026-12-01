@@ -1,0 +1,54 @@
+"""Live scanner checks without any network: python tests/aiscalp/test_live.py
+1) the live path (minute by minute, through Scanner.decide) gives exactly the backtest's signals,
+2) the stream book builds candles and bid/ask CVD correctly."""
+import contextlib
+import io
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "engine"))
+import ai_scalp as A
+import scalp_live as L
+
+# ---- 1) parity on synthetic mornings: live minute-by-minute == backtest on the whole day
+total = 0
+for k in range(8):
+    d = (datetime(2026, 6, 1) + timedelta(days=k)).date().isoformat()
+    full = A.demo_bars(A.BASKET, d)
+    sc = L.Scanner(d, True)
+    sc.hist5 = {s: [sum(b[5] for b in full[s] if b[0] < 575)] * 20 for s in A.BASKET}
+    for s in A.BASKET:
+        sc.cvd_fix[s] = A.demo_cvd(full[s])
+    import os
+    os.environ["NO_PUSH"] = "1"
+    with contextlib.redirect_stdout(io.StringIO()):
+        for m in range(570, L.ENTRY_UNTIL):
+            sc.rest = {s: [b for b in bb if b[0] <= m] for s, bb in full.items()}
+            sc.emit(m, sc.decide(m), 0)
+    want = {(s, x["setup"], x["side"], x["at"]) for s in A.BASKET
+            for x in A.signals(full[s], sc.cvd_fix[s]) if x["at"] <= L.ENTRY_UNTIL}
+    got = {(a["s"], a["setup"], 1 if a["side"] == "LONG" else -1, a["at"]) for a in sc.state["alerts"]}
+    assert got == want, (d, sorted(got - want)[:3], sorted(want - got)[:3])
+    assert all(a["tier"] == "A" for a in sc.state["alerts"] if a["setup"] == "pullback" and a["side"] == "SHORT"
+               and a["s"] in sc.top3)
+    total += len(got)
+assert total > 50, total
+print(f"live == backtest on 8 synthetic mornings ({total} alerts)")
+
+# ---- 2) the stream book
+b = L.Book("2026-11-27")
+t = lambda hh, mm, ss: f"2026-11-27T{hh:02d}:{mm:02d}:{ss:02d}.250000000Z"   # 14:30 UTC = 09:30 New York
+m = b.minute(t(14, 31, 5))
+assert m == 571, m
+b.quote("NVDA", 100.00, 100.02)
+b.trade("NVDA", 100.02, 300, ["@"], m)          # at the ask: buy
+b.trade("NVDA", 100.00, 100, ["@"], m)          # at the bid: sell
+b.trade("NVDA", 100.01, 50, ["@"], m)           # inside: no side
+b.trade("NVDA", 99.00, 1000, ["@", "Q"], m)     # opening-cross print: no CVD, no price, counts volume
+b.trade("NVDA", 100.30, 10, ["@", "I"], m)      # odd lot: CVD and volume, not the price
+assert b.delta["NVDA"][571] == 210, "odd lots count in CVD (as in the backtest), the cross print does not"
+bars = b.own_bars("NVDA", 572)
+assert bars[0][1:5] == (100.02, 100.02, 100.00, 100.01), bars
+assert bars[0][5] == 1460, bars
+assert L.merged([(570, 1, 1, 1, 1, 1, 1)], bars)[1][0] == 571
+print("stream book: candles and CVD as expected")

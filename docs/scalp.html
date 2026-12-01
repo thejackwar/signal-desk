@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI scalp alerts</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#0d1117);--panel:light-dark(#fff,#161b22);--ink:light-dark(#111,#e6edf3);--soft:light-dark(#5b6370,#8b949e);--line:light-dark(#e1e4e8,#30363d);--up:#1baf7a;--dn:#e34948;--acc:#2f6bff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:22px 0 10px}
+.sub{color:var(--soft);font-size:14px;margin:0 0 14px}
+.status{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px;margin-bottom:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--soft);display:inline-block;margin-right:6px}
+.dot.on{background:var(--up);box-shadow:0 0 0 0 var(--up);animation:p 1.6s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(27,175,122,.6)}100%{box-shadow:0 0 0 9px rgba(27,175,122,0)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.card.A{border:2px solid var(--acc)}
+.card.flash{animation:f 1.2s 3}@keyframes f{50%{background:light-dark(#e8efff,#1a2550)}}
+.top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.side{font-weight:700;font-size:15px;padding:2px 10px;border-radius:6px;color:#fff}
+.side.LONG{background:var(--up)}.side.SHORT{background:var(--dn)}.tag{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 8px;color:var(--soft)}
+.tag.A{background:var(--acc);color:#fff;border-color:var(--acc)}
+.sym{font-size:26px;font-weight:700}.sym a{color:inherit;text-decoration:none}
+.time{color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px}
+.k{font-size:12px;color:var(--soft)}.v{font-size:18px;font-variant-numeric:tabular-nums}
+.res{font-weight:700}.res.WIN{color:var(--up)}.res.LOSS{color:var(--dn)}
+.empty{color:var(--soft);padding:22px;text-align:center;border:1px dashed var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--soft);font-weight:500}
+details{margin-top:18px;font-size:14px}summary{cursor:pointer;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chips span{border:1px solid var(--line);border-radius:6px;padding:1px 8px;font-size:13px}
+.set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:260px}
+button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer}
+.stats{display:flex;flex-wrap:wrap;gap:18px}.stats div{min-width:110px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p style="margin:0 0 10px;font-size:14px"><a href="index.html#terminal" style="color:var(--soft)">← Terminal</a></p>
+  <h1>AI scalp alerts</h1>
+  <p class="sub">32 AI stocks streamed live (every trade and quote) from the 09:30 open; entries 09:35–11:30 New York (15:35–17:30 in Italy). Rules are checked a fraction of a second after each 1-minute candle closes. <b>Tier A</b> (phone) = pullback SHORT on one of the day's 3 highest-relative-volume stocks, the one setup that held up in the backtest. Plan: $2,000 × 5 = $10,000; win +$50 (0.5%), stop −$100 (1%).</p>
+  <div class="status"><span id="st"><span class="dot"></span>Loading…</span><span id="upd"></span><span id="feed" class="tag">live channel: off</span></div>
+  <div id="top3"></div>
+  <div id="flashbox"></div>
+  <h2>Tier A today</h2>
+  <div id="listA"></div>
+  <details id="bwrap"><summary id="bsum">Tier B (no edge in the backtest)</summary><div id="listB" style="margin-top:10px"></div></details>
+  <h2>Paper record (tier A, settled after each close)</h2>
+  <div class="card stats" id="rec"></div>
+  <details><summary>Instant alerts on this page</summary>
+    <p style="color:var(--soft)">Paste your ntfy channel for these alerts (your NTFY_PREFIX followed by <code>-scalp</code>, the same one your phone subscribes to). This page then shows each alert the moment it's sent, with a sound and a browser notification, without waiting for the site to update. Remembered on this device only.</p>
+    <div class="set"><input id="topic" placeholder="yourprefix-scalp" autocomplete="off"><button id="save">Save</button><button id="test">Test sound</button></div>
+  </details>
+  <details><summary>Rules and basket</summary><p id="rules" style="color:var(--soft)"></p><div class="chips" id="basket"></div></details>
+</div>
+<script>
+{
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const el = id => document.getElementById(id);
+const SETUP = {pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme"};
+let lastN = -1;
+function card(x) {
+  const res = x.result && x.result !== "open"
+    ? `<span class="res ${esc(x.result)}">${esc(x.result)} ${x.usd != null ? (x.usd >= 0 ? "+" : "") + "$" + Math.round(x.usd) : ""}</span> <span class="k">at ${esc(x.closed || "")}</span>`
+    : `<span class="res">open</span>`;
+  return `<div class="card ${esc(x.tier)}">
+    <div class="top"><span class="side ${esc(x.side)}">${esc(x.side)}</span><span class="sym"><a href="chart.html#${esc(x.s)}">${esc(x.s)}</a></span>
+      <span class="time">${esc(x.time)} New York</span><span class="tag ${esc(x.tier)}">tier ${esc(x.tier)}</span><span class="tag">${esc(SETUP[x.setup] || x.setup)}</span>
+      ${x.detected != null ? `<span class="tag">sent ${esc(x.detected)}s after the close</span>` : ""}</div>
+    <div class="grid">
+      <div><div class="k">Entry</div><div class="v">${esc(x.entry)}</div></div>
+      <div><div class="k">Win +$50</div><div class="v">${esc(x.target)}</div></div>
+      <div><div class="k">Stop −$100</div><div class="v">${esc(x.stop)}</div></div>
+      <div><div class="k">Structure stop</div><div class="v">${esc(x.structure_stop)}</div></div>
+      <div><div class="k">From VWAP</div><div class="v">${esc(x.vwap_pct)}%</div></div>
+      <div><div class="k">Rel. volume</div><div class="v">${x.rvol != null ? esc(x.rvol) + "×" : "–"}</div></div>
+      <div><div class="k">Result</div><div class="v">${res}</div></div>
+    </div></div>`;
+}
+async function load() {
+  let js = null;
+  try { const r = await fetch("data/scalp/live.json?t=" + Date.now(), {cache: "no-store"}); if (r.ok) js = await r.json(); } catch (e) {}
+  if (!js) { el("st").innerHTML = '<span class="dot"></span>No scan yet. It starts at 09:25 New York on market days.'; return; }
+  const live = js.status === "watching";
+  el("st").innerHTML = `<span class="dot${live ? " on" : ""}"></span>${esc(js.date)}: ${live ? "streaming now" : esc(js.status)}`;
+  el("upd").textContent = js.updated === "replay" ? "(a replay of a past morning, as a preview)" : js.updated ? "page data " + js.updated + " New York" : "";
+  el("top3").innerHTML = (js.top3 || []).length ? `<div class="chips"><span style="border:0;padding-left:0;color:var(--soft)">Today's top 3 (relative volume):</span>${js.top3.map(t => `<span><b>${esc(t.s)}</b> ${esc(t.rvol)}×</span>`).join("")}</div>` : "";
+  const al = js.alerts || [];
+  const A = al.filter(a => a.tier === "A").reverse(), B = al.filter(a => a.tier !== "A").reverse();
+  el("listA").innerHTML = A.length ? A.map(card).join("") : `<div class="empty">${live ? "No tier-A setup yet. Watching…" : "No tier-A setups this morning."}</div>`;
+  el("bsum").textContent = `Tier B: ${B.length} other signal${B.length === 1 ? "" : "s"} today (no edge in the backtest)`;
+  el("listB").innerHTML = B.map(card).join("");
+  el("rules").textContent = js.rules || "";
+  el("basket").innerHTML = (js.basket || []).map(s => `<span>${esc(s)}</span>`).join("");
+  if (lastN >= 0 && al.length > lastN) el("flashbox").innerHTML = "";
+  lastN = al.length;
+}
+async function record() {
+  let h = [];
+  try { const r = await fetch("data/scalp/history.json?t=" + Date.now(), {cache: "no-store"}); if (r.ok) h = await r.json(); } catch (e) {}
+  const A = h.filter(x => x.tier === "A" && x.usd != null);
+  if (!A.length) { el("rec").innerHTML = '<span class="k">No settled tier-A trades yet. The backtest needed 66.7% wins to break even with +$50 / −$100.</span>'; return; }
+  const w = A.filter(x => x.usd > 0).length, tot = A.reduce((s, x) => s + x.usd, 0);
+  const days = new Set(A.map(x => x.date)).size;
+  el("rec").innerHTML = [["Trades", A.length], ["Days", days], ["Win %", (100 * w / A.length).toFixed(1) + "%"], ["Needed", "66.7%"],
+    ["Total", (tot >= 0 ? "+$" : "−$") + Math.abs(Math.round(tot))], ["Per trade", (tot / A.length >= 0 ? "+$" : "−$") + Math.abs(tot / A.length).toFixed(2)]]
+    .map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+}
+// ---- instant channel (ntfy), sound and notification
+let ctx = null, es = null;
+function beep() {
+  try { ctx = ctx || new AudioContext(); [0, .18].forEach(t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880;
+    g.gain.setValueAtTime(.25, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .15);
+    o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .16); }); } catch (e) {}
+}
+function listen() {
+  let topic = ""; try { topic = localStorage.getItem("scalpTopic") || ""; } catch (e) {}
+  el("topic").value = topic;
+  if (es) es.close();
+  if (!topic) { el("feed").textContent = "live channel: off (set it below)"; return; }
+  es = new EventSource("https://ntfy.sh/" + encodeURIComponent(topic) + "/sse");
+  es.onopen = () => { el("feed").textContent = "live channel: connected"; };
+  es.onerror = () => { el("feed").textContent = "live channel: reconnecting…"; };
+  es.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.event !== "message" || Date.now() / 1000 - m.time > 120) return;
+    el("flashbox").innerHTML = `<div class="card A flash"><div class="top"><span class="tag A">just now</span><b>${esc(m.title || "")}</b></div><div class="k" style="margin-top:6px">${esc(m.message || "")}</div></div>` + el("flashbox").innerHTML;
+    beep();
+    try { if (Notification.permission === "granted") new Notification(m.title || "Scalp alert", {body: m.message || ""}); } catch (e) {}
+    setTimeout(load, 8000);
+  };
+}
+el("save").onclick = () => { try { localStorage.setItem("scalpTopic", el("topic").value.trim()); } catch (e) {}
+  try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {} listen(); };
+el("test").onclick = beep;
+load(); record(); listen(); setInterval(load, 10000); setInterval(record, 300000);
+}
+</script>
+</body>
+</html>

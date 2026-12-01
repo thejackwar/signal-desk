@@ -1,0 +1,72 @@
+name: AI scalp alerts live
+
+# engine/scalp_live.py - streams every trade and quote of the 32 AI stocks from Alpaca (SIP websocket) from 09:24
+# New York, checks the backtested rules ~0.3 s after each 1-minute candle closes (entries 09:35-11:30) and sends
+# tier-A alerts to the phone (ntfy topic <NTFY_PREFIX>-scalp) and to docs/data/scalp/live.json (page docs/scalp.html).
+# job=resolve (after the close) settles the alerts with the +$50 / -$100 rule into docs/data/scalp/history.json.
+# Started on time by the scheduler Worker; GitHub's timer is the backup (the script exits outside its window).
+on:
+  schedule:
+    - cron: "24 13,14 * * 1-5"
+    - cron: "12 21,22 * * 1-5"
+  push:
+    branches: [main]
+    paths: ["engine/scalp_live.py"]
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "What to run"
+        type: choice
+        options: [live, resolve, replay, check]
+        default: live
+      replay:
+        description: "replay: a past date (YYYY-MM-DD)"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scalp-live-${{ github.event.inputs.job || (github.event.schedule == '12 21,22 * * 1-5' && 'resolve') || (github.event_name == 'push' && 'check') || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.event_name != 'schedule' || vars.EXTERNAL_SCHEDULER != 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      JOB: ${{ github.event.inputs.job || (github.event.schedule == '12 21,22 * * 1-5' && 'resolve') || (github.event_name == 'push' && 'check') || 'live' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q "websockets>=13"
+      - name: Checks
+        run: python tests/aiscalp/test_rules.py && python tests/aiscalp/test_live.py
+      - name: Run (${{ env.JOB }})
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "6000"
+          NTFY_PREFIX: ${{ vars.NTFY_PREFIX }}
+          GIT_PUSH: "1"
+          REPLAY: ${{ github.event.inputs.replay }}
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          echo "phone alerts: $([ -n "$NTFY_PREFIX" ] && echo "on (topic ${NTFY_PREFIX}-scalp)" || echo "OFF - repository variable NTFY_PREFIX is not set")"
+          case "$JOB" in
+            live)    python -u engine/scalp_live.py ;;
+            resolve) python -u engine/scalp_live.py --resolve ;;
+            replay)  python -u engine/scalp_live.py --replay "$REPLAY" ;;
+            check)   python -u engine/scalp_live.py --check ;;
+          esac
+      - name: Publish
+        if: always() && env.JOB != 'check'
+        run: |
+          git add docs/data/scalp 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Scalp alerts $JOB $(date -u +%F\ %H:%M)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

@@ -100,7 +100,7 @@ def series(bb, delta):
 
 def signals(bb, delta):
     """Every setup's signals for one stock-day. Needs CVD (returns [] without it)."""
-    if delta is None or len(bb) < 40 or bb[0][0] != 570:
+    if delta is None or len(bb) < 6 or bb[0][0] != 570:   # causal: works on a morning so far (live)
         return []
     vwap, cvd = series(bb, delta)
     M = [b[0] for b in bb]

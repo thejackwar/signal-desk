@@ -20,6 +20,8 @@ const SCHEDULE = [
   ["gex.yml",              "15,45 14-20 * * 1-5",  "Gamma levels at the live price: every 30 min while the US market is open", { job: "intraday" }],
   ["maxpain.yml",          "20 13 * * 1-5",        "Max pain (backup, in case the gamma levels didn't run)"],
   ["flush-live.yml",       "25 13,14 * * 1-5",     "Open move + CVD reversal scanner: 09:25 New York, scans the 50 biggest S&P 500 stocks every minute to 12:30 (phone alerts)"],
+  ["scalp-live.yml",       "24 13,14 * * 1-5",     "AI scalp alerts: 09:24 New York, streams 32 AI stocks live, entries 09:35-11:30 (phone alerts)", { job: "live" }],
+  ["scalp-live.yml",       "12 21,22 * * 1-5",     "AI scalp alerts: settle today's alerts after the close", { job: "resolve" }],
   // OFF ["gamma-setup.yml",      "1-59/5 13-21 * * 1-5", "Gamma rejection setup: every 5 min while the US market is open", { job: "live" }],
   // OFF ["session-momentum.yml", "2-59/5 13-21 * * 1-5", "Session Momentum (QQQ first 5-min candle): every 5 min while the US market is open", { job: "live" }],
   // OFF ["premarket-live.yml",   "25 13,14 * * 1-5",     "Premarket Momentum: morning scan at 09:25 New York (phone alert with the picks)"],
