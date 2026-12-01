@@ -85,7 +85,8 @@ def strat_D(day, p, xb):
         side, px, name = o_
         jf = None
         for k in range(j + 1, min(j + 1 + ttl, flat)):
-            if (l[k] < px - 0.005) if side > 0 else (h[k] > px + 0.005): jf = k; break
+            thr = max(0.005, px * p.get("through_bps", 0) / 1e4)          # how far price must trade through the order
+            if (l[k] < px - thr) if side > 0 else (h[k] > px + thr): jf = k; break
             if abs(c[k] / px - 1) > p.get("cancel_pct", 0.01): break   # ran away: cancel
         if jf is None: j += 1; continue
         t, jx = F.fixed_manage(day, side, jf, px, p, xb, "L")

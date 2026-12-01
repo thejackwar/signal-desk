@@ -17,3 +17,18 @@ All candidates were chosen after looking at Dec 2025 – Nov 2026. They count on
 | P6 | LEVEL trend, start 10:00, exchange limit (no spread filter) | +$0.58 | 4/12 |
 
 Pass = positive $/trade (held) AND positive in at least 7 of 12 months on the prior year.
+
+## Result on Dec 2024 – Nov 2025 (run after freezing, 1 Dec 2026)
+
+| ID | Prior year $/trade (held) | Months + (held) | Verdict |
+|---|---|---|---|
+| P1 | +$3.76 (n=7,941) | 12/12 | PASS |
+| P2 | +$0.55 | 7/12 | borderline pass |
+| P3 | −$1.25 | 5/12 | fail |
+| P4 | −$6.37 | 3/12 | fail |
+| P5 | −$13.05 | 3/12 | fail |
+| P6 | +$1.24 | 8/12 | pass (weak) |
+
+Stress test (robust.py): P1 shrinks to +$2.71 / +$1.74 (prior / this year) if a fill needs 2 bps of trade-through,
+and to ≈ $0 at 5 bps or if orders live only 5 minutes → the edge depends on being filled right at the level.
+VWAP ±1σ/±2σ levels were positive in both years; VWAP itself and the 61.8% Fibonacci level were not.
