@@ -1,0 +1,23 @@
+name: CVD variants
+on:
+  push:
+    branches: [session-anatomy]
+    paths: ["research/intraday_lab/cvd_variants.py"]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas numpy scipy requests orjson
+      - env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: cd research/intraday_lab && python cvd_variants.py
+      - run: |
+          git config user.name "intraday-lab-bot"; git config user.email "actions@github.com"
+          git add research/intraday_lab/cvd_variants.json && git commit -m "CVD variants NVDA 30 Nov" || echo nothing
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
