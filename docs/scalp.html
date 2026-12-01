@@ -66,7 +66,7 @@ const el = id => document.getElementById(id);
 const SETUP = {pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme"};
 let lastN = -1;
 let DAY = "";
-const chartUrl = x => `chart.html?${new URLSearchParams({ sc: x.date || DAY, t: x.s, at: x.at, side: x.side === "LONG" ? 1 : -1 })}#${encodeURIComponent(x.s)}/1m`;
+const chartUrl = x => `chart.html?${new URLSearchParams({ v: 32, sc: x.date || DAY, t: x.s, at: x.at, side: x.side === "LONG" ? 1 : -1 })}#${encodeURIComponent(x.s)}/1m`;
 function card(x) {
   const res = x.result && x.result !== "open"
     ? `<span class="res ${esc(x.result)}">${esc(x.result)} ${x.usd != null ? (x.usd >= 0 ? "+" : "") + "$" + Math.round(x.usd) : ""}</span> <span class="k">at ${esc(x.closed || "")}</span>`
