@@ -1,0 +1,384 @@
+"""AI-stock scalping: 1-minute VWAP + CVD + volume setups on the AI basket, morning session.
+
+Why (1 Dec 2026): AI names (NVDA, AMD, AVGO, MU, PLTR, ...) move a lot inside the session, so Giacomo wants a
+scalping strategy built on what he already reads in ATAS - CVD, VWAP, volume - plus whatever else helps.
+This file tests that before anything goes live. Intraday only: every trade is closed by 11:45 New York.
+
+Data   Alpaca SIP 1-minute bars (Algo Trader Plus) for the basket + QQQ + SMH, and the bid/ask CVD cache that
+       engine/vwap_cvd.py already built (research/vwapcvd/cvd/, every S&P 500 stock, 09:30-11:30, from
+       2026-05-28). So this needs no new trades/quotes download: only bars (a few hundred requests).
+Extra inputs besides CVD / VWAP / volume
+       relative volume of the first 5 minutes (vs the last 20 sessions) -> "in play" and "top 3 of the day"
+       gap vs the previous close
+       opening range (first 5 minutes) high / low
+       market filter: QQQ on the trade's side of its own VWAP; semis filter: same for SMH
+       VWAP slope (trend) and distance from VWAP (stretch)
+
+Setups (signal on a 1-minute close, entry at that close, 09:36-11:15 New York)
+  pullback    Trend scalp. LONG: 8+ of the last 10 closes above VWAP, VWAP higher than 10 minutes ago, the
+              last 4 bars dipped to within 0.15% of VWAP, the 3 minutes before this one had net selling (CVD
+              delta < 0) and this minute has net buying and closes above the previous bar's high.
+              Stop under the 4-bar low. SHORT = mirror.
+  orb         Opening-range breakout with order flow. LONG: first close above the 09:30-09:35 high, before 10:30,
+              this bar's volume >= 1.5x the average of the 10 before, CVD > 0 and at its session high.
+              Stop under the low of this bar and the one before. SHORT = mirror.
+  absorption  Exhaustion fade. LONG: a new session low (after 09:40) at least 0.5% under VWAP while CVD is
+              HIGHER than at the previous session low (sellers hit the bid but price stopped giving way);
+              entry when one of the next 3 bars closes above that bar's high with net buying.
+              Stop under the new low. SHORT = mirror at a new high.
+  Max 2 signals per setup, side, stock and day, at least 15 minutes apart. Risk must be 0.10%-1.0% of price.
+Exits  target 1R / 1.5R / 2R, time stop 10 / 20 / 45 minutes, hard close 11:45. 1-minute bars; stop first if a
+       bar hits both (cautious); a gap through a level fills at the bar's open.
+Costs  none, as Giacomo asked (added once the broker is chosen). Because scalps are small, the report also
+       shows the break-even cost: the round-trip cost (fees + spread + slippage, in basis points) that would
+       wipe out the average trade.
+Split  first 2/3 of the sessions = in-sample (pick the settings), last 1/3 = out-of-sample (judge them).
+Bias   current index members only; 6 months of data (the CVD cache); one market regime.
+
+    python engine/ai_scalp.py            # needs ALPACA_KEY_ID / ALPACA_SECRET_KEY
+    python engine/ai_scalp.py --demo     # synthetic data, writes /tmp/ai_scalp-demo/
+Output: research/ai_scalp/backtest.json, report.md, trades.json.gz (not on the website).
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import os
+import random
+import sys
+import time
+from collections import defaultdict, deque
+from datetime import datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vwap_cvd as V  # noqa: E402  (bars, trading days, CVD cache, stats)
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "research" / "ai_scalp"
+BASKET = ["NVDA", "AMD", "AVGO", "MU", "PLTR", "SMCI", "ORCL", "DELL", "MRVL", "ANET", "VRT", "CEG", "VST",
+          "SNDK", "WDC", "STX", "MSFT", "GOOGL", "META", "AMZN", "TSLA", "INTC", "QCOM", "LRCX", "AMAT", "KLAC",
+          "CRWD", "APP", "COHR", "GLW", "HPE", "NOW"]
+INDEX = ["QQQ", "SMH"]
+FROM = os.environ.get("WINDOW_FROM", "2026-05-28")          # first session with CVD in the cache
+WARM = 20                                                    # sessions before FROM for relative volume
+SETUPS = ["pullback", "orb", "absorption"]
+TPS = ["1", "1.5", "2"]
+HOLDS = [10, 20, 45]
+HARD = 705                                                   # 11:45 New York
+FIRST, LAST = 575, 675                                       # signal bars 09:35..11:15 (entry at their close)
+MIN_RISK, MAX_RISK = 0.001, 0.01
+GAP_MIN = 15
+DEFAULT = "1.5|20"
+
+
+# ===================================================================== per-minute series
+def series(bb, delta):
+    """bb = [(m, o, h, l, c, v, vw)] from 09:30. Adds session VWAP, cumulative CVD (None without CVD)."""
+    pv = vol = cvd = 0.0
+    vwap, cv = [], []
+    for m, o, h, l, c, v, vw in bb:
+        pv += vw * v
+        vol += v
+        vwap.append(pv / vol if vol else c)
+        if delta is not None:
+            cvd += delta.get(m, 0.0)
+            cv.append(cvd)
+    return vwap, (cv if delta is not None else None)
+
+
+def signals(bb, delta):
+    """Every setup's signals for one stock-day. Needs CVD (returns [] without it)."""
+    if delta is None or len(bb) < 40 or bb[0][0] != 570:
+        return []
+    vwap, cvd = series(bb, delta)
+    M = [b[0] for b in bb]
+    O, H, L, C, Vo = ([b[k] for b in bb] for k in (1, 2, 3, 4, 5))
+    D = [cvd[0]] + [cvd[i] - cvd[i - 1] for i in range(1, len(cvd))]       # per-minute delta
+    orn = [i for i, m in enumerate(M) if m < 575]
+    if len(orn) < 3:
+        return []
+    orh, orl = max(H[i] for i in orn), min(L[i] for i in orn)
+    out, count, last = [], defaultdict(int), {}
+
+    def add(setup, side, i, stop, extra=None):
+        e = C[i]
+        risk = abs(e - stop) / e
+        key = (setup, side)
+        if not (MIN_RISK <= risk <= MAX_RISK) or count[key] >= 2:
+            return
+        if key in last and M[i] - last[key] < GAP_MIN:
+            return
+        count[key] += 1
+        last[key] = M[i]
+        out.append({"setup": setup, "side": side, "at": M[i] + 1, "entry": e, "stop": stop,
+                    "stretch": round((e / vwap[i] - 1) * 100, 3), **(extra or {})})
+
+    lo_i = hi_i = 0                                   # index of the running session low / high
+    pend = []                                         # absorption bars waiting for their trigger
+    cmax = cmin = cvd[0]                              # CVD extremes before bar i
+    for i in range(1, len(bb)):
+        m = M[i]
+        prev_max, prev_min = cmax, cmin
+        cmax, cmin = max(cmax, cvd[i]), min(cmin, cvd[i])
+        # --- absorption: track session extremes and CVD at them (needs history before i)
+        new_lo, new_hi = L[i] < L[lo_i], H[i] > H[hi_i]
+        if new_lo:
+            if m >= 580 and i - lo_i >= 5 and cvd[i] > cvd[lo_i] and C[i] < vwap[i] * 0.995:
+                pend.append((1, i))
+            lo_i = i
+        if new_hi:
+            if m >= 580 and i - hi_i >= 5 and cvd[i] < cvd[hi_i] and C[i] > vwap[i] * 1.005:
+                pend.append((-1, i))
+            hi_i = i
+        if not (FIRST <= m <= LAST):
+            continue
+        keep = []
+        for side, j in pend:
+            if i == j:
+                keep.append((side, j))
+                continue
+            if i - j > 3 or (side > 0 and L[i] < L[j]) or (side < 0 and H[i] > H[j]):
+                continue                              # too late, or the extreme broke again
+            if (side > 0 and C[i] > H[j] and D[i] > 0) or (side < 0 and C[i] < L[j] and D[i] < 0):
+                tick = C[i] * 0.0002
+                add("absorption", side, i, L[j] - tick if side > 0 else H[j] + tick)
+            else:
+                keep.append((side, j))
+        pend = keep
+        if i < 10:
+            continue
+        # --- pullback (trend scalp)
+        above = sum(C[k] > vwap[k] for k in range(i - 10, i))
+        d3 = D[i - 3] + D[i - 2] + D[i - 1]
+        lo4, hi4 = min(L[i - 3:i + 1]), max(H[i - 3:i + 1])
+        tick = C[i] * 0.0002
+        if (above >= 8 and vwap[i] > vwap[i - 10] and C[i] > vwap[i] and lo4 <= vwap[i] * 1.0015
+                and d3 < 0 < D[i] and C[i] > H[i - 1]):
+            add("pullback", 1, i, lo4 - tick)
+        if (above <= 2 and vwap[i] < vwap[i - 10] and C[i] < vwap[i] and hi4 >= vwap[i] * 0.9985
+                and d3 > 0 > D[i] and C[i] < L[i - 1]):
+            add("pullback", -1, i, hi4 + tick)
+        # --- opening-range breakout with order flow
+        if m <= 630:
+            avg10 = sum(Vo[i - 10:i]) / 10
+            hot = avg10 > 0 and Vo[i] >= 1.5 * avg10
+            if hot and C[i] > orh >= C[i - 1] and cvd[i] > 0 and cvd[i] >= prev_max:
+                add("orb", 1, i, min(L[i], L[i - 1]) - tick)
+            if hot and C[i] < orl <= C[i - 1] and cvd[i] < 0 and cvd[i] <= prev_min:
+                add("orb", -1, i, max(H[i], H[i - 1]) + tick)
+    return out
+
+
+def simulate(sig, bb, tp: str, hold: int):
+    e, s, side = sig["entry"], sig["stop"], sig["side"]
+    risk = abs(e - s)
+    tgt = e + side * float(tp) * risk
+    stop_at = min(sig["at"] + hold, HARD)
+    out, why, mins = None, "time", 0
+    for m, o, h, l, c, v, vw in bb:
+        if m < sig["at"]:
+            continue
+        if m >= stop_at:
+            out, mins = o, m - sig["at"]
+            break
+        mins = m - sig["at"] + 1
+        if (l <= s) if side > 0 else (h >= s):
+            out, why = (o if ((o < s) if side > 0 else (o > s)) else s), "stop"
+            break
+        if (h >= tgt) if side > 0 else (l <= tgt):
+            out, why = (o if ((o > tgt) if side > 0 else (o < tgt)) else tgt), "target"
+            break
+        out = c
+    if out is None:
+        return None
+    return {"r": round(side * (out - e) / risk, 3), "pct": round(side * (out / e - 1) * 100, 4),
+            "why": why, "min": mins}
+
+
+# ===================================================================== demo data
+def demo_bars(syms, d):
+    out = V.demo_bars(syms, d)
+    for s in syms:                                 # V.demo_bars starts at 09:30 already
+        out[s] = [b for b in out[s] if b[0] < 960]
+    return out
+
+
+def demo_cvd(bb):
+    rnd = random.Random(hash((len(bb), bb[0][1])))
+    return {m: (c - o) / o * 4e6 + rnd.gauss(0, 3000) for m, o, h, l, c, v, vw in bb if m < 690}
+
+
+# ===================================================================== report
+FILTERS = {
+    "all": lambda r: True,
+    "mkt": lambda r: r["mkt"] is True,
+    "semis": lambda r: r["semi"] is True,
+    "inplay": lambda r: r["inplay"],
+    "top3": lambda r: r["top3"],
+    "mkt+inplay": lambda r: r["mkt"] is True and r["inplay"],
+    "mkt+top3": lambda r: r["mkt"] is True and r["top3"],
+    "semis+inplay": lambda r: r["semi"] is True and r["inplay"],
+}
+
+
+def st(rows):
+    s = V.stats(rows)
+    if s["n"]:
+        s["breakeven_bps"] = round(s["avg_pct"] * 100, 1)          # round-trip cost that zeroes the average
+        s["avg_min"] = round(sum(r.get("min", 0) for r in rows) / len(rows), 1)
+    return s
+
+
+def pick(rows, key):
+    return [{"d": r["d"], **r["res"][key]} for r in rows if key in r["res"]]
+
+
+def build_report(trades, days, split, title):
+    IS = [t for t in trades if t["d"] < split]
+    OS = [t for t in trades if t["d"] >= split]
+    keys = [f"{tp}|{h}" for tp in TPS for h in HOLDS]
+    grid = {}
+    for setup in SETUPS:
+        for side in ("both", "long", "short"):
+            for fname, f in FILTERS.items():
+                sel = lambda rows: [t for t in rows if t["setup"] == setup and f(t)  # noqa: E731
+                                    and (side == "both" or t["side"] == (1 if side == "long" else -1))]
+                a, b = sel(IS), sel(OS)
+                for k in keys:
+                    grid[f"{setup}|{side}|{fname}|{k}"] = {"is": st(pick(a, k)), "oos": st(pick(b, k))}
+    # best in-sample cell per setup (at least 60 trades), then how it did out of sample
+    best = {}
+    for setup in SETUPS:
+        cands = [(k, v) for k, v in grid.items() if k.startswith(setup + "|")
+                 and v["is"]["n"] >= 60 and v["is"].get("t") is not None]
+        if cands:
+            k, v = max(cands, key=lambda kv: kv[1]["is"]["t"])
+            best[setup] = {"cell": k, **v}
+    L = [f"# AI scalping - 1-minute VWAP + CVD + volume ({title})", "",
+         f"Basket: {len(BASKET)} AI stocks. Sessions {days[0]} to {days[-1]}; in-sample before {split}, "
+         f"out-of-sample from {split}. No costs (your setting). **Break-even** = round-trip cost in basis points "
+         "(fees + spread + slippage) that would wipe out the average trade; liquid AI names usually cost "
+         "1-4 bps round trip in spread alone, more on fast moves.", "",
+         f"## Default exit ({DEFAULT.replace('|', 'R target, ')} min time stop), every setup x filter", "",
+         "| Setup | Filter | IS trades | IS win % | IS avg % | IS PF | IS t | OOS trades | OOS win % | OOS avg % "
+         "| OOS PF | OOS t | OOS break-even bps |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for setup in SETUPS:
+        for fname in FILTERS:
+            g = grid[f"{setup}|both|{fname}|{DEFAULT}"]
+            a, b = g["is"], g["oos"]
+            L.append(f"| {setup} | {fname} | {a['n']} | {a.get('win', '-')} | {a.get('avg_pct', '-')} | "
+                     f"{a.get('pf', '-')} | {a.get('t', '-')} | {b['n']} | {b.get('win', '-')} | "
+                     f"{b.get('avg_pct', '-')} | {b.get('pf', '-')} | {b.get('t', '-')} | "
+                     f"{b.get('breakeven_bps', '-')} |")
+    L += ["", "## Best in-sample setting per setup, and what it did afterwards", "",
+          "| Setup | Cell (side / filter / target R / time stop) | IS trades | IS avg % | IS t | OOS trades "
+          "| OOS win % | OOS avg % | OOS PF | OOS t | OOS break-even bps |",
+          "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for setup, v in best.items():
+        a, b = v["is"], v["oos"]
+        L.append(f"| {setup} | {v['cell'].split('|', 1)[1]} | {a['n']} | {a['avg_pct']} | {a['t']} | {b['n']} | "
+                 f"{b.get('win', '-')} | {b.get('avg_pct', '-')} | {b.get('pf', '-')} | {b.get('t', '-')} | "
+                 f"{b.get('breakeven_bps', '-')} |")
+    # per stock, default exit, all sessions
+    L += ["", f"## Per stock (all sessions, every setup, {DEFAULT})", "", "| Stock | Trades | Win % | Avg % | t |",
+          "|---|---|---|---|---|"]
+    per = defaultdict(list)
+    for t in trades:
+        if DEFAULT in t["res"]:
+            per[t["s"]].append({"d": t["d"], **t["res"][DEFAULT]})
+    for s, rows in sorted(per.items(), key=lambda kv: -V.stats(kv[1])["avg_pct"]):
+        x = V.stats(rows)
+        L.append(f"| {s} | {x['n']} | {x['win']} | {x['avg_pct']} | {x['t']} |")
+    L += ["", "Filters: mkt = QQQ on the trade's side of its VWAP; semis = same for SMH; inplay = first-5-minute "
+          "volume >= 1.5x its 20-session average or a 2%+ gap; top3 = one of the day's 3 basket stocks with the "
+          "highest first-5-minute relative volume.", "Full grid (every side, filter, target, time stop) in "
+          "backtest.json; every trade in trades.json.gz."]
+    return {"grid": grid, "best": best, "split": split, "sessions": [days[0], days[-1]]}, "\n".join(L) + "\n"
+
+
+# ===================================================================== main
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--demo", action="store_true")
+    a = ap.parse_args()
+    t0 = time.time()
+    if a.demo:
+        days = [(datetime(2026, 5, 1) + timedelta(days=k)).date().isoformat() for k in range(0, 200)]
+        days = [d for d in days if datetime.fromisoformat(d).weekday() < 5]
+        win, cache, out_dir = days[WARM], {}, Path("/tmp/ai_scalp-demo")
+    else:
+        days, win, out_dir = V.trading_days(), FROM, OUT
+        cache = V.load_cache()
+    i0 = next((i for i, d in enumerate(days) if d >= win), len(days))
+    days = days[max(0, i0 - WARM):]
+    print(f"AI basket {len(BASKET)} stocks, window {win}..{days[-1]}, {len(cache)} stock-days of CVD cached",
+          flush=True)
+    trades, hist5, prev_close = [], defaultdict(lambda: deque(maxlen=20)), {}
+    cov = [0, 0]
+    for d in days:
+        live = d >= win
+        try:
+            bars = demo_bars(BASKET + INDEX, d) if a.demo else V.day_bars(BASKET + INDEX, d)
+        except Exception as e:                                   # noqa: BLE001
+            print(f"  {d}: skipped ({e})", flush=True)
+            continue
+        side_of = {}
+        for ix in INDEX:
+            bb = bars.pop(ix, None)
+            if bb:
+                vw, _ = series(bb, None)
+                side_of[ix] = {b[0] + 1: b[4] > w for b, w in zip(bb, vw)}
+        info = {}
+        for s, bb in bars.items():
+            if len(bb) < 60 or bb[0][0] != 570:
+                continue
+            v5 = sum(b[5] for b in bb if b[0] < 575)
+            h = hist5[s]
+            rvol = v5 / (sum(h) / len(h)) if len(h) >= 10 and sum(h) else None
+            gap = bb[0][1] / prev_close[s] - 1 if s in prev_close else None
+            info[s] = (rvol, gap)
+            h.append(v5)
+            if bb[-1][0] >= 950:
+                prev_close[s] = bb[-1][4]
+        if not live:
+            continue
+        top3 = set(sorted((s for s in info if info[s][0]), key=lambda s: -info[s][0])[:3])
+        n0 = len(trades)
+        for s, (rvol, gap) in info.items():
+            bb = bars[s]
+            cv = demo_cvd(bb) if a.demo else cache.get(f"{s}|{d}")
+            cov[cv is None] += 1
+            for sig in signals(bb, cv):
+                al = lambda ix: (None if sig["at"] not in side_of.get(ix, {})  # noqa: E731
+                                 else side_of[ix][sig["at"]] == (sig["side"] > 0))
+                row = {"s": s, "d": d, "setup": sig["setup"], "side": sig["side"], "at": sig["at"],
+                       "entry": round(sig["entry"], 4), "stop": round(sig["stop"], 4), "stretch": sig["stretch"],
+                       "rvol": round(rvol, 2) if rvol else None, "gap": round(gap * 100, 2) if gap else None,
+                       "inplay": bool((rvol and rvol >= 1.5) or (gap and abs(gap) >= 0.02)),
+                       "top3": s in top3, "mkt": al("QQQ"), "semi": al("SMH"), "res": {}}
+                for tp in TPS:
+                    for hd in HOLDS:
+                        r = simulate(sig, bb, tp, hd)
+                        if r:
+                            row["res"][f"{tp}|{hd}"] = r
+                if row["res"]:
+                    trades.append(row)
+        print(f"  {d}: +{len(trades) - n0} signals, {len(trades)} total ({time.time() - t0:.0f}s)", flush=True)
+    live_days = sorted({t["d"] for t in trades}) or [win]
+    all_days = [d for d in days if d >= win]
+    split = all_days[len(all_days) * 2 // 3] if len(all_days) >= 3 else all_days[-1]
+    js, md = build_report(trades, all_days, split, "demo, synthetic data" if a.demo else
+                          f"{all_days[0]} to {all_days[-1]}")
+    js["coverage"] = {"with_cvd": cov[0], "without_cvd": cov[1], "trade_days": len(live_days)}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "backtest.json").write_text(json.dumps(js, separators=(",", ":")))
+    (out_dir / "report.md").write_text(md)
+    (out_dir / "trades.json.gz").write_bytes(gzip.compress(json.dumps(trades, separators=(",", ":")).encode()))
+    print(md)
+    print(f"CVD on {cov[0]} of {sum(cov)} stock-days. Wrote {out_dir} in {time.time() - t0:.0f}s", flush=True)
+
+
+if __name__ == "__main__":
+    main()
