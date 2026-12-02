@@ -34,6 +34,8 @@ docs/                    the website (served by GitHub Pages)
   data/lab_recent.json   two years of fresh daily prices (written by engine/live_trades.py after each daily scan),
                          for the Lab's followed setups (Follow tab, and the card on Alerts)
   rating.js              technical rating (Strong sell … Strong buy) on each stock page; test: tests/rating/test_rating.py
+  multichart.html        Multi-chart: type tickers to add up to 30 small live charts (today's 5-min candles + VWAP, from the
+                         Worker's ?grid= and ?quotes= routes); click one to open chart.html big. List saved in "signaldesk.multichart"
   trendlines.html/.js    automatic trendlines + support/resistance, stocks and crypto (data from worker/)
   options.html/.js       Options page: Learn (payoff charts of 11 strategies), Builder (a strategy on a live option
                          chain from the trendlines Worker's ?options= route, or modeled prices), Backtest, Live

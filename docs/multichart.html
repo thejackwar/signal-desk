@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<script src="account.js?v=3"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080B12">
+<title>Multi-chart</title>
+<script src="sections.js?v=6" defer></script>
+<link rel="icon" href="favicon.ico?v=3" sizes="any">
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=3">
+<link rel="apple-touch-icon" href="icon-180.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Multi-chart: many small charts at once (type a ticker to add one); tap one to open the full chart big.
+   Same dark Cobalt design as chart.html. */
+:root {
+  --bg: #080B12; --card: #10151F; --fill: #18202E; --fill-2: #0C1018; --hair: #2B3850; --hair-2: #212B3D;
+  --fg: #E8EEFF; --muted: #9CA7C2; --faint: #8390AC; --accent: #4D8DFF; --link: #7FAEFF; --on-accent: #080B12; --accent2: #22D3EE;
+  --bar: rgba(8,11,18,.86); --c-bg: #0D111A; --c-grid: #1A2130; --up: #34D399; --down: #FB7185; --vwap: #f472b6;
+  --grad: linear-gradient(95deg, #4D8DFF 0%, #4D8DFF 60%, #22D3EE 100%);
+  --font: Sora, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { color: var(--fg); font: 15px/1.45 var(--font); letter-spacing: -.015em; -webkit-font-smoothing: antialiased; font-feature-settings: "tnum";
+  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  background: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 65%), var(--bg); background-attachment: fixed; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1600px; margin: 0 auto; padding: 0 18px; }
+@media (max-width: 560px) { .wrap { padding: 0 10px; } }
+
+.bar { position: sticky; top: 0; z-index: 30; background: var(--bar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--hair-2); padding-top: env(safe-area-inset-top, 0px); }
+.bar-in { max-width: 1600px; margin: 0 auto; padding: 0 18px; height: 48px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.back { font-size: 14px; }
+.bar-title { font-size: 15px; font-weight: 600; }
+
+/* toolbar: add box, mini timeframe, layout */
+.tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 16px 0 6px; }
+form.add { display: flex; gap: 8px; flex: 1 1 320px; max-width: 520px; }
+form.add input { flex: 1; min-width: 0; height: 42px; background: var(--card); border: 1px solid var(--hair); border-radius: 12px; padding: 0 14px;
+  color: var(--fg); font: 600 15px var(--font); text-transform: uppercase; }
+form.add input::placeholder { text-transform: none; color: var(--faint); font-weight: 400; }
+form.add input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+.btn { appearance: none; border: 0; background: var(--grad); color: var(--on-accent); border-radius: 980px; padding: 0 20px; height: 42px; font: 600 15px var(--font); cursor: pointer; }
+.seg { display: inline-flex; gap: 2px; background: var(--fill); border-radius: 10px; padding: 2px; }
+.seg button { appearance: none; border: 0; background: none; color: var(--muted); font: 500 13px/1 var(--font); padding: 8px 11px; border-radius: 8px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--grad); color: var(--on-accent); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--faint); margin-right: 4px; }
+.ghost { appearance: none; border: 1px solid var(--hair); background: none; color: var(--muted); border-radius: 980px; padding: 6px 12px; font: 500 12.5px var(--font); cursor: pointer; }
+.ghost:hover { color: var(--fg); border-color: var(--faint); }
+.status { color: var(--muted); font-size: 13px; min-height: 1.4em; margin: 4px 0 10px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.status .err { color: var(--down); }
+.livedot { display: inline-flex; align-items: center; gap: 6px; }
+.livedot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.livedot.on::before { background: var(--up); box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 25%, transparent); animation: lv 1.6s ease-in-out infinite; }
+@keyframes lv { 50% { opacity: .35; } }
+
+/* the grid of small charts */
+.grid { display: grid; grid-template-columns: repeat(var(--cols, auto-fill), minmax(240px, 1fr)); gap: 10px; }
+.grid[data-cols="auto"] { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.mc { position: relative; background: var(--c-bg); border: 1px solid var(--hair-2); border-radius: 14px; overflow: hidden; cursor: pointer;
+  transition: border-color .12s, transform .12s; display: flex; flex-direction: column; }
+.mc:hover, .mc:focus-visible { border-color: var(--accent); outline: none; }
+.mc.drag { opacity: .4; }
+.mc.over { border-color: var(--accent2); }
+.mh { display: flex; align-items: baseline; gap: 8px; padding: 8px 34px 2px 11px; white-space: nowrap; }
+.mh .tk { font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+.mh .px { font: 600 14px var(--mono); margin-left: auto; }
+.mh .ch { font: 600 12.5px var(--mono); }
+.up { color: var(--up); } .down { color: var(--down); } .dim { color: var(--faint); }
+.ms { display: flex; gap: 10px; padding: 0 11px 2px; font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; }
+.ms b { color: var(--muted); font-weight: 500; font-family: var(--mono); }
+.mc canvas { display: block; width: 100%; height: var(--mh, 130px); }
+.x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: transparent; color: var(--faint);
+  font-size: 16px; line-height: 1; cursor: pointer; }
+.x:hover { background: var(--fill); color: var(--fg); }
+.empty { border: 1px dashed var(--hair); border-radius: 14px; padding: 40px 20px; text-align: center; color: var(--muted); }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 14px; }
+.foot { color: var(--faint); font-size: 12px; margin-top: 18px; line-height: 1.5; }
+
+/* the big chart */
+.modal { position: fixed; inset: 0; z-index: 100; background: rgba(4,6,10,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center; padding: 2.5vh 2vw; }
+.modal[hidden] { display: none; }
+.mbox { width: 100%; max-width: 1700px; height: 100%; background: var(--c-bg); border: 1px solid var(--hair); border-radius: 16px; overflow: hidden;
+  display: flex; flex-direction: column; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+.mtop { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--hair-2); }
+.mtop b { font-size: 16px; }
+.mtop .sp { flex: 1; }
+.mtop .nav { appearance: none; border: 1px solid var(--hair); background: none; color: var(--muted); border-radius: 8px; width: 32px; height: 30px; cursor: pointer; font-size: 15px; }
+.mtop .nav:hover { color: var(--fg); }
+.mtop .close { appearance: none; border: 0; background: var(--fill); color: var(--fg); border-radius: 8px; height: 30px; padding: 0 12px; cursor: pointer; font: 600 13px var(--font); }
+.mbox iframe { flex: 1; width: 100%; border: 0; background: var(--c-bg); }
+@media (max-width: 640px) { .modal { padding: 0; } .mbox { border-radius: 0; border: 0; } }
+</style>
+</head>
+<body>
+<nav class="bar" aria-label="Page">
+  <div class="bar-in">
+    <a class="back" href="index.html#terminal" aria-label="Back to the Terminal">‹ Terminal</a>
+    <span class="bar-title">Multi-chart</span>
+    <span></span>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="tools">
+    <form class="add" id="add" autocomplete="off" role="search">
+      <input id="sym" list="syms" placeholder="Add tickers, e.g. NVDA or NVDA AMD TSLA" aria-label="Ticker to add" spellcheck="false" autocapitalize="characters" enterkeyhint="go">
+      <datalist id="syms"></datalist>
+      <button class="btn" type="submit">Add</button>
+    </form>
+    <span><span class="lbl">Small charts</span><span class="seg" id="tf" role="group" aria-label="Small chart range"></span></span>
+    <span><span class="lbl">Per row</span><span class="seg" id="cols" role="group" aria-label="Charts per row"></span></span>
+    <span><span class="lbl">Big chart</span><span class="seg" id="btf" role="group" aria-label="Big chart timeframe"></span></span>
+    <button class="ghost" type="button" id="clear">Remove all</button>
+  </div>
+  <div class="status" id="status"></div>
+  <div class="grid" id="grid"></div>
+  <p class="foot">Small charts: regular-hours candles (5-minute for 1D, 15-minute for 5D), the pink line is VWAP and the dashed line yesterday's close.
+    Prices are live from Alpaca (every US exchange), refreshed every few seconds while this page is open. Click a chart to open it big with every tool
+    (CVD, volume profile, big trades, drawings…); ← → in the big view move between your charts, Esc closes it. Drag a small chart to reorder.
+    S&amp;P 500 stocks, SPY and the site's extra listings only (that's what the data Worker covers). Your list is saved and follows your account.</p>
+</main>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mt">
+  <div class="mbox">
+    <div class="mtop">
+      <button class="nav" type="button" id="prev" aria-label="Previous chart">‹</button>
+      <button class="nav" type="button" id="next" aria-label="Next chart">›</button>
+      <b id="mt"></b><span class="dim" id="mn"></span>
+      <span class="sp"></span>
+      <a id="full" href="chart.html" target="_blank" rel="noopener">Open full page ↗</a>
+      <button class="close" type="button" id="close">Close ✕</button>
+    </div>
+    <iframe id="frame" title="Big chart"></iframe>
+  </div>
+</div>
+
+<script>
+(() => {
+  const DEFAULT_API = "https://trendlines.guerragiacomo00.workers.dev";
+  const API = (() => { try { return ((JSON.parse(localStorage.getItem("signaldesk.trendlines")) || {}).api || DEFAULT_API).replace(/\/$/, ""); } catch { return DEFAULT_API; } })();
+  const CHART_V = 34;               // same as index.html's CHART_V, so the big chart never shows a cached old chart.js
+  const KEY = "signaldesk.multichart";
+  const MAX = 30;                   // the Worker's ?grid= route takes up to 30 tickers at once
+  const QUICK = ["SPY", "NVDA", "AMD", "TSLA", "META", "AAPL", "MSFT", "AMZN", "AVGO", "PLTR", "SNDK", "MU", "SMCI"];
+  const TFS = [["1D", "1D"], ["5D", "5D"]];
+  const COLS = [["auto", "Auto"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"]];
+  const BTFS = ["1m", "5m", "15m", "1H", "D"];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const money = p => p == null || !isFinite(p) ? "–" : (+p).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pct = x => x == null || !isFinite(x) ? "–" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(2)}%`;
+  const big = x => x == null ? "–" : x >= 1e9 ? (x / 1e9).toFixed(2) + "B" : x >= 1e6 ? (x / 1e6).toFixed(1) + "M" : x >= 1e3 ? (x / 1e3).toFixed(0) + "K" : String(Math.round(x));
+  const norm = raw => {
+    let s = String(raw || "").trim().toUpperCase().replace(/\./g, "-").replace(/^\$/, "");
+    if (["SPX", "^SPX", "^GSPC", "S&P500"].includes(s)) s = "SPY";
+    return /^[A-Z][A-Z0-9-]{0,9}$/.test(s) ? s : null;
+  };
+
+  // ------------------------------------------------------------ saved state
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  const P = load();
+  const S = { list: Array.isArray(P.list) ? P.list.filter(norm).slice(0, MAX) : [], tf: P.tf === "5D" ? "5D" : "1D",
+    cols: COLS.some(c => c[0] === P.cols) ? P.cols : "auto", btf: BTFS.includes(P.btf) ? P.btf : "1m" };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ list: S.list, tf: S.tf, cols: S.cols, btf: S.btf })); } catch {} };
+  const BARS = {};                  // tf -> {ticker: bars [[t, o, h, l, c, v], …] (t = New York wall time as UTC seconds)}
+  let Q = {};                       // ticker -> [last price, previous close, change %, time]
+  let qAt = 0, barsAt = 0, err = "", open = null;
+
+  // ------------------------------------------------------------ data (the site's Trendlines Worker)
+  async function getJson(u) {
+    const r = await fetch(u); let d = null;
+    try { d = await r.json(); } catch {}
+    if (!r.ok || !d || d.error) throw new Error(d?.error || `HTTP ${r.status}`);
+    return d;
+  }
+  async function loadBars(force) {
+    if (!S.list.length) return;
+    const tf = S.tf, C = BARS[tf] = BARS[tf] || {};
+    const need = force ? S.list : S.list.filter(t => !C[t]);
+    if (!need.length) return;
+    try {
+      const d = await getJson(`${API}/?grid=${encodeURIComponent(need.join(","))}&tf=${tf}`);
+      for (const t of need) C[t] = d.bars[t] || null;
+      barsAt = Date.now(); err = "";
+    } catch (e) { err = `Couldn't load candles (${e.message}).`; }
+    drawAll(); status();
+  }
+  async function loadQuotes() {
+    if (!S.list.length) return;
+    try {
+      const d = await getJson(`${API}/?quotes=sp500`);
+      Q = d.q || {}; qAt = Date.now();
+      if (err.startsWith("Couldn't load prices")) err = "";
+    } catch (e) { err = `Couldn't load prices (${e.message}).`; }
+    for (const t of S.list) head(t);
+    drawAll(); status();
+  }
+
+  // ------------------------------------------------------------ add / remove
+  async function add(raw) {
+    const want = [...new Set(String(raw).split(/[\s,;]+/).map(norm).filter(Boolean))].filter(t => !S.list.includes(t));
+    if (!want.length) return;
+    const room = MAX - S.list.length;
+    if (room <= 0) { err = `That's the most at once (${MAX}). Remove one first.`; status(); return; }
+    const take = want.slice(0, room);
+    // ask the Worker for the new ones first: it drops tickers it doesn't cover
+    let got;
+    try { got = await getJson(`${API}/?grid=${encodeURIComponent(take.join(","))}&tf=${S.tf}`); }
+    catch (e) { err = /No S&P 500/.test(e.message) ? `${take.join(", ")}: not available (S&P 500 stocks and SPY only).` : `Couldn't add ${take.join(", ")} (${e.message}).`; status(); return; }
+    const C = BARS[S.tf] = BARS[S.tf] || {};
+    const ok = take.filter(t => t in got.bars), bad = take.filter(t => !(t in got.bars));
+    ok.forEach(t => { C[t] = got.bars[t]; S.list.push(t); });
+    err = bad.length ? `${bad.join(", ")}: not available (S&P 500 stocks and SPY only).` : want.length > room ? `Only ${room} added: ${MAX} charts at most.` : "";
+    save(); render(); loadQuotes();
+  }
+  function remove(t) {
+    S.list = S.list.filter(x => x !== t); save();
+    document.querySelector(`.mc[data-t="${CSS.escape(t)}"]`)?.remove();
+    if (!S.list.length) render(); status();
+  }
+
+  // ------------------------------------------------------------ drawing
+  function render() {
+    const g = $("grid");
+    g.dataset.cols = S.cols;
+    g.style.setProperty("--cols", S.cols === "auto" ? "auto-fill" : S.cols);
+    g.style.gridTemplateColumns = S.cols === "auto" ? "" : `repeat(${S.cols}, minmax(0, 1fr))`;
+    // taller small charts when there are fewer per row
+    const h = S.cols === "auto" ? 130 : { 2: 230, 3: 180, 4: 150, 5: 130, 6: 115 }[S.cols];
+    g.style.setProperty("--mh", h + "px");
+    if (!S.list.length) {
+      g.innerHTML = `<div class="empty" style="grid-column:1/-1">No charts yet. Type a ticker above, or tap some:
+        <div class="quick">${QUICK.map(t => `<button type="button" class="ghost" data-q="${t}">${t}</button>`).join("")}</div></div>`;
+      status(); return;
+    }
+    g.innerHTML = S.list.map(t => `<article class="mc" data-t="${esc(t)}" tabindex="0" draggable="true" aria-label="${esc(t)}: open the big chart">
+        <div class="mh"><span class="tk">${esc(t)}</span><span class="px" data-px></span><span class="ch" data-ch></span></div>
+        <div class="ms" data-ms></div>
+        <canvas></canvas>
+        <button type="button" class="x" data-x="${esc(t)}" aria-label="Remove ${esc(t)}" title="Remove">×</button></article>`).join("");
+    S.list.forEach(head);
+    drawAll(); status();
+  }
+  function head(t) {
+    const el = document.querySelector(`.mc[data-t="${CSS.escape(t)}"]`); if (!el) return;
+    const q = Q[t], b = (BARS[S.tf] || {})[t];
+    const px = q?.[0] ?? b?.[b.length - 1]?.[4];
+    const ch = q?.[2];
+    el.querySelector("[data-px]").textContent = money(px);
+    const c = el.querySelector("[data-ch]"); c.textContent = pct(ch); c.className = `ch ${ch > 0 ? "up" : ch < 0 ? "down" : "dim"}`;
+    if (b && b.length) {
+      const day = b.filter(x => dayOf(x[0]) === dayOf(b[b.length - 1][0]));
+      const hi = Math.max(...day.map(x => x[2])), lo = Math.min(...day.map(x => x[3])), vol = day.reduce((s, x) => s + (x[5] || 0), 0);
+      const vw = vwap(day), last = px ?? day[day.length - 1][4];
+      el.querySelector("[data-ms]").innerHTML = `<span>H <b>${money(hi)}</b></span><span>L <b>${money(lo)}</b></span><span>Vol <b>${big(vol)}</b></span>` +
+        (vw ? `<span>vs VWAP <b class="${last >= vw ? "up" : "down"}">${pct((last / vw - 1) * 100)}</b></span>` : "");
+    }
+  }
+  const dayOf = t => new Date(t * 1000).toISOString().slice(0, 10);
+  const nyDay = iso => { try { return new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" }); } catch { return ""; } };
+  function vwap(bars) {
+    let pv = 0, v = 0;
+    for (const b of bars) { const tp = (b[2] + b[3] + b[4]) / 3; pv += tp * (b[5] || 0); v += b[5] || 0; }
+    return v ? pv / v : null;
+  }
+  function drawAll() { document.querySelectorAll(".mc").forEach(el => draw(el)); }
+  function draw(el) {
+    const t = el.dataset.t, cv = el.querySelector("canvas"), box = cv.getBoundingClientRect();
+    if (!box.width) return;
+    const dpr = devicePixelRatio || 1, W = box.width, H = box.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+    const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
+    const up = col("--up"), dn = col("--down"), grid = col("--c-grid"), faint = col("--faint"), vwc = col("--vwap");
+    g.font = "10px 'JetBrains Mono', ui-monospace, monospace";
+    let bars = (BARS[S.tf] || {})[t];
+    if (bars === undefined) { g.fillStyle = faint; g.fillText("Loading…", 10, 18); return; }
+    if (!bars || !bars.length) { g.fillStyle = faint; g.fillText("No candles for this range", 10, 18); return; }
+    bars = bars.map(b => b.slice());
+    // stretch the last candle to the live price (same New York day only)
+    const q = Q[t], L = bars[bars.length - 1];
+    if (q && q[0] != null && q[3] && nyDay(q[3]) === dayOf(L[0])) { L[4] = q[0]; L[2] = Math.max(L[2], q[0]); L[3] = Math.min(L[3], q[0]); }
+    const prev = q?.[1];
+    const n = bars.length, pr = 0, bot = 2, vH = H * .18, pH = H - bot - vH;
+    let lo = Infinity, hi = -Infinity, vm = 0;
+    for (const b of bars) { lo = Math.min(lo, b[3]); hi = Math.max(hi, b[2]); vm = Math.max(vm, b[5] || 0); }
+    if (S.tf === "1D" && prev) { lo = Math.min(lo, prev); hi = Math.max(hi, prev); }
+    const pad = (hi - lo) * .08 || hi * .005 || 1; lo -= pad; hi += pad;
+    const cw = (W - pr) / n, y = v => 4 + (hi - v) / (hi - lo) * (pH - 6);
+    // day separators (5D)
+    g.strokeStyle = grid; g.lineWidth = 1;
+    bars.forEach((b, i) => { if (i && dayOf(b[0]) !== dayOf(bars[i - 1][0])) { const x = Math.round(i * cw) + .5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } });
+    // volume
+    if (vm) bars.forEach((b, i) => { g.globalAlpha = .3; g.fillStyle = b[4] >= b[1] ? up : dn; const h = (b[5] || 0) / vm * vH; g.fillRect(i * cw + cw * .15, H - bot - h, Math.max(1, cw * .7), h); });
+    g.globalAlpha = 1;
+    // yesterday's close
+    if (prev && prev > lo && prev < hi) { g.setLineDash([3, 3]); g.strokeStyle = faint; g.beginPath(); g.moveTo(0, Math.round(y(prev)) + .5); g.lineTo(W, Math.round(y(prev)) + .5); g.stroke(); g.setLineDash([]); }
+    // candles
+    bars.forEach((b, i) => {
+      const x = i * cw + cw / 2, c = b[4] >= b[1] ? up : dn; g.strokeStyle = g.fillStyle = c;
+      if (cw >= 2.5) { g.beginPath(); g.moveTo(Math.round(x) + .5, y(b[2])); g.lineTo(Math.round(x) + .5, y(b[3])); g.stroke();
+        g.fillRect(x - cw * .33, y(Math.max(b[1], b[4])), Math.max(1, cw * .66), Math.max(1, Math.abs(y(b[1]) - y(b[4])))); }
+      else g.fillRect(Math.round(x), y(b[2]), 1, Math.max(1, y(b[3]) - y(b[2])));
+    });
+    // VWAP, restarting each day
+    g.strokeStyle = vwc; g.lineWidth = 1.3; g.beginPath();
+    let pv = 0, vv = 0, d0 = null, first = true;
+    bars.forEach((b, i) => {
+      const d = dayOf(b[0]); if (d !== d0) { pv = 0; vv = 0; d0 = d; first = true; }
+      pv += (b[2] + b[3] + b[4]) / 3 * (b[5] || 0); vv += b[5] || 0; if (!vv) return;
+      const x = i * cw + cw / 2, yy = y(pv / vv); first ? g.moveTo(x, yy) : g.lineTo(x, yy); first = false;
+    });
+    g.stroke();
+    // last price tag
+    const last = bars[n - 1][4], ly = y(last);
+    g.fillStyle = (prev ? last >= prev : last >= bars[0][1]) ? up : dn;
+    const lab = money(last), tw = g.measureText(lab).width + 8;
+    g.globalAlpha = .9; g.fillRect(W - tw, ly - 7, tw, 14); g.globalAlpha = 1;
+    g.fillStyle = "#080B12"; g.fillText(lab, W - tw + 4, ly + 3.5);
+    // date / session label
+    g.fillStyle = faint; g.fillText(S.tf === "1D" ? new Date(bars[0][0] * 1000).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : "5 days", 8, H - 6);
+  }
+  function status() {
+    const s = $("status"); if (!s) return;
+    const live = qAt && Date.now() - qAt < 30000;
+    s.innerHTML = S.list.length
+      ? `<span class="livedot ${live ? "on" : ""}">${live ? "Live" : "Waiting for prices"}</span><span>${S.list.length} chart${S.list.length > 1 ? "s" : ""}${S.list.length >= MAX ? " (the most)" : ""}</span>` +
+        (qAt ? `<span>Prices ${new Date(qAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>` : "") + (err ? `<span class="err">${esc(err)}</span>` : "")
+      : err ? `<span class="err">${esc(err)}</span>` : "";
+  }
+
+  // ------------------------------------------------------------ the big chart
+  function big_(t) {
+    open = t;
+    const src = `chart.html?v=${CHART_V}&embed=1#${encodeURIComponent(t)}/${S.btf}`;
+    $("mt").textContent = t;
+    const q = Q[t]; $("mn").innerHTML = q ? ` ${money(q[0])} <span class="${q[2] > 0 ? "up" : q[2] < 0 ? "down" : "dim"}">${pct(q[2])}</span>` : "";
+    $("full").href = `chart.html#${encodeURIComponent(t)}/${S.btf}`;
+    const f = $("frame");
+    // same page, other ticker: change only the hash so the chart keeps its state (no reload)
+    if (f.src && f.src.includes("embed=1") && !$("modal").hidden) { try { f.contentWindow.location.hash = `${encodeURIComponent(t)}/${S.btf}`; } catch { f.src = src; } }
+    else f.src = src;
+    $("modal").hidden = false; document.body.style.overflow = "hidden";
+    $("close").focus();
+  }
+  function closeBig() {
+    $("modal").hidden = true; document.body.style.overflow = "";
+    $("frame").src = "about:blank";
+    const el = open && document.querySelector(`.mc[data-t="${CSS.escape(open)}"]`); open = null; el?.focus();
+  }
+  function step(d) { if (!open) return; const i = S.list.indexOf(open); if (i < 0) return; big_(S.list[(i + d + S.list.length) % S.list.length]); }
+
+  // ------------------------------------------------------------ controls
+  const seg = (id, items, cur, key, after) => {
+    const el = $(id);
+    const paint = () => el.innerHTML = items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${S[key] === v}">${l}</button>`).join("");
+    paint();
+    el.addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (!b || S[key] === b.dataset.v) return; S[key] = b.dataset.v; save(); paint(); after(); });
+  };
+  seg("tf", TFS, S.tf, "tf", () => { drawAll(); loadBars(); });
+  seg("cols", COLS, S.cols, "cols", render);
+  seg("btf", BTFS.map(x => [x, x === "D" ? "1D" : x]), S.btf, "btf", () => {});
+  $("add").addEventListener("submit", e => { e.preventDefault(); const v = $("sym").value; $("sym").value = ""; add(v); });
+  $("clear").addEventListener("click", () => { if (!S.list.length) return; if (!confirmClear()) return; S.list = []; save(); render(); });
+  // two taps instead of a browser dialog: the button asks once, the second tap within 3 s removes everything
+  let clearArm = 0;
+  function confirmClear() {
+    if (Date.now() - clearArm < 3000) { clearArm = 0; $("clear").textContent = "Remove all"; return true; }
+    clearArm = Date.now(); $("clear").textContent = "Tap again to remove all";
+    setTimeout(() => { if (clearArm && Date.now() - clearArm >= 3000) { clearArm = 0; $("clear").textContent = "Remove all"; } }, 3100);
+    return false;
+  }
+  $("grid").addEventListener("click", e => {
+    const q = e.target.closest("[data-q]"); if (q) { add(q.dataset.q); return; }
+    const x = e.target.closest("[data-x]"); if (x) { e.stopPropagation(); remove(x.dataset.x); return; }
+    const c = e.target.closest(".mc"); if (c) big_(c.dataset.t);
+  });
+  $("grid").addEventListener("keydown", e => {
+    const c = e.target.closest(".mc"); if (!c) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); big_(c.dataset.t); }
+    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(c.dataset.t); }
+  });
+  // drag to reorder
+  let dragT = null;
+  $("grid").addEventListener("dragstart", e => { const c = e.target.closest(".mc"); if (!c) return; dragT = c.dataset.t; c.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; });
+  $("grid").addEventListener("dragend", () => { dragT = null; document.querySelectorAll(".mc.drag,.mc.over").forEach(x => x.classList.remove("drag", "over")); });
+  $("grid").addEventListener("dragover", e => { const c = e.target.closest(".mc"); if (!c || !dragT) return; e.preventDefault(); document.querySelectorAll(".mc.over").forEach(x => x !== c && x.classList.remove("over")); if (c.dataset.t !== dragT) c.classList.add("over"); });
+  $("grid").addEventListener("drop", e => {
+    const c = e.target.closest(".mc"); if (!c || !dragT || c.dataset.t === dragT) return; e.preventDefault();
+    const from = S.list.indexOf(dragT), to = S.list.indexOf(c.dataset.t);
+    S.list.splice(from, 1); S.list.splice(to, 0, dragT); save(); render();
+  });
+  $("close").addEventListener("click", closeBig);
+  $("prev").addEventListener("click", () => step(-1));
+  $("next").addEventListener("click", () => step(1));
+  $("modal").addEventListener("click", e => { if (e.target === $("modal")) closeBig(); });
+  document.addEventListener("keydown", e => {
+    if ($("modal").hidden) return;
+    if (e.key === "Escape") closeBig();
+    else if (e.key === "ArrowLeft" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) step(-1);
+    else if (e.key === "ArrowRight" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) step(1);
+  });
+  let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(drawAll, 120); });
+
+  // ticker suggestions for the add box (the site's S&P 500 list, if it's there)
+  fetch("data/universe.json").then(r => r.ok ? r.json() : null).then(d => {
+    const names = d?.names || {}, list = ["SPY", ...(d?.sp500 || [])];
+    $("syms").innerHTML = list.map(t => `<option value="${esc(t)}">${esc(t === "SPY" ? "S&P 500 ETF" : names[t] || "")}</option>`).join("");
+  }).catch(() => {});
+
+  // another device changed the list (account sync): follow it
+  addEventListener("storage", e => { if (e.key !== KEY) return; const p = load(); if (Array.isArray(p.list)) { S.list = p.list.filter(norm).slice(0, MAX); render(); loadBars(); loadQuotes(); } });
+
+  // ------------------------------------------------------------ refresh: prices every 5 s, candles every minute (only while visible)
+  render(); loadBars(); loadQuotes();
+  setInterval(() => { if (!document.hidden) loadQuotes(); }, 5000);
+  setInterval(() => { if (!document.hidden) loadBars(true); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadQuotes(); if (Date.now() - barsAt > 60000) loadBars(true); } });
+  setInterval(status, 5000);
+})();
+</script>
+</body>
+</html>

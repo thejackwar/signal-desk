@@ -12,7 +12,7 @@
       ["Markets", "#stocks", /^(stocks|stock-.*)$/], ["Heatmap", "#heatmap", /^heatmap$/],
       ["News & calendar", "#news", /^(news|buzz|mood|earnings.*|calendar.*)$/], ["Crypto dashboard", "#crypto", /^crypto/, "crypto-only"]] },
     { id: "charts", name: "Charts", items: [
-      ["Chart", "chart.html"], ["Trendlines", "trendlines.html"], ["Volume profile", "volumeprofile.html"], ["Bar replay", "replay.html"]] },
+      ["Chart", "chart.html"], ["Multi-chart", "multichart.html"], ["Trendlines", "trendlines.html"], ["Volume profile", "volumeprofile.html"], ["Bar replay", "replay.html"]] },
     { id: "options", name: "Options & flow", items: [
       ["Options", "options.html"], ["Max pain", "maxpain.html"], ["Dark pools", "darkpool.html"], ["Implied correlation", "correlation.html"]] },
     // intraday backtests, kept to read; their live and weekly runs are off
