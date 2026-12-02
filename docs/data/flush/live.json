@@ -370,10 +370,66 @@
    "cvd_k": 318.7,
    "vwap": 150.72,
    "levels": "Half gap 149.22 (-0.6%), Prev VAL 147.20 (-2.0%), Prev low 146.78 (-2.2%)"
+  },
+  {
+   "s": "ORCL",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "10:01",
+   "entry": 107.4,
+   "stop": 108.66,
+   "flush_pct": 1.05,
+   "risk_pct": 1.16,
+   "vol_x": 0.7,
+   "cvd_k": -22.3,
+   "vwap": 107.0,
+   "levels": "VWAP 107.00 (-0.4%)"
+  },
+  {
+   "s": "BE",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "10:01",
+   "entry": 222.52,
+   "stop": 225.96,
+   "flush_pct": 3.1,
+   "risk_pct": 1.52,
+   "vol_x": 0.9,
+   "cvd_k": 3.8,
+   "vwap": 220.15,
+   "levels": "VWAP 220.15 (-1.1%), Prev VAL 214.94 (-3.4%), Prev POC 214.94 (-3.4%), Prev low 208.68 (-6.2%)"
+  },
+  {
+   "s": "LRCX",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "10:01",
+   "entry": 199.95,
+   "stop": 203.2,
+   "flush_pct": 1.08,
+   "risk_pct": 1.6,
+   "vol_x": 0.8,
+   "cvd_k": -11.1,
+   "vwap": 200.78,
+   "levels": "Prev low 198.78 (-0.6%)"
+  },
+  {
+   "s": "CAT",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "10:01",
+   "entry": 597.29,
+   "stop": 602.31,
+   "flush_pct": 2.78,
+   "risk_pct": 0.83,
+   "vol_x": 0.6,
+   "cvd_k": 2.0,
+   "vwap": 592.94,
+   "levels": "Prev high 593.11 (-0.7%), VWAP 592.94 (-0.7%), Prev VAH 592.80 (-0.8%), Prev POC 590.40 (-1.2%)"
   }
  ],
  "status": "watching",
- "updated": "10:00:06",
+ "updated": "10:01:07",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
