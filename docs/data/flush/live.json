@@ -566,10 +566,24 @@
    "cvd_k": -25.0,
    "vwap": 199.79,
    "levels": "Prev low 198.78 (+0.7%), VWAP 199.79 (+1.2%), Prev VAL 203.40 (+3.0%), Half gap 204.11 (+3.4%)"
+  },
+  {
+   "s": "SNDK",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "10:35",
+   "entry": 87.5,
+   "stop": 85.97,
+   "flush_pct": -3.42,
+   "risk_pct": 1.78,
+   "vol_x": 1.0,
+   "cvd_k": -320.9,
+   "vwap": 88.92,
+   "levels": "VWAP 88.92 (+1.6%), Prev POC 89.10 (+1.8%), Prev VAH 90.75 (+3.7%), Half gap 91.43 (+4.5%)"
   }
  ],
  "status": "watching",
- "updated": "10:31:06",
+ "updated": "10:35:05",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
