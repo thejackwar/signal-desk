@@ -1,7 +1,7 @@
 {
  "date": "2026-12-02",
  "status": "watching",
- "updated": "10:24:00",
+ "updated": "10:25:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -744,8 +744,10 @@
    "rvol": 0.4,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:25",
+   "closed_at": 625
   },
   {
    "s": "GOOGL",
@@ -1685,8 +1687,10 @@
    "rvol": 0.41,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:25",
+   "closed_at": 625
   },
   {
    "s": "GLW",
@@ -2031,8 +2035,10 @@
    "rvol": 0.39,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:25",
+   "closed_at": 625
   },
   {
    "s": "AVGO",
@@ -2054,8 +2060,10 @@
    "rvol": 0.4,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:25",
+   "closed_at": 625
   },
   {
    "s": "PLTR",
@@ -2193,8 +2201,10 @@
    "rvol": 0.41,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:25",
+   "closed_at": 625
   },
   {
    "s": "VRT",
@@ -2237,6 +2247,75 @@
    "vwap_pct": -1.384,
    "level": null,
    "rvol": 0.39,
+   "top3": false,
+   "detected": 0.38,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "AVGO",
+   "tier": "B",
+   "setup": "levelbreak",
+   "side": "SHORT",
+   "time": "10:25",
+   "at": 625,
+   "entry": 335.19,
+   "target": 333.52,
+   "stop": 338.55,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": false,
+   "cvd_rel": null,
+   "structure_stop": 341.77,
+   "vwap_pct": 0.412,
+   "level": "POC",
+   "rvol": 0.4,
+   "top3": false,
+   "detected": 0.38,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "DELL",
+   "tier": "B",
+   "setup": "pullback",
+   "side": "SHORT",
+   "time": "10:25",
+   "at": 625,
+   "entry": 346.19,
+   "target": 344.46,
+   "stop": 349.65,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": false,
+   "cvd_rel": null,
+   "structure_stop": 350.9,
+   "vwap_pct": -1.211,
+   "level": null,
+   "rvol": 0.43,
+   "top3": false,
+   "detected": 0.38,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "APP",
+   "tier": "B",
+   "setup": "pullback",
+   "side": "SHORT",
+   "time": "10:25",
+   "at": 625,
+   "entry": 418.38,
+   "target": 416.29,
+   "stop": 422.56,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": false,
+   "cvd_rel": null,
+   "structure_stop": 421.95,
+   "vwap_pct": -0.916,
+   "level": null,
+   "rvol": 0.41,
    "top3": false,
    "detected": 0.38,
    "result": "open",
