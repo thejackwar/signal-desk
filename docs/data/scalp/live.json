@@ -1,7 +1,7 @@
 {
  "date": "2026-12-03",
  "status": "watching",
- "updated": "10:53:00",
+ "updated": "10:54:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -1111,8 +1111,10 @@
    "rvol": 1.01,
    "top3": false,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "10:54",
+   "closed_at": 654
   },
   {
    "s": "HPE",
@@ -2783,6 +2785,53 @@
    "detected": 0.38,
    "result": "open",
    "usd": null
+  },
+  {
+   "s": "ORCL",
+   "tier": "B",
+   "setup": "cvdbase",
+   "side": "LONG",
+   "time": "10:54",
+   "at": 654,
+   "entry": 105.44,
+   "target": 105.96,
+   "stop": 104.38,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "structure_stop": 104.91,
+   "vwap_pct": 0.24,
+   "level": null,
+   "rvol": 0.75,
+   "top3": false,
+   "detected": 0.38,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "ANET",
+   "tier": "A",
+   "setup": "levelbreak",
+   "side": "LONG",
+   "time": "10:54",
+   "at": 654,
+   "entry": 199.97,
+   "target": 200.97,
+   "stop": 197.98,
+   "pos": 5000.0,
+   "best_time": true,
+   "watch": false,
+   "cvd_rel": null,
+   "structure_stop": 197.95,
+   "vwap_pct": 0.997,
+   "level": "VWAP",
+   "rvol": 1.01,
+   "top3": false,
+   "detected": 0.38,
+   "result": "open",
+   "usd": null,
+   "taken": false
   }
  ],
  "plan": {
