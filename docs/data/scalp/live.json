@@ -1,7 +1,7 @@
 {
  "date": "2026-12-03",
- "status": "watching",
- "updated": "11:55:00",
+ "status": "done for today (settled after the close)",
+ "updated": "12:00:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3365,9 +3365,11 @@
    "rvol": 0.51,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null,
-   "taken": false
+   "result": "WIN",
+   "usd": 25.0,
+   "taken": false,
+   "closed": "11:57",
+   "closed_at": 717
   },
   {
    "s": "VST",
