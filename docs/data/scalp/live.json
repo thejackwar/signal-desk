@@ -1,7 +1,7 @@
 {
  "date": "2026-12-03",
  "status": "watching",
- "updated": "11:01:00",
+ "updated": "11:02:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -1335,8 +1335,10 @@
    "rvol": 0.36,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:02",
+   "closed_at": 662
   },
   {
    "s": "AVGO",
@@ -1358,8 +1360,10 @@
    "rvol": 0.36,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:02",
+   "closed_at": 662
   },
   {
    "s": "SMCI",
@@ -2708,9 +2712,11 @@
    "rvol": 0.31,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null,
-   "taken": true
+   "result": "WIN",
+   "usd": 25.0,
+   "taken": true,
+   "closed": "11:02",
+   "closed_at": 662
   },
   {
    "s": "WDC",
@@ -2780,8 +2786,10 @@
    "rvol": 0.37,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:02",
+   "closed_at": 662
   },
   {
    "s": "KLAC",
@@ -2803,8 +2811,10 @@
    "rvol": 0.37,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:02",
+   "closed_at": 662
   },
   {
    "s": "ORCL",
@@ -2976,8 +2986,10 @@
    "rvol": 0.81,
    "top3": false,
    "detected": 0.6,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:02",
+   "closed_at": 662
   },
   {
    "s": "COHR",
@@ -3047,8 +3059,10 @@
    "rvol": 0.36,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:02",
+   "closed_at": 662
   },
   {
    "s": "GOOGL",
@@ -3093,8 +3107,10 @@
    "rvol": 0.57,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:02",
+   "closed_at": 662
   },
   {
    "s": "ANET",
@@ -3185,6 +3201,53 @@
    "rvol": 3.42,
    "top3": true,
    "detected": 0.38,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "DELL",
+   "tier": "A",
+   "setup": "levelbreak",
+   "side": "LONG",
+   "time": "11:02",
+   "at": 662,
+   "entry": 380.3,
+   "target": 382.2,
+   "stop": 376.5,
+   "pos": 5000.0,
+   "best_time": true,
+   "watch": false,
+   "cvd_rel": null,
+   "structure_stop": 373.92,
+   "vwap_pct": 1.58,
+   "level": "VWAP",
+   "rvol": 0.63,
+   "top3": false,
+   "detected": 0.38,
+   "result": "open",
+   "usd": null,
+   "taken": true
+  },
+  {
+   "s": "CRWD",
+   "tier": "B",
+   "setup": "cvdbase",
+   "side": "SHORT",
+   "time": "11:02",
+   "at": 662,
+   "entry": 271.84,
+   "target": 270.48,
+   "stop": 274.56,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "structure_stop": 274.35,
+   "vwap_pct": 1.349,
+   "level": null,
+   "rvol": 3.42,
+   "top3": true,
+   "detected": 0.64,
    "result": "open",
    "usd": null
   }
