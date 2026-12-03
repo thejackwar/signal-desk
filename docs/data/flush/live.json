@@ -482,10 +482,24 @@
    "cvd_k": -55.2,
    "vwap": 290.42,
    "levels": "Half gap 290.84 (-0.2%), Prev low 290.80 (-0.2%), VWAP 290.42 (-0.3%)"
+  },
+  {
+   "s": "ORCL",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "11:18",
+   "entry": 106.94,
+   "stop": 108.3,
+   "flush_pct": 2.51,
+   "risk_pct": 1.26,
+   "vol_x": 0.8,
+   "cvd_k": 20.0,
+   "vwap": 106.0,
+   "levels": "Prev VAL 106.65 (-0.3%), Half gap 106.42 (-0.5%), VWAP 106.00 (-0.9%), Prev low 104.28 (-2.5%)"
   }
  ],
  "status": "watching",
- "updated": "11:15:06",
+ "updated": "11:18:06",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
