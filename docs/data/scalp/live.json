@@ -1,7 +1,7 @@
 {
  "date": "2026-12-03",
  "status": "watching",
- "updated": "11:35:00",
+ "updated": "11:40:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -4158,9 +4158,11 @@
    "rvol": 0.75,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null,
-   "taken": false
+   "result": "LOSS",
+   "usd": -50.0,
+   "taken": false,
+   "closed": "11:39",
+   "closed_at": 699
   },
   {
    "s": "AVGO",
