@@ -496,10 +496,24 @@
    "cvd_k": 20.0,
    "vwap": 106.0,
    "levels": "Prev VAL 106.65 (-0.3%), Half gap 106.42 (-0.5%), VWAP 106.00 (-0.9%), Prev low 104.28 (-2.5%)"
+  },
+  {
+   "s": "MRVL",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "11:19",
+   "entry": 162.88,
+   "stop": 165.84,
+   "flush_pct": 6.16,
+   "risk_pct": 1.79,
+   "vol_x": 1.1,
+   "cvd_k": 434.8,
+   "vwap": 161.68,
+   "levels": "VWAP 161.68 (-0.7%), Prev high 155.19 (-4.7%), Half gap 155.07 (-4.8%), Prev VAH 154.96 (-4.9%)"
   }
  ],
  "status": "watching",
- "updated": "11:18:06",
+ "updated": "11:19:06",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
