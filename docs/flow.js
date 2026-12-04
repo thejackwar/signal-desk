@@ -131,10 +131,16 @@ function draw(force) {
   dailyLines(st, s);
   askOvl();
   const minBig = prefs.big, first = s.ts[0] ?? 0;
+  // big orders: small dots (the arrows are kept for the reversal signals)
   const mk = st.big.filter(x => x[1] * x[2] >= minBig && x[0] >= first).slice(-80).map(([t, p, q, side]) => ({
-    time: Math.floor(t / 60) * 60, position: side > 0 ? "belowBar" : "aboveBar", color: side > 0 ? "#34D399" : "#FB7185",
-    shape: side > 0 ? "arrowUp" : "arrowDown", size: clamp(Math.log10(p * q / minBig) + 0.6, 0.6, 2.2) }));
+    time: Math.floor(t / 60) * 60, position: side > 0 ? "belowBar" : "aboveBar", color: side > 0 ? "rgba(52,211,153,.8)" : "rgba(251,113,133,.8)",
+    shape: "circle", size: clamp(Math.log10(p * q / minBig) * 0.6 + 0.4, 0.4, 1.4) }));
+  st.sigs = exhaustSignals(st, s);
+  for (const g of st.sigs) mk.push(g.side < 0
+    ? { time: g.time, position: "aboveBar", color: "#ef4444", shape: "arrowDown", size: 2.2, text: "SELL" }
+    : { time: g.time, position: "belowBar", color: "#F5B544", shape: "arrowUp", size: 2, text: "bottom?" });
   mk.sort((a, b) => a.time - b.time);
+  sigBox(st, s);
   C.candle.setMarkers(mk);
   if (st.fit) { st.fit = false; const n = s.candles.length; C.p.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 150), to: n + 6 }); }
   labels();
@@ -265,6 +271,69 @@ function frvpClick(p) {
   S.frvp.push({ a, b: b >= drawn.ts.at(-1) ? null : b });
   store.set(frvpKey(S), S.frvp);
   frvpPick = null; frvpButton(); askOvl();
+}
+
+// ------------------------------------------------------------------ reversal signals (first two hours, stocks)
+// The exhaustion reversal from engine/ai_scalp.py ("exhaust", 4 Dec 2026), same numbers: in the last 20 minutes price ran
+// 2.5%+ to an extreme set in the last 3 minutes, the close at that extreme was 1+ standard deviation from VWAP, CVD drove
+// the run, and now a minute turns: SELL = closes under the previous close, in the lower half of its range, on net selling
+// (after a rally); the mirror after a drop is only a "bottom?" watch mark - buying flushes was a coin flip in the
+// backtest (49%), so confirm it on the DOM (bids holding, selling absorbed) before buying.
+// Backtest, 32 AI stocks, May-Nov 2026: SELL right 54% after 30 min (53% / 56% in the two halves), +0.23% after 60 min.
+// 09:35-11:29 New York candles, closed minutes only, at most 2 per side a day, 15+ minutes apart (as the backtest).
+const EX = { look: 20, move: 0.025, z: 1.0, gap: 15, max: 2 };
+function exhaustSignals(st, s) {
+  if (st.kind !== "stock" || st.loading || !s.cvd.length) return [];
+  const day = Math.floor(s.ts.at(-1) / 86400) * 86400, open = day + 9.5 * 3600;
+  if (st.sessStart !== open) return [];
+  const i0 = s.ts.findIndex(t => t >= open);
+  const cs = s.candles.slice(i0), n = Math.min(cs.length, s.vwap.length, s.cvd.length);
+  const nowMin = Math.floor((Date.now() / 1000 + st.off) / 60) * 60;
+  const H = cs.map(c => c.high), L = cs.map(c => c.low), C = cs.map(c => c.close);
+  const W = s.vwap.map(v => v.value), SD = s.vwap.map(v => v.sd), CV = s.cvd.map(c => c.cvd), D = s.cvd.map(c => c.close - c.open);
+  const vol = cs.map(c => st.bars.get(c.time)?.v || 0);
+  const out = [], cnt = { 1: 0, "-1": 0 }, last = {};
+  for (let i = 10; i < n; i++) {
+    const t = cs[i].time, m = (t - day) / 60;
+    if (m < 575 || m > 689) continue;
+    if (t >= nowMin && !st.closed) continue;                  // the minute still forming
+    const w0 = Math.max(0, i - EX.look);
+    for (const side of [1, -1]) {
+      let ke = w0;
+      for (let k = w0; k <= i; k++) if (side > 0 ? L[k] < L[ke] : H[k] > H[ke]) ke = k;
+      if (i - ke > 2) continue;
+      let ks = w0;
+      for (let k = w0; k <= ke; k++) if (side > 0 ? H[k] > H[ks] : L[k] < L[ks]) ks = k;
+      const move = side > 0 ? H[ks] / L[ke] - 1 : H[ke] / L[ks] - 1;
+      if (move < EX.move) continue;
+      const z = SD[ke] > 0 ? (C[ke] - W[ke]) / SD[ke] : 0;
+      if (-side * z < EX.z) continue;
+      let vr = 0; for (let k = ks; k <= ke; k++) vr += vol[k];
+      if (!(-side * (CV[ke] - CV[ks]) / (vr || 1) > 0)) continue;
+      const rng = H[i] - L[i], pos = rng > 0 ? (C[i] - L[i]) / rng : 0.5;
+      const ok = side > 0 ? C[i] > C[i - 1] && pos >= 0.5 && D[i] > 0 : C[i] < C[i - 1] && pos <= 0.5 && D[i] < 0;
+      if (!ok || cnt[side] >= EX.max || (last[side] != null && t - last[side] < EX.gap * 60)) continue;
+      cnt[side]++; last[side] = t;
+      out.push({ time: t, side, price: C[i], move: move * 100, z: -side * z, i });
+    }
+  }
+  return out;
+}
+function sigBox(st, s) {
+  const el = $("sigs"); if (!el) return;
+  if (st.kind !== "stock") { el.innerHTML = '<div class="empty">Reversal signals are for stocks (first two hours).</div>'; return; }
+  if (st.loading) { el.innerHTML = '<div class="empty">Waiting for the day\'s order flow…</div>'; return; }
+  const cl = new Map(s.candles.map(c => [c.time, c.close])), lastPx = s.candles.at(-1)?.close;
+  const rows = [...(st.sigs || [])].reverse().map(g => {
+    const f30 = cl.get(g.time + 1800), now = lastPx != null ? g.side * (lastPx / g.price - 1) * 100 : null;
+    const r30 = f30 != null ? g.side * (f30 / g.price - 1) * 100 : null;
+    const pc = x => x == null ? "–" : `<span class="${x >= 0 ? "pos" : "neg"}">${x >= 0 ? "+" : ""}${x.toFixed(2)}%</span>`;
+    return `<div class="sg ${g.side < 0 ? "sell" : "watch"}"><b>${g.side < 0 ? "SELL" : "BOTTOM?"}</b><span>${hms(g.time).slice(0, 5)}</span>
+      <span>${fmtN(g.price, pxD(g.price))}</span><span title="run ${g.move.toFixed(1)}%, ${g.z.toFixed(1)}σ from VWAP">30m ${pc(r30)}</span><span>now ${pc(now)}</span></div>`;
+  }).join("");
+  el.innerHTML = (rows || '<div class="empty">No reversal signal yet today (09:35-11:30 New York).</div>') +
+    `<div class="note" style="margin-top:8px"><b style="color:#ef4444">SELL</b>: a fast 2.5%+ rally, 1σ+ above VWAP, driven by CVD, then a candle turning down on selling. Backtest (32 AI stocks, May-Nov): price lower 30 min later 54% of the time, +0.23% after an hour on average - a tilt, not a sure thing.
+      <b style="color:#F5B544">BOTTOM?</b>: the mirror after a flush. Buying it blind was a coin flip in the backtest, so only buy if the DOM confirms (bids holding, selling absorbed). % = move in the signal's direction.</div>`;
 }
 
 // ------------------------------------------------------------------ the live read
