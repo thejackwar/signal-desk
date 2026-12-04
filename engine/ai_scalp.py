@@ -910,6 +910,111 @@ def build_report(trades, days, split, title):
         "\n".join(L) + "\n"
 
 
+
+# ===================================================================== direction-only signals (4 Dec 2026)
+# Giacomo wants buy/sell arrows on the Live Flow chart that only say "price goes up / down from here" (no stop, no target).
+# So every signal is also judged on direction alone: the price N minutes later vs the entry (FWD). Two extra candidates
+# come from the Live Flow page's live read (docs/flow.js readFlow), so the page can show exactly what is tested here:
+#   absorb  price 0.3%+ off its 10-minute low while CVD is at or under its level at that low (selling absorbed) -> BUY;
+#           mirror at the high -> SELL. Fires when the state starts, at most once per 10 minutes per side.
+#   flow    CVD drives price (1-minute price change vs delta correlation >= 0.2 over 15 minutes) and both rose over the
+#           last 10 minutes -> BUY (both fell -> SELL). Same onset / 10-minute rule.
+FWD = [5, 15, 30, 60]
+DIR_COOL = 10
+
+
+def _corr(xs, ys):
+    n = len(xs)
+    if n < 5:
+        return None
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxy = sum((a - mx) * (b - my) for a, b in zip(xs, ys))
+    sxx = sum((a - mx) ** 2 for a in xs)
+    syy = sum((b - my) ** 2 for b in ys)
+    return sxy / (sxx * syy) ** 0.5 if sxx > 0 and syy > 0 else None
+
+
+def dir_states(bb, delta):
+    """Per bar (index), the live read's states: {"absorb": +1/-1/0, "flow": +1/-1/0}. Needs CVD."""
+    vwap, cvd = series(bb, delta)
+    C, H, L = [b[4] for b in bb], [b[2] for b in bb], [b[3] for b in bb]
+    D = [cvd[0]] + [cvd[k] - cvd[k - 1] for k in range(1, len(cvd))]
+    out = []
+    for i in range(len(bb)):
+        st = {"absorb": 0, "flow": 0}
+        if i >= 11:
+            w0 = i - 10
+            jl = min(range(w0, i), key=lambda k: L[k])
+            jh = max(range(w0, i), key=lambda k: H[k])
+            if (C[i] / L[jl] - 1) * 100 >= 0.3 and cvd[i] <= cvd[jl]:
+                st["absorb"] = 1
+            elif (1 - C[i] / H[jh]) * 100 >= 0.3 and cvd[i] >= cvd[jh]:
+                st["absorb"] = -1
+            k0 = max(1, i - 14)
+            r = _corr([C[k] - C[k - 1] for k in range(k0, i + 1)], D[k0:i + 1])
+            dp, dc = C[i] - C[i - 10], cvd[i] - cvd[i - 10]
+            if r is not None and r >= 0.2 and dp > 0 and dc > 0:
+                st["flow"] = 1
+            elif r is not None and r >= 0.2 and dp < 0 and dc < 0:
+                st["flow"] = -1
+        out.append(st)
+    return out
+
+
+def dir_signals(bb, delta, first=FIRST, last=LAST):
+    """The onsets of the live read's states as signals: [{setup, side, at, entry}] (entry = that minute's close)."""
+    if delta is None or len(bb) < 12 or bb[0][0] != 570:
+        return []
+    sts = dir_states(bb, delta)
+    out, lastat = [], {}
+    for i in range(1, len(bb)):
+        m = bb[i][0]
+        if not first <= m <= last:
+            continue
+        for kind in ("absorb", "flow"):
+            sd = sts[i][kind]
+            if not sd or sts[i - 1][kind] == sd:
+                continue
+            key = (kind, sd)
+            if key in lastat and m - lastat[key] < DIR_COOL:
+                continue
+            lastat[key] = m
+            out.append({"setup": kind, "side": sd, "at": m + 1, "entry": bb[i][4]})
+    return out
+
+
+def fwd_moves(sig, bb):
+    """Side-adjusted % move from the entry to the close N minutes later, for N in FWD (None past the data)."""
+    cl = {b[0]: b[4] for b in bb}
+    e, sd, m0 = sig["entry"], sig["side"], sig["at"] - 1
+    return {str(n): (round(sd * (cl[m0 + n] / e - 1) * 100, 4) if (m0 + n) in cl else None) for n in FWD}
+
+
+def dir_report(rows, split):
+    """Markdown + json: for each signal and side, how often price went the signal's way after 5 / 15 / 30 / 60 minutes."""
+    L, js = ["", "## Direction only: does price go the signal's way? (4 Dec 2026)", "",
+             "Right % = share of signals where the close N minutes later is past the entry in the signal's direction "
+             "(buy: higher, sell: lower); avg = the average move in the signal's direction, %. A coin flip is 50%. "
+             "Worth showing on the chart only if right % is above 50 in BOTH the first part and the unseen months.", "",
+             "| Signal | Side | Count | " + " | ".join(f"{n} min right % / avg %" for n in FWD) +
+             " | 15 min right %: first part / unseen | 30 min: first / unseen |", "|---|---|---|" + "---|" * len(FWD) + "---|---|"], {}
+    names = sorted({r["setup"] for r in rows})
+    for nm in names:
+        for sd, sv in (("buy", 1), ("sell", -1)):
+            rs = [r for r in rows if r["setup"] == nm and r["side"] == sv]
+            if len(rs) < 20:
+                continue
+            def st(sub, n):
+                v = [r["fwd"][str(n)] for r in sub if r["fwd"].get(str(n)) is not None]
+                return (round(100 * sum(x > 0 for x in v) / len(v), 1), round(sum(v) / len(v), 3), len(v)) if v else (None, None, 0)
+            cells = [st(rs, n) for n in FWD]
+            a15, b15 = st([r for r in rs if r["d"] < split], 15), st([r for r in rs if r["d"] >= split], 15)
+            a30, b30 = st([r for r in rs if r["d"] < split], 30), st([r for r in rs if r["d"] >= split], 30)
+            js[f"{nm}|{sd}"] = {"n": len(rs), "fwd": {str(n): c for n, c in zip(FWD, cells)}, "is15": a15, "oos15": b15, "is30": a30, "oos30": b30}
+            L.append(f"| {nm} | {sd} | {len(rs)} | " + " | ".join(f"{c[0]} / {c[1]}" if c[2] else "-" for c in cells) +
+                     f" | {a15[0]} / {b15[0]} | {a30[0]} / {b30[0]} |")
+    return js, "\n".join(L) + "\n"
+
 # ===================================================================== main
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -928,6 +1033,7 @@ def main() -> None:
     print(f"AI basket {len(BASKET)} stocks, window {win}..{days[-1]}, {len(cache)} stock-days of CVD cached",
           flush=True)
     trades, hist5, prev_close = [], defaultdict(lambda: deque(maxlen=20)), {}
+    dirs = []                                                 # direction-only signals (dir_signals)
     prev_bars, today_bars = {}, {}
     daystats: dict[str, dict] = defaultdict(dict)             # {sym: {day: [range %, $ volume (M), first-5-min rvol]}}
     cov = [0, 0]
@@ -1010,8 +1116,12 @@ def main() -> None:
                         r = simulate(sig, bb, tp, hd)
                         if r:
                             row["res"][f"{tp}|{hd}"] = r
+                row["fwd"] = fwd_moves(sig, bb)
                 if row["res"]:
                     trades.append(row)
+            for sig in dir_signals(bb, cv):
+                dirs.append({"s": s, "d": d, "setup": sig["setup"], "side": sig["side"], "at": sig["at"],
+                             "entry": round(sig["entry"], 4), "top3": s in top3, "fwd": fwd_moves(sig, bb)})
         print(f"  {d}: +{len(trades) - n0} signals, {len(trades)} total ({time.time() - t0:.0f}s)", flush=True)
     live_days = sorted({t["d"] for t in trades}) or [win]
     all_days = sorted({t["d"] for t in trades}) or [d for d in days if d >= win]
@@ -1019,11 +1129,15 @@ def main() -> None:
     js, md = build_report(trades, all_days, split, "demo, synthetic data" if a.demo else
                           f"{all_days[0]} to {all_days[-1]}")
     js["coverage"] = {"with_cvd": cov[0], "without_cvd": cov[1], "trade_days": len(live_days)}
+    djs, dmd = dir_report([{**t, "setup": t["setup"]} for t in trades] + dirs, split)
+    js["direction"] = djs
+    md += dmd
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "backtest.json").write_text(json.dumps(js, separators=(",", ":")))
     (out_dir / "report.md").write_text(md)
     (out_dir / "daystats.json.gz").write_bytes(gzip.compress(json.dumps(daystats, separators=(",", ":")).encode()))
     (out_dir / "trades.json.gz").write_bytes(gzip.compress(json.dumps(trades, separators=(",", ":")).encode()))
+    (out_dir / "dirs.json.gz").write_bytes(gzip.compress(json.dumps(dirs, separators=(",", ":")).encode()))
     print(md)
     print(f"CVD on {cov[0]} of {sum(cov)} stock-days. Wrote {out_dir} in {time.time() - t0:.0f}s", flush=True)
 
