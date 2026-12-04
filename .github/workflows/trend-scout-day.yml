@@ -1,0 +1,41 @@
+name: Trend scout replay (one stock, one day)
+
+# engine/trend_scout_day.py - scores one morning minute by minute with the trend scout model, as it would have run live.
+# Pick the stock and day in research/trend_scout/score_request.json. Commits research/trend_scout/day_*.
+on:
+  push:
+    branches: [trend-scout]
+    paths: [engine/trend_scout_day.py, research/trend_scout/score_request.json, .github/workflows/trend-scout-day.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trend-scout-day
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q numpy
+      - name: Replay
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "1000"
+        run: python -u engine/trend_scout_day.py
+      - name: Publish (research folder only)
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          git add research/trend_scout
+          git diff --cached --quiet && exit 0
+          git commit -m "Trend scout replay $(date -u +%F\ %H:%M)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
