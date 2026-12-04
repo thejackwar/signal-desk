@@ -62,6 +62,7 @@ button.go { background: var(--accent); color: #080B12; border-color: var(--accen
 #cPrice > div { position: relative; z-index: 1; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--hair-2); }
 .tools button { height: 30px; font-size: 12px; padding: 0 10px; border-radius: 8px; color: var(--muted); }
+.tools button[hidden] { display: none; }
 .tools button.on { background: color-mix(in srgb, var(--accent) 22%, var(--card)); border-color: var(--accent); color: var(--fg); }
 .tools .seg { display: inline-flex; } .tools .seg button:first-child { border-radius: 8px 0 0 8px; } .tools .seg button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
 .tools .hint { font-size: 12px; color: var(--accent2); } #cCvd { height: 170px; border-top: 1px solid var(--hair-2); }
@@ -162,6 +163,7 @@ table.dom td.add { animation: fadd .7s; } table.dom td.pull { animation: fpull .
           <button type="button" id="bLines" title="Previous day's high, low, open, close and half gap; today's open, high, low; pre-market high/low">Daily lines</button>
           <button type="button" id="bFrvp" title="Fixed range volume profile: tap the first and last candle of the range">▥ Fixed range VP</button>
           <button type="button" id="bFrvpClr" title="Remove the last fixed range profile">Undo VP</button>
+          <button type="button" id="bLive" class="on" title="Jump back to the latest candle" hidden>Live ▸</button>
           <span class="hint" id="hint"></span>
         </div>
         <div class="plab" style="top:52px" id="labP"></div>
@@ -211,6 +213,6 @@ table.dom td.add { animation: fadd .7s; } table.dom td.pull { animation: fpull .
     </div>
   </div>
 </div>
-<script type="module" src="flow.js?v=3"></script>
+<script type="module" src="flow.js?v=4"></script>
 </body>
 </html>

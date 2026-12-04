@@ -73,7 +73,7 @@ function makeCharts() {
   C.p.subscribeCrosshairMove(p => { labels(p?.time); if (frvpPick) { frvpPick.hover = p?.time ?? null; askOvl(); } });
   // the canvas behind the candles: band shading and the fixed-range volume profiles
   C.cv = document.createElement("canvas"); C.cv.className = "ovl"; $("cPrice").prepend(C.cv);
-  C.p.timeScale().subscribeVisibleLogicalRangeChange(askOvl);
+  C.p.timeScale().subscribeVisibleLogicalRangeChange(() => { askOvl(); liveBtn(); });
   for (const ev of ["wheel", "pointermove", "pointerup", "touchmove", "dblclick"]) $("cPrice").addEventListener(ev, askOvl, { passive: true });
   new ResizeObserver(askOvl).observe($("cPrice"));
   C.p.subscribeClick(frvpClick);
@@ -114,6 +114,9 @@ function series(st) {
       const o = cum; cum += d;
       cvd.push({ time: t, open: o, high: Math.max(o, cum), low: Math.min(o, cum), close: cum, cvd: cum });
       delta.push({ time: t, value: d, color: d >= 0 ? "rgba(52,211,153,.6)" : "rgba(251,113,133,.6)" });
+    } else {
+      // blank slots before the session: the CVD pane keeps one slot per candle, so both panes scroll together
+      cvd.push({ time: t }); delta.push({ time: t });
     }
   }
   return { ts, candles, vwap, vol, cvd, delta, up, dn };
@@ -124,6 +127,8 @@ function draw(force) {
   const now = performance.now();
   if (!force && now - drawT < 400) { if (!drawQ) drawQ = setTimeout(() => { drawQ = 0; draw(true); }, 420); return; }
   drawT = now;
+  const prevN = drawn?.candles.length || 0, view = C.p.timeScale().getVisibleLogicalRange();
+  const following = !view || prevN === 0 || view.to >= prevN - 1.5;   // was the latest candle on screen?
   const s = drawn = series(st);
   C.candle.setData(s.candles); C.vwap.setData(s.vwap.map(({ time, value, color }) => ({ time, value, color })));
   C.vol.setData(s.vol); C.cvd.setData(s.cvd); C.delta.setData(s.delta);
@@ -142,9 +147,21 @@ function draw(force) {
   mk.sort((a, b) => a.time - b.time);
   sigBox(st, s);
   C.candle.setMarkers(mk);
-  if (st.fit) { st.fit = false; const n = s.candles.length; C.p.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 150), to: n + 6 }); }
+  const n = s.candles.length;
+  if (st.fit) { st.fit = false; C.p.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 150), to: n + 6 }); }
+  else if (view && n) {
+    // locked to the live edge: same zoom, moved along with each new candle; scrolled back: stay where you were
+    const shift = following ? n - prevN : 0;
+    C.p.timeScale().setVisibleLogicalRange({ from: view.from + shift, to: view.to + shift });
+  }
+  liveBtn();
   labels();
   analyse();
+}
+function liveBtn() {
+  const b = $("bLive"); if (!b) return;
+  const r = C.p.timeScale().getVisibleLogicalRange(), n = drawn?.candles.length || 0;
+  b.hidden = !r || !n || r.to >= n - 1.5;
 }
 function labels(t) {
   const s = drawn; if (!s || !s.candles.length) { $("labP").textContent = ""; $("labC").textContent = ""; return; }
@@ -788,6 +805,11 @@ function init() {
   $("bBands").addEventListener("click", () => { prefs.bands = !prefs.bands; store.set("bands", prefs.bands); syncTools(); draw(true); });
   $("bLines").addEventListener("click", () => { prefs.dlines = !prefs.dlines; store.set("dlines", prefs.dlines); syncTools(); draw(true); });
   $("bFrvp").addEventListener("click", () => { frvpPick = frvpPick ? null : { a: null, hover: null }; frvpButton(); askOvl(); });
+  $("bLive").addEventListener("click", () => {
+    const r = C.p.timeScale().getVisibleLogicalRange(), n = drawn?.candles.length || 0; if (!n) return;
+    const w = r ? Math.max(30, r.to - r.from) : 150;
+    C.p.timeScale().setVisibleLogicalRange({ from: n - 1 + 6 - w, to: n - 1 + 6 }); liveBtn();
+  });
   $("bFrvpClr").addEventListener("click", () => { if (!S) return; if (S.frvp.length) S.frvp.pop(); store.set(frvpKey(S), S.frvp); askOvl(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && frvpPick) { frvpPick = null; frvpButton(); askOvl(); } });
   const start = decodeURIComponent(location.hash.slice(1)) || store.get("last", "NVDA");
