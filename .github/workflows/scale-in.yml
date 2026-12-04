@@ -12,6 +12,9 @@ on:
       sessions:
         description: "How many recent sessions (15 = about 3 weeks)"
         default: "15"
+      diag:
+        description: "Explain one morning: STOCK,DATE,FROM,TO (e.g. SNDK,2026-12-04,10:40,11:05)"
+        default: "SNDK,2026-12-04,10:40,11:05"
 
 permissions:
   contents: write
@@ -37,6 +40,7 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           ALPACA_RPM: "3000"
           SESSIONS: ${{ github.event.inputs.sessions || '15' }}
+          DIAG: ${{ github.event.inputs.diag || 'SNDK,2026-12-04,10:40,11:05' }}
         run: python -u engine/scale_in.py
       - name: Publish (research folder + CVD cache)
         if: always()

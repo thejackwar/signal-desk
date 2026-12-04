@@ -102,43 +102,47 @@ def prep(bb, delta):
 
 
 # ===================================================================== E1: the bottom
-def is_bottom(x, i, p) -> tuple[int, float] | None:
-    """Long form. Returns (bottom index, stop) if candle i is an E1 signal for version p."""
+def is_bottom(x, i, p, why: list | None = None) -> tuple[int, float] | None:
+    """Long form. Returns (bottom index, stop) if candle i is an E1 signal for version p. why: the failed rule."""
+    def no(r):
+        if why is not None:
+            why.append(r)
+        return None
     M, O, H, L, C, vwap, cvd, D = x
     if i < max(10, p["pre"] + 1):
-        return None
+        return no("too early")
     ref = abs(C[i])
     b = min(range(i - 4, i + 1), key=lambda k: L[k])            # the bottom: lowest low of the last 5 candles
     if p.get("lowest") and L[b] > min(L[max(0, i - p["lowest"] + 1):i + 1]):
-        return None
+        return no("not the lowest low")
     lo = max(0, b - p["look"])
     hk = max(range(lo, b + 1), key=lambda k: H[k])               # the high the pullback came from
     if (H[hk] - L[b]) / ref < p["pb"]:
-        return None
+        return no(f"pullback {(H[hk] - L[b]) / ref * 100:.2f}% < {p['pb'] * 100:.1f}%")
     if p.get("cvd_fell") and not cvd[b] < cvd[hk]:
-        return None
+        return no("CVD did not fall into the low")
     if sum(D[i - p["pre"]:i]) >= 0:                              # net selling into it
-        return None
+        return no("no net selling before")
     if not (D[i] > 0 and C[i] > O[i]):                           # the turn: green candle, green CVD candle
-        return None
+        return no("no green candle + green CVD")
     if p["strict_turn"] and not C[i] > H[i - 1]:
-        return None
+        return no("close not above previous high")
     if p["vwap"]:
         if p.get("both_sides"):
             if abs(L[b] - vwap[b]) / ref > p["near"]:
-                return None
+                return no(f"low {(L[b] - vwap[b]) / ref * 100:+.2f}% from VWAP")
         elif (L[b] - vwap[b]) / ref > p["near"]:                  # the low came down to VWAP
-            return None
+            return no(f"low {(L[b] - vwap[b]) / ref * 100:+.2f}% above VWAP")
         if p.get("back") is not None and (vwap[i] - C[i]) / ref > p["back"]:
-            return None
+            return no(f"close {(C[i] - vwap[i]) / ref * 100:+.2f}% from VWAP")
         if p.get("above") is not None and sum(C[k] > vwap[k] for k in range(i + 1)) / (i + 1) < p["above"]:
-            return None
+            return no(f"only {100 * sum(C[k] > vwap[k] for k in range(i + 1)) / (i + 1):.0f}% of closes above VWAP")
         if p.get("slope") and not (i >= 15 and vwap[i] > vwap[i - 15]):
-            return None
+            return no("VWAP not rising")
     stop = L[b] - STOP_PAD * ref
     risk = (C[i] - stop) / ref
     if not MIN_RISK <= risk <= MAX_RISK:
-        return None
+        return no(f"risk {risk * 100:.2f}% outside 0.1-1.5%")
     return b, stop
 
 
@@ -322,6 +326,23 @@ def build_report(trades, days):
         a3 = f"{sum(g[3]) / len(g[3]):+.2f}" if g[3] else "-"
         a1 = f"{sum(g[1]) / len(g[1]):+.2f}" if g[1] else "-"
         L_.append(f"| {vk} {p['name']} | {f(1)} | {f(2)} | {f(3)} | {a3} | {a1} |")
+    # what each entry earned on its own ($ per $1,000 put in, scale-in, let it run)
+    L_ += ["", "## What each entry earned on its own (scale-in, let it run; $ per $1,000 in that entry)", "",
+           "| Version | E1 bottom: n / $ per $1k | E2 confirmation: n / $ per $1k | E3 after the dip: n / $ per $1k |",
+           "|---|---|---|---|"]
+    legs = {}
+    for vk, p in VERSIONS.items():
+        g = defaultdict(list)
+        for t in trades:
+            if t["v"] != vk:
+                continue
+            r = t["res"]["scale_trail"]
+            sd = 1 if t["side"] == "LONG" else -1
+            for j, (p_, u, _) in enumerate(r["fills"]):
+                g[j].append(sd * (r["exit"] - p_) / p_ * 1000)
+        legs[vk] = {f"E{j + 1}": [len(v), round(sum(v) / len(v), 2)] for j, v in sorted(g.items()) if v}
+        L_.append(f"| {vk} {p['name']} | " + " | ".join(
+            f"{len(g[j])} / {sum(g[j]) / len(g[j]):+.2f}" if g[j] else "-" for j in range(3)) + " |")
     # per stock and his reference trade
     L_ += ["", "## Per stock (v2 medium, scale-in, let it run, both sides)", "",
            "| Stock | Trades | Win % | Total $ |", "|---|---|---|---|"]
@@ -347,7 +368,7 @@ def build_report(trades, days):
     L_ += ["", "Avg fills = how many of the 3 entries filled on average; Avg $ in = average dollars put in. Profit "
            "factor = money won / money lost. A gap through the stop fills at the open, so a few losses are bigger "
            "than the stop. Every trade, with its fills, in trades.json."]
-    return {"sessions": [days[0], days[-1]], "n_sessions": len(days), "cells": res, "account": acct,
+    return {"sessions": [days[0], days[-1]], "n_sessions": len(days), "cells": res, "account": acct, "legs": legs,
             "versions": {k: v["name"] for k, v in VERSIONS.items()}}, "\n".join(L_) + "\n"
 
 
@@ -404,6 +425,24 @@ def main() -> None:
         days = days[-SESSIONS:]
         bars, cache = load_data(days)
         out = OUT
+    diag = os.environ.get("DIAG", "")            # e.g. SNDK,2026-12-04,10:44,10:56: why each version did / didn't fire
+    if diag:
+        ds, dd, a_, b_ = diag.split(",")
+        bb = bars[dd].get(ds, [])
+        dl = {int(m): v for m, v in (cache.get(f"{ds}|{dd}") or {}).items()}
+        x = prep(bb, dl)
+        lines = [f"## Why each version did or didn't fire: {ds} {dd} {a_}-{b_} (LONG)", "",
+                 "| Candle | Close | VWAP | CVD delta | " + " | ".join(VERSIONS) + " |", "|---|---|---|---|" + "---|" * len(VERSIONS)]
+        for i, m in enumerate(x[0]):
+            if not (int(a_[:2]) * 60 + int(a_[3:])) <= m <= (int(b_[:2]) * 60 + int(b_[3:])):
+                continue
+            cells = []
+            for vk, p in VERSIONS.items():
+                w: list = []
+                cells.append("FIRES" if is_bottom(x, i, p, w) else w[0])
+            lines.append(f"| {m // 60:02d}:{m % 60:02d} | {x[4][i]:.2f} | {x[5][i]:.2f} | {x[7][i]:+,.0f} | " + " | ".join(cells) + " |")
+        diag_md = "\n".join(lines) + "\n"
+        print(diag_md, flush=True)
     trades = []
     for d in days:
         for s in BASKET:
@@ -413,7 +452,7 @@ def main() -> None:
     js, md = build_report(trades, days)
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(json.dumps(js, indent=1))
-    (out / "report.md").write_text(md)
+    (out / "report.md").write_text(md + ("\n" + diag_md if diag else ""))
     (out / "trades.json").write_text(json.dumps(trades, separators=(",", ":")))
     print(md)
 
