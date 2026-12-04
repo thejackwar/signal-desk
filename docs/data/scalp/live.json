@@ -1,7 +1,7 @@
 {
  "date": "2026-12-04",
  "status": "watching",
- "updated": "11:20:00",
+ "updated": "11:23:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3366,8 +3366,10 @@
    "rvol": 0.45,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:22",
+   "closed_at": 682
   },
   {
    "s": "AMZN",
@@ -3420,8 +3422,10 @@
    "rvol": 0.75,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:22",
+   "closed_at": 682
   },
   {
    "s": "MSFT",
@@ -3901,8 +3905,10 @@
    "rvol": 0.8,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:22",
+   "closed_at": 682
   },
   {
    "s": "PLTR",
@@ -4346,8 +4352,10 @@
    "rvol": 0.8,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:22",
+   "closed_at": 682
   },
   {
    "s": "AMD",
@@ -4373,6 +4381,33 @@
    "rvol": 0.72,
    "top3": false,
    "detected": 0.39,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "MSFT",
+   "tier": "B",
+   "setup": "cvdbase",
+   "side": "LONG",
+   "time": "11:23",
+   "at": 683,
+   "entry": 453.33,
+   "target": 455.6,
+   "stop": 448.8,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.137,
+   "vw30": -0.169,
+   "structure_stop": 452.04,
+   "vwap_pct": -0.185,
+   "level": null,
+   "rvol": 1.14,
+   "top3": true,
+   "detected": 0.4,
    "result": "open",
    "usd": null
   }
