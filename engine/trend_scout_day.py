@@ -76,6 +76,13 @@ def one(sym, d):
            "q": T.index_ctx(bars["QQQ"]), "s": T.index_ctx(bars["SMH"]), "top3": sym in top3}
     cl = {b[0]: b[4] for b in bb}
     end = max(m for m in cl if m <= T.WIN_END)
+    # the morning's candles with VWAP, its sigma and CVD, for a close look (minute, o, h, l, c, v, vwap, sd, cvd)
+    vw, sdv = T.vw_sd(bb)
+    cum, dump = 0.0, []
+    for b, w, sg in zip(bb, vw, sdv):
+        cum += cv.get(b[0], 0.0)
+        dump.append([b[0], b[1], b[2], b[3], b[4], int(b[5]), round(w, 4), round(sg, 4), round(cum)])
+    (OUT / f"bars_{sym}_{d}.json").write_text(json.dumps(dump))
     rows = []
     for i, m, f in T.features(bb, cv, ctx):
         for side, nm in ((1, "long"), (-1, "short")):
