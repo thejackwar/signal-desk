@@ -25,6 +25,7 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:22px 0 10px}
 .side{font-weight:700;font-size:15px;padding:2px 10px;border-radius:6px;color:#fff}
 .side.LONG{background:var(--up)}.side.SHORT{background:var(--dn)}.tag{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 8px;color:var(--soft)}
 .tag.A{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tag.warn{border-color:#e0a030;color:#e0a030}
 .sym{font-size:26px;font-weight:700}.sym a{color:inherit;text-decoration:none}
 .time{color:var(--soft)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px}
@@ -80,7 +81,7 @@ function card(x) {
   return `<div class="card ${esc(x.tier)} go" data-href="${esc(chartUrl(x))}" title="Open on the chart">
     <div class="top"><span class="side ${esc(x.side)}">${esc(x.side)}</span><span class="sym"><a href="${esc(chartUrl(x))}">${esc(x.s)}</a></span>
       <span class="time">${esc(x.time)} New York</span><span class="tag ${esc(x.tier)}">tier ${esc(x.tier)}</span><span class="tag">${esc(SETUP[x.setup] || x.setup)}</span>
-      ${x.best_time ? '<span class="tag A">★ best time</span>' : ""}${x.watch ? '<span class="tag">WATCH: your pattern, no tested edge</span>' : ""}${x.tier === "A" && x.taken === false ? '<span class="tag">both positions busy: not in the record</span>' : ""}
+      ${x.best_time ? '<span class="tag A">★ best time</span>' : ""}${x.watch ? '<span class="tag">WATCH: your pattern, no tested edge</span>' : ""}${x.ctx_skip ? `<span class="tag">CVD rule: skip (${esc(x.ctx_skip)})</span>` : ""}${x.absorbed ? '<span class="tag warn" title="Price moving against the trade while CVD goes with it: the flow is being absorbed (like SNDK, 3 Dec)">⚠ CVD absorbed</span>' : ""}${x.tier === "A" && x.taken === false ? '<span class="tag">both positions busy: not in the record</span>' : ""}
       ${x.detected != null ? `<span class="tag">sent ${esc(x.detected)}s after the close</span>` : ""}</div>
     <div class="grid">
       <div><div class="k">Entry</div><div class="v">${esc(x.entry)}</div></div>

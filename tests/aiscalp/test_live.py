@@ -32,11 +32,12 @@ for k in range(8):
     got = {(a["s"], a["setup"], 1 if a["side"] == "LONG" else -1, a["at"]) for a in sc.state["alerts"]}
     assert got == want, (d, sorted(got - want)[:3], sorted(want - got)[:3])
     assert all(a["tier"] == "A" for a in sc.state["alerts"] if a["setup"] == "pullback" and a["side"] == "SHORT"
-               and a["s"] in sc.top3)
+               and a["s"] in sc.top3 and not a["ctx_skip"])
     for a in sc.state["alerts"]:
         want_a = (a["setup"] == "pullback" and a["side"] == "SHORT" and a["s"] in sc.top3) or \
                  (a["setup"] == "levelbreak" and a["side"] == "LONG" and a["level"] == "VWAP") or \
                  (a["setup"] == "flushbase" and a["cvd_rel"] is not None and a["cvd_rel"] <= -0.02)
+        want_a = want_a and not a["ctx_skip"]          # CVD context rules (4 Dec 2026)
         assert (a["tier"] == "A") == want_a, a
     sc.track(960)
     taken = [x for x in sc.state["alerts"] if x["tier"] == "A" and x.get("taken")]
@@ -52,6 +53,19 @@ for k in range(8):
     total += len(got)
 assert total > 50, total
 print(f"live == backtest on 8 synthetic mornings ({total} alerts)")
+
+# ---- CVD context rules (4 Dec 2026)
+cs = L.ctx_skip
+assert cs({"setup": "levelbreak", "side": 1, "level": "VWAP", "vw30": -0.1}) == "VWAP not rising (30 min)"
+assert cs({"setup": "levelbreak", "side": 1, "level": "VWAP", "vw30": 0.2}) is None
+assert cs({"setup": "orb", "side": 1, "vw30": 0.0})
+assert cs({"setup": "orb", "side": -1, "flow_corr": 0.1}) == "CVD not moving price"
+assert cs({"setup": "levelbreak", "side": -1, "flow_corr": 0.5}) is None
+assert cs({"setup": "flushbase", "side": 1, "cvd_rel": -0.05, "cvd_sess": -0.01})
+assert cs({"setup": "flushbase", "side": 1, "cvd_rel": 0.05, "cvd_sess": -0.01}) is None   # tier-B flushbase: no rule
+assert cs({"setup": "pullback", "side": -1, "absorbed": True}) is None                       # absorbed only warns
+assert not L.tier_a({"setup": "levelbreak", "side": 1, "level": "VWAP", "vw30": -0.1}, False)
+print("CVD context rules: as backtested")
 
 # ---- 2) the stream book
 b = L.Book("2026-11-27")

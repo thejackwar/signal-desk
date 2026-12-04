@@ -192,8 +192,30 @@ def best_time(setup: str, at: int) -> bool:
     return None                                   # no time rule tested for the other setups
 
 
+def ctx_skip(sig: dict) -> str | None:
+    """CVD context rules (4 Dec 2026, research/ai_scalp/report.md "CVD context rules"): each one raised the average
+    trade in BOTH the first part and the unseen months. Returns why the signal fails its rule, or None.
+      VWAP breakout / ORB longs: VWAP must be rising over the last 30 minutes
+      level-break / ORB shorts: CVD must be moving price (price-delta correlation >= 0.2 over 15 minutes)
+      flush-and-base (tier-A version): the session CVD must be on the trade's side"""
+    st, side = sig["setup"], sig["side"]
+    if side > 0 and (st == "orb" or (st == "levelbreak" and sig.get("level") == "VWAP")):
+        if sig.get("vw30") is not None and sig["vw30"] <= 0:
+            return "VWAP not rising (30 min)"
+    if side < 0 and st in ("orb", "levelbreak"):
+        if sig.get("flow_corr") is not None and sig["flow_corr"] < 0.2:
+            return "CVD not moving price"
+    if st == "flushbase" and sig.get("cvd_rel") is not None and sig["cvd_rel"] <= -0.02:
+        if sig.get("cvd_sess") is not None and sig["cvd_sess"] <= 0:
+            return "session CVD against the trade"
+    return None
+
+
 def tier_a(sig: dict, top3: bool) -> bool:
-    """The backtest cells that made money in both halves (research/ai_scalp/report.md, 1 Dec 2026)."""
+    """The backtest cells that made money in both halves (research/ai_scalp/report.md, 1 Dec 2026), minus the
+    signals that fail their CVD context rule (4 Dec 2026)."""
+    if ctx_skip(sig):
+        return False
     return ((sig["setup"] == "pullback" and sig["side"] < 0 and top3)
             or (sig["setup"] == "levelbreak" and sig["side"] > 0 and sig.get("level") == "VWAP")
             # 2 Dec 2026: flush to a new extreme, a tight base, CVD kept pushing into it while price held (absorbed);
@@ -237,7 +259,12 @@ class Scanner:
                                "WATCH (page only, tagged in tier B): your chart patterns without a tested edge - flush and "
                                "base, flat base with CVD building, retest of the high/low; as rules they fire ~100 times a "
                                "day, so they are not pushed. "
-                               "Tier B = everything else (no edge in the backtest), on this page only."}
+                               "Tier B = everything else (no edge in the backtest), on this page only. "
+                               "Since 4 Dec, CVD rules (they lifted the average in both test periods): VWAP breakout and ORB "
+                               "longs need VWAP rising over 30 min; level-break and ORB shorts need CVD actually moving price; "
+                               "tier-A flush-and-base needs the session CVD on its side. Failing ones are marked 'CVD rule: skip' "
+                               "(and drop to tier B). 'CVD absorbed' = price moving against the trade while CVD goes with it "
+                               "(SNDK 3 Dec): a warning only, since in the backtest those trades still won."}
         self.pool = ThreadPoolExecutor(max_workers=16)
         self._pushing = threading.Lock()
         self._want_push = False
@@ -286,6 +313,8 @@ class Scanner:
                      "stop": round(e * (1 - side * STOP_PCT), 2),
                      "pos": POSITION, "best_time": best_time(sig["setup"], m + 1) if tier == "A" else None,
                      "watch": tier == "B" and sig["setup"] in WATCH_SETUPS, "cvd_rel": sig.get("cvd_rel"),
+                     "ctx_skip": ctx_skip(sig), "absorbed": bool(sig.get("absorbed")),
+                     "flow_corr": sig.get("flow_corr"), "vw30": sig.get("vw30"),
                      "structure_stop": round(sig["stop"], 2), "vwap_pct": sig["stretch"], "level": sig.get("level"),
                      "rvol": round(self.rvol[s], 2) if s in self.rvol else None, "top3": s in self.top3,
                      "detected": None, "result": "open", "usd": None}
@@ -324,12 +353,15 @@ class Scanner:
             if a["tier"] == "A" or PUSH_ALL or (a.get("watch") and WATCH_PUSH):
                 w, st_ = round(a["pos"] * WIN_PCT), round(a["pos"] * STOP_PCT)
                 head = ("BOTH POSITIONS BUSY - " if a["tier"] == "A" and not a.get("taken") else "") + \
-                       ("WATCH (no tested edge) - " if a.get("watch") else "") + ("* " if a.get("best_time") else "")
+                       ("WATCH (no tested edge) - " if a.get("watch") else "") + \
+                       ("ABSORBED? - " if a.get("absorbed") else "") + ("* " if a.get("best_time") else "")
                 notify(f"{head}{a['side']} {a['s']} {a['entry']}  ({a['time']} NY)",
                        f"{setup}{({'pullback': ' - TOP-3 SHORT (tested)', 'levelbreak': ' - VWAP BREAKOUT LONG (tested)', 'flushbase': ' - SELLERS ABSORBED (tested)' if a['side'] == 'LONG' else ' - BUYERS ABSORBED (tested)'}.get(a['setup'], '')) if a['tier'] == 'A' else ' (no edge in the test: your call)'}"
                        f"{' - best time' if a.get('best_time') else ''}."
                        f" ${a['pos']:,.0f} position: win +${w} at {a['target']}, stop -${st_} at {a['stop']}. Structure stop {a['structure_stop']}."
-                       f" {a['vwap_pct']:+.2f}% from VWAP. Rel. volume {a['rvol']}x.",
+                       f" {a['vwap_pct']:+.2f}% from VWAP. Rel. volume {a['rvol']}x."
+                       + (" Warning: price is moving against the trade while CVD goes with it (flow being absorbed,"
+                          " like SNDK 3 Dec) - check the tape." if a.get("absorbed") else ""),
                        "chart_with_downwards_trend" if a["side"] == "SHORT" else "chart_with_upwards_trend",
                        a["tier"] == "A", quiet=a.get("watch", False))
             print(f"  {hm(m + 1)} {a['tier']} {a['side']} {a['s']} {a['setup']} at {a['entry']}"
