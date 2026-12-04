@@ -328,10 +328,66 @@
    "cvd_k": -9.6,
    "vwap": 311.2,
    "levels": "Half gap 321.40 (+3.2%), Prev low 324.78 (+4.3%), Prev VAL 325.92 (+4.7%), Prev POC 328.00 (+5.3%)"
+  },
+  {
+   "s": "AMZN",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "9:56",
+   "entry": 256.95,
+   "stop": 254.27,
+   "flush_pct": -0.77,
+   "risk_pct": 1.05,
+   "vol_x": 0.8,
+   "cvd_k": 38.3,
+   "vwap": 256.93,
+   "levels": "Half gap 257.50 (+0.2%), Prev VAL 258.05 (+0.4%), Prev POC 258.70 (+0.7%), Prev close 258.74 (+0.7%)"
+  },
+  {
+   "s": "PLTR",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "9:56",
+   "entry": 180.93,
+   "stop": 177.97,
+   "flush_pct": -0.98,
+   "risk_pct": 1.66,
+   "vol_x": 0.9,
+   "cvd_k": -40.6,
+   "vwap": 180.92,
+   "levels": "Prev close 181.68 (+0.4%), Prev VAL 182.43 (+0.8%), Prev POC 182.97 (+1.1%), Prev VAH 183.87 (+1.6%)"
+  },
+  {
+   "s": "CSCO",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "9:56",
+   "entry": 108.05,
+   "stop": 107.5,
+   "flush_pct": -0.67,
+   "risk_pct": 0.52,
+   "vol_x": 0.6,
+   "cvd_k": -16.3,
+   "vwap": 108.16,
+   "levels": "VWAP 108.16 (+0.1%), Prev VAL 108.50 (+0.4%), Half gap 108.65 (+0.6%), Prev POC 108.95 (+0.8%)"
+  },
+  {
+   "s": "JPM",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "9:56",
+   "entry": 320.62,
+   "stop": 318.92,
+   "flush_pct": -0.83,
+   "risk_pct": 0.53,
+   "vol_x": 0.7,
+   "cvd_k": -9.5,
+   "vwap": 320.81,
+   "levels": "VWAP 320.81 (+0.1%), Prev close 320.94 (+0.1%), Half gap 321.27 (+0.2%), Prev POC 321.76 (+0.4%)"
   }
  ],
  "status": "watching",
- "updated": "09:55:06",
+ "updated": "09:56:06",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
