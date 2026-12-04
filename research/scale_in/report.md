@@ -102,6 +102,16 @@
 | v4 strict swing bottom | 631 (52%) | 303 (25%) | 270 (22%) | +18.98 | -9.03 |
 | v5 loose swing bottom | 1463 (55%) | 680 (25%) | 537 (20%) | +26.35 | -7.77 |
 
+## What each entry earned on its own (scale-in, let it run; $ per $1,000 in that entry)
+
+| Version | E1 bottom: n / $ per $1k | E2 confirmation: n / $ per $1k | E3 after the dip: n / $ per $1k |
+|---|---|---|---|
+| v1 strict VWAP pullback | 286 / -1.15 | 138 / -1.32 | 69 / -0.58 |
+| v2 medium VWAP pullback | 953 / -0.46 | 441 / -0.83 | 197 / -0.28 |
+| v3 loose VWAP touch | 2205 / -0.22 | 1058 / -0.32 | 506 / +0.11 |
+| v4 strict swing bottom | 1204 / -0.38 | 573 / -0.12 | 270 / -0.04 |
+| v5 loose swing bottom | 2680 / -0.17 | 1217 / +0.06 | 537 / +0.41 |
+
 ## Per stock (v2 medium, scale-in, let it run, both sides)
 
 | Stock | Trades | Win % | Total $ |
@@ -161,3 +171,34 @@
 | v5 | SHORT | 10:45 | 101.06 | 101.97 | 101.06 / 2,500 / 10:45; 99.84 / 3,750 / 10:46 | 99.72 trail 10:53 | +37.81 |
 
 Avg fills = how many of the 3 entries filled on average; Avg $ in = average dollars put in. Profit factor = money won / money lost. A gap through the stop fills at the open, so a few losses are bigger than the stop. Every trade, with its fills, in trades.json.
+
+## Why each version did or didn't fire: SNDK 2026-12-04 10:40-11:05 (LONG)
+
+| Candle | Close | VWAP | CVD delta | v1 | v2 | v3 | v4 | v5 |
+|---|---|---|---|---|---|---|---|---|
+| 10:40 | 100.56 | 99.38 | +1,344 | only 65% of closes above VWAP | FIRES | no net selling before | not the lowest low | not the lowest low |
+| 10:41 | 101.33 | 99.40 | +86,105 | only 65% of closes above VWAP | risk 1.81% outside 0.1-1.5% | no net selling before | not the lowest low | not the lowest low |
+| 10:42 | 101.72 | 99.42 | -7,617 | no net selling before | no net selling before | no net selling before | not the lowest low | not the lowest low |
+| 10:43 | 101.31 | 99.45 | +41,107 | no net selling before | no net selling before | no green candle + green CVD | not the lowest low | not the lowest low |
+| 10:44 | 101.06 | 99.46 | -6,755 | no net selling before | no net selling before | no net selling before | not the lowest low | not the lowest low |
+| 10:45 | 99.84 | 99.47 | -79,535 | no net selling before | no net selling before | no green candle + green CVD | not the lowest low | not the lowest low |
+| 10:46 | 99.34 | 99.47 | -54,774 | no green candle + green CVD | no green candle + green CVD | no green candle + green CVD | not the lowest low | not the lowest low |
+| 10:47 | 99.34 | 99.47 | -26,386 | no green candle + green CVD | no green candle + green CVD | no green candle + green CVD | not the lowest low | no green candle + green CVD |
+| 10:48 | 99.32 | 99.47 | -67,130 | no green candle + green CVD | no green candle + green CVD | no green candle + green CVD | not the lowest low | no green candle + green CVD |
+| 10:49 | 99.19 | 99.47 | -21,000 | no green candle + green CVD | no green candle + green CVD | no green candle + green CVD | not the lowest low | no green candle + green CVD |
+| 10:50 | 99.32 | 99.47 | +25,361 | close not above previous high | FIRES | FIRES | not the lowest low | FIRES |
+| 10:51 | 99.38 | 99.47 | +20,259 | close not above previous high | FIRES | no net selling before | not the lowest low | no net selling before |
+| 10:52 | 99.72 | 99.47 | +48,043 | no net selling before | no net selling before | no net selling before | not the lowest low | no net selling before |
+| 10:53 | 99.91 | 99.47 | +3,814 | no net selling before | no net selling before | no net selling before | not the lowest low | no net selling before |
+| 10:54 | 100.30 | 99.47 | +54,463 | no net selling before | no net selling before | no net selling before | not the lowest low | no net selling before |
+| 10:55 | 100.36 | 99.48 | +24,792 | no net selling before | no net selling before | no net selling before | not the lowest low | not the lowest low |
+| 10:56 | 100.47 | 99.49 | +28,265 | no net selling before | no net selling before | no net selling before | not the lowest low | not the lowest low |
+| 10:57 | 100.97 | 99.50 | +60,369 | no net selling before | no net selling before | no net selling before | not the lowest low | not the lowest low |
+| 10:58 | 100.76 | 99.51 | +84,924 | no net selling before | no net selling before | no net selling before | not the lowest low | not the lowest low |
+| 10:59 | 100.22 | 99.51 | +19,551 | CVD did not fall into the low | CVD did not fall into the low | no net selling before | not the lowest low | not the lowest low |
+| 11:00 | 100.41 | 99.52 | -10,597 | CVD did not fall into the low | CVD did not fall into the low | no net selling before | not the lowest low | not the lowest low |
+| 11:01 | 100.45 | 99.52 | -7,399 | CVD did not fall into the low | CVD did not fall into the low | no green candle + green CVD | not the lowest low | not the lowest low |
+| 11:02 | 100.75 | 99.53 | +8,247 | CVD did not fall into the low | CVD did not fall into the low | FIRES | not the lowest low | not the lowest low |
+| 11:03 | 100.74 | 99.54 | +19,888 | CVD did not fall into the low | CVD did not fall into the low | no net selling before | not the lowest low | not the lowest low |
+| 11:04 | 100.90 | 99.54 | -2,204 | CVD did not fall into the low | CVD did not fall into the low | no net selling before | not the lowest low | not the lowest low |
+| 11:05 | 100.90 | 99.55 | +22,158 | CVD did not fall into the low | CVD did not fall into the low | low +0.77% from VWAP | not the lowest low | not the lowest low |
