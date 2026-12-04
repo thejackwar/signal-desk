@@ -1,7 +1,7 @@
 {
  "date": "2026-12-04",
  "status": "watching",
- "updated": "10:51:00",
+ "updated": "10:53:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3670,6 +3670,33 @@
    "rvol": 0.48,
    "top3": false,
    "detected": 0.38,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "APP",
+   "tier": "B",
+   "setup": "flushbase",
+   "side": "LONG",
+   "time": "10:53",
+   "at": 653,
+   "entry": 382.06,
+   "target": 383.98,
+   "stop": 378.24,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": -0.007,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.414,
+   "vw30": -1.142,
+   "structure_stop": 379.26,
+   "vwap_pct": -1.478,
+   "level": null,
+   "rvol": 0.4,
+   "top3": false,
+   "detected": 0.39,
    "result": "open",
    "usd": null
   }
