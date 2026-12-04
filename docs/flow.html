@@ -57,7 +57,14 @@ button.go { background: var(--accent); color: #080B12; border-color: var(--accen
 @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
 .card { background: var(--card); border: 1px solid var(--hair-2); border-radius: 14px; }
 .charts { overflow: hidden; position: relative; }
-#cPrice { height: 470px; } #cCvd { height: 170px; border-top: 1px solid var(--hair-2); }
+#cPrice { height: 470px; position: relative; }
+#cPrice canvas.ovl { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
+#cPrice > div { position: relative; z-index: 1; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--hair-2); }
+.tools button { height: 30px; font-size: 12px; padding: 0 10px; border-radius: 8px; color: var(--muted); }
+.tools button.on { background: color-mix(in srgb, var(--accent) 22%, var(--card)); border-color: var(--accent); color: var(--fg); }
+.tools .seg { display: inline-flex; } .tools .seg button:first-child { border-radius: 8px 0 0 8px; } .tools .seg button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.tools .hint { font-size: 12px; color: var(--accent2); } #cCvd { height: 170px; border-top: 1px solid var(--hair-2); }
 @media (max-width: 560px) { #cPrice { height: 340px; } #cCvd { height: 130px; } }
 .plab { position: absolute; left: 10px; z-index: 3; font-size: 12px; color: var(--muted); pointer-events: none; }
 .plab b { color: var(--fg); font-weight: 600; }
@@ -91,6 +98,23 @@ table.win td { padding: 5px 0; } table.win td:first-child { color: var(--muted);
 .nbbo div { background: var(--fill); border-radius: 8px; padding: 8px; text-align: center; }
 .nbbo .bid { color: var(--up); } .nbbo .ask { color: var(--dn); }
 .nbbo small { display: block; font-family: var(--font); color: var(--faint); font-size: 11px; }
+table.dom { width: 100%; border-collapse: collapse; font: 12px var(--mono); margin-top: 8px; table-layout: fixed; }
+table.dom th { font: 600 10px var(--font); color: var(--faint); text-transform: uppercase; padding: 0 4px 4px; text-align: center; }
+table.dom td { padding: 1px 4px; position: relative; text-align: right; height: 18px; overflow: hidden; white-space: nowrap; }
+table.dom td .bg { position: absolute; top: 2px; bottom: 2px; opacity: .25; border-radius: 2px; pointer-events: none; }
+table.dom td.bq .bg, table.dom td.ts .bg { right: 0; } table.dom td.aq .bg, table.dom td.tb .bg { left: 0; }
+table.dom td.bq { color: var(--up); } table.dom td.bq .bg { background: var(--up); }
+table.dom td.aq { color: var(--dn); text-align: left; } table.dom td.aq .bg { background: var(--dn); }
+table.dom td.ts { color: #fda4af; } table.dom td.ts .bg { background: var(--dn); opacity: .14; }
+table.dom td.tb { color: #86efac; text-align: left; } table.dom td.tb .bg { background: var(--up); opacity: .14; }
+table.dom td.pr { text-align: center; color: var(--muted); background: var(--fill); }
+table.dom td.wall { font-weight: 700; } table.dom td.wall .bg { opacity: .5; }
+table.dom tr.last td.pr { background: var(--accent); color: #080B12; font-weight: 700; }
+table.dom tr.bb td.bq, table.dom tr.ba td.aq { box-shadow: inset 0 0 0 1px currentColor; }
+table.dom td.add { animation: fadd .7s; } table.dom td.pull { animation: fpull .7s; }
+@keyframes fadd { from { background: rgba(52,211,153,.45); } } @keyframes fpull { from { background: rgba(251,113,133,.45); } }
+.domctl { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+.domctl select, .domctl button { height: 28px; font-size: 12px; padding: 0 8px; border-radius: 7px; }
 .book { width: 100%; border-collapse: collapse; font: 12px var(--mono); margin-top: 8px; }
 .book td { padding: 1px 4px; position: relative; }
 .book td .bg { position: absolute; top: 1px; bottom: 1px; opacity: .22; border-radius: 2px; }
@@ -130,12 +154,21 @@ table.win td { padding: 5px 0; } table.win td:first-child { color: var(--muted);
   <div class="grid">
     <div>
       <div class="card charts">
-        <div class="plab" style="top:8px" id="labP"></div>
+        <div class="tools">
+          <span class="seg"><button type="button" data-avg="vwap">VWAP</button><button type="button" data-avg="twap">TWAP</button></span>
+          <button type="button" id="bBands" title="1, 2 and 3 standard-deviation bands with ATAS shading">Bands</button>
+          <button type="button" id="bLines" title="Previous day's high, low, open, close and half gap; today's open, high, low; pre-market high/low">Daily lines</button>
+          <button type="button" id="bFrvp" title="Fixed range volume profile: tap the first and last candle of the range">▥ Fixed range VP</button>
+          <button type="button" id="bFrvpClr" title="Remove the last fixed range profile">Undo VP</button>
+          <span class="hint" id="hint"></span>
+        </div>
+        <div class="plab" style="top:52px" id="labP"></div>
         <div id="cPrice"></div>
         <div class="plab" id="labC"></div>
         <div id="cCvd"></div>
         <div class="legend">
-          <span><i style="background:#F5B544"></i>VWAP</span>
+          <span><i style="background:#22c55e"></i>VWAP/TWAP (green above, red below) <i style="background:#26c6da;margin-left:6px"></i>±1/2/3σ bands</span>
+          <span><i style="background:#f23645"></i>previous day <i style="background:#a78bfa;margin-left:6px"></i>pre-market high/low <i style="background:#f59e0b;margin-left:6px"></i>VP point of control</span>
           <span><i style="background:var(--up)"></i>buy volume / big buy ▲</span>
           <span><i style="background:var(--dn)"></i>sell volume / big sell ▼</span>
           <span>Lower pane: CVD candles (cumulative buys − sells, reset at the 09:30 open for stocks, 00:00 UTC for crypto) and each minute&#39;s delta</span>
@@ -153,12 +186,13 @@ table.win td { padding: 5px 0; } table.win td:first-child { color: var(--muted);
         <div id="read"><div class="empty">Waiting for data…</div></div>
       </div>
       <div class="card panel">
-        <h2>Buying vs selling</h2>
-        <div id="wins"></div>
+        <h2><span id="bookTitle">Depth of market</span></h2>
+        <div class="domctl"><label>Row size <select id="domStep"><option value="0">auto</option></select></label><button type="button" id="domCenter">Centre</button></div>
+        <div id="book"></div>
       </div>
       <div class="card panel">
-        <h2><span id="bookTitle">Bid / ask</span></h2>
-        <div id="book"></div>
+        <h2>Buying vs selling</h2>
+        <div id="wins"></div>
       </div>
       <div class="card panel">
         <h2>Big orders <select id="bigMin" aria-label="Big order size"></select></h2>
@@ -171,6 +205,6 @@ table.win td { padding: 5px 0; } table.win td:first-child { color: var(--muted);
     </div>
   </div>
 </div>
-<script type="module" src="flow.js?v=1"></script>
+<script type="module" src="flow.js?v=2"></script>
 </body>
 </html>

@@ -5,6 +5,8 @@
 // Crypto: Binance directly from the browser (1-minute klines with taker-buy volume, aggTrade, depth20 streams).
 // Chart times are New York wall clock "as if UTC" for stocks (like the rest of the site) and UTC for crypto.
 
+import { buildProfile } from "./vp-lib.js?v=1";
+
 const LW = window.LightweightCharts;
 const DEFAULT_API = "https://trendlines.guerragiacomo00.workers.dev";
 const API = (() => {
@@ -32,10 +34,15 @@ const store = { get: (k, d) => { try { const v = localStorage.getItem("flow." + 
 // ------------------------------------------------------------------ state
 let S = null;          // the ticker being watched
 let gen = 0;           // bumps on every ticker change: stale loops stop themselves
-const prefs = { big: store.get("big", 100e3), tape: store.get("tape", 10e3) };
+const prefs = { big: store.get("big", 100e3), tape: store.get("tape", 10e3),
+  avg: store.get("avg", "vwap"), bands: store.get("bands", true), dlines: store.get("dlines", true) };
+// ATAS look (Giacomo's screenshot, 4 Dec 2026): VWAP/TWAP (HLC3, daily) green above / red below with 1-2-3 standard-deviation
+// bands in cyan, red shading from band 1 to 3 above, green below; Daily Lines (previous day) in red with their names.
+const BAND_KS = [1, 2, 3];
+const COLS = { up: "#22c55e", dn: "#ef4444", band: "#26c6da", prev: "#f23645", today: "rgba(232,238,255,.75)", pm: "#a78bfa" };
 
 function fresh(sym, kind) {
-  return { sym, kind, gen: ++gen, bars: new Map(), flow: new Map(), big: [], tape: [], quote: null, book: null,
+  return { sym, kind, gen: ++gen, vap: new Map(), lob: null, dom: { center: null, prev: new Map(), step: 0 }, prev: null, todayOpen: null, lines: [], linesKey: "", frvp: null, bars: new Map(), flow: new Map(), big: [], tape: [], quote: null, book: null,
     off: 0, prevClose: null, sessStart: null, last: null, run: null, ws: null, timers: [], unit: kind === "crypto" ? sym : "sh",
     live: false, closed: false, loading: true, lastAt: 0, date: "" };
 }
@@ -49,7 +56,9 @@ function makeCharts() {
     timeScale: { borderColor: "#2B3850", timeVisible: true, secondsVisible: false, rightOffset: 6 }, crosshair: { mode: 0 }, autoSize: true };
   C.p = LW.createChart($("cPrice"), base);
   C.candle = C.p.addCandlestickSeries({ upColor: "#34D399", downColor: "#FB7185", borderVisible: false, wickUpColor: "#34D399", wickDownColor: "#FB7185" });
-  C.vwap = C.p.addLineSeries({ color: "#F5B544", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+  const lineO = (color, w) => ({ color, lineWidth: w, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+  C.bands = BAND_KS.flatMap(() => [C.p.addLineSeries(lineO("rgba(38,198,218,.85)", 1)), C.p.addLineSeries(lineO("rgba(38,198,218,.85)", 1))]);
+  C.vwap = C.p.addLineSeries({ ...lineO(COLS.up, 3), lastValueVisible: true });
   C.vol = C.p.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: false });
   C.p.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
   C.candle.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.2 } });
@@ -61,7 +70,13 @@ function makeCharts() {
   let syncing = false;
   const sync = (a, b) => a.timeScale().subscribeVisibleLogicalRangeChange(r => { if (syncing || !r) return; syncing = true; b.timeScale().setVisibleLogicalRange(r); syncing = false; });
   sync(C.p, C.c); sync(C.c, C.p);
-  C.p.subscribeCrosshairMove(p => labels(p?.time));
+  C.p.subscribeCrosshairMove(p => { labels(p?.time); if (frvpPick) { frvpPick.hover = p?.time ?? null; askOvl(); } });
+  // the canvas behind the candles: band shading and the fixed-range volume profiles
+  C.cv = document.createElement("canvas"); C.cv.className = "ovl"; $("cPrice").prepend(C.cv);
+  C.p.timeScale().subscribeVisibleLogicalRangeChange(askOvl);
+  for (const ev of ["wheel", "pointermove", "pointerup", "touchmove", "dblclick"]) $("cPrice").addEventListener(ev, askOvl, { passive: true });
+  new ResizeObserver(askOvl).observe($("cPrice"));
+  C.p.subscribeClick(frvpClick);
 }
 
 // session-relative series: VWAP from the session start, CVD reset at the session start
@@ -78,23 +93,30 @@ function sessionOf(st) {
 }
 function series(st) {
   const ts = sessionOf(st);
-  const candles = [], vwap = [], vol = [], cvd = [], delta = [];
-  let pv = 0, vv = 0, cum = 0;
+  const candles = [], vwap = [], vol = [], cvd = [], delta = [], up = BAND_KS.map(() => []), dn = BAND_KS.map(() => []);
+  const twap = prefs.avg === "twap";
+  let pv = 0, pv2 = 0, vv = 0, cum = 0;
   for (const t of ts) {
     const b = st.bars.get(t), f = st.flow.get(t);
     candles.push({ time: t, open: b.o, high: b.h, low: b.l, close: b.c });
     const d = f ? f.b - f.s : 0;
     vol.push({ time: t, value: b.v, color: d >= 0 ? "rgba(52,211,153,.45)" : "rgba(251,113,133,.45)" });
     if (t >= st.sessStart) {
-      const tp = b.vw || (b.h + b.l + b.c) / 3;
-      pv += tp * b.v; vv += b.v;
-      if (vv) vwap.push({ time: t, value: pv / vv });
+      // ATAS "VWAP/TWAP (HLC3, Daily)": price = (high + low + close) / 3, weighted by volume (VWAP) or equally (TWAP);
+      // bands = the average ± 1, 2, 3 weighted standard deviations of that price since the session began
+      const tp = (b.h + b.l + b.c) / 3, w = twap ? 1 : b.v;
+      pv += tp * w; pv2 += tp * tp * w; vv += w;
+      if (vv > 0) {
+        const m = pv / vv, sd = Math.sqrt(Math.max(0, pv2 / vv - m * m));
+        vwap.push({ time: t, value: m, color: b.c >= m ? COLS.up : COLS.dn, sd });
+        BAND_KS.forEach((k, j) => { up[j].push({ time: t, value: m + k * sd }); dn[j].push({ time: t, value: m - k * sd }); });
+      }
       const o = cum; cum += d;
       cvd.push({ time: t, open: o, high: Math.max(o, cum), low: Math.min(o, cum), close: cum, cvd: cum });
       delta.push({ time: t, value: d, color: d >= 0 ? "rgba(52,211,153,.6)" : "rgba(251,113,133,.6)" });
     }
   }
-  return { ts, candles, vwap, vol, cvd, delta };
+  return { ts, candles, vwap, vol, cvd, delta, up, dn };
 }
 let drawn = null, drawT = 0, drawQ = 0;
 function draw(force) {
@@ -103,7 +125,11 @@ function draw(force) {
   if (!force && now - drawT < 400) { if (!drawQ) drawQ = setTimeout(() => { drawQ = 0; draw(true); }, 420); return; }
   drawT = now;
   const s = drawn = series(st);
-  C.candle.setData(s.candles); C.vwap.setData(s.vwap); C.vol.setData(s.vol); C.cvd.setData(s.cvd); C.delta.setData(s.delta);
+  C.candle.setData(s.candles); C.vwap.setData(s.vwap.map(({ time, value, color }) => ({ time, value, color })));
+  C.vol.setData(s.vol); C.cvd.setData(s.cvd); C.delta.setData(s.delta);
+  BAND_KS.forEach((k, j) => { C.bands[2 * j].setData(prefs.bands ? s.up[j] : []); C.bands[2 * j + 1].setData(prefs.bands ? s.dn[j] : []); });
+  dailyLines(st, s);
+  askOvl();
   const minBig = prefs.big, first = s.ts[0] ?? 0;
   const mk = st.big.filter(x => x[1] * x[2] >= minBig && x[0] >= first).slice(-80).map(([t, p, q, side]) => ({
     time: Math.floor(t / 60) * 60, position: side > 0 ? "belowBar" : "aboveBar", color: side > 0 ? "#34D399" : "#FB7185",
@@ -122,10 +148,123 @@ function labels(t) {
   const v = s.vwap.find(x => x.time === s.ts[i]), c = s.cvd.find(x => x.time === s.ts[i]);
   const d = pxD(b.close);
   $("labP").innerHTML = `${hms(s.ts[i]).slice(0, 5)} ${st.kind === "crypto" ? "UTC" : "NY"} · O <b>${fmtN(b.open, d)}</b> H <b>${fmtN(b.high, d)}</b> L <b>${fmtN(b.low, d)}</b> C <b>${fmtN(b.close, d)}</b>`
-    + (v ? ` · VWAP <b>${fmtN(v.value, d)}</b>` : "");
-  const top = $("cPrice").offsetHeight + 8;
+    + (v ? ` · <span style="color:${b.close >= v.value ? COLS.up : COLS.dn}">${prefs.avg.toUpperCase()}</span> <b>${fmtN(v.value, d)}</b>`
+      + (v.sd ? ` <span style="color:var(--faint)">(${((b.close - v.value) / v.sd >= 0 ? "+" : "")}${((b.close - v.value) / v.sd).toFixed(1)}σ)</span>` : "") : "");
+  const top = $("cPrice").offsetTop + $("cPrice").offsetHeight + 8;
   $("labC").style.top = top + "px";
   $("labC").innerHTML = `CVD <b>${c ? fmtK(c.cvd) : "–"}</b> · this minute: buy <b class="pos">${fmtK(f.b)}</b> sell <b class="neg">${fmtK(f.s)}</b> Δ <b class="${f.b - f.s >= 0 ? "pos" : "neg"}">${fmtK(f.b - f.s)}</b> ${esc(st.unit)}`;
+}
+
+// ------------------------------------------------------------------ daily lines (ATAS "Daily Lines, PreviousDay")
+// Previous regular session's high, close, low, open and the half gap (halfway between that close and today's open, the
+// usual first target when a gap fills); today's open, today's high/low so far and the pre-market high/low (stocks).
+function dailyLevels(st, s) {
+  const out = [], P = st.prev, day = Math.floor((s.ts.at(-1) ?? 0) / 86400) * 86400;
+  if (P) out.push(["Prev. Day High", P.h, COLS.prev, 0, 2], ["Prev. Day Close", P.c, COLS.prev, 0, 2], ["Prev. Day Low", P.l, COLS.prev, 0, 2], ["Prev. Day Open", P.o, COLS.prev, 0, 2]);
+  let open = null, hi = -Infinity, lo = Infinity, pmH = -Infinity, pmL = Infinity;
+  for (const c of s.candles) {
+    const m = (c.time - day) / 60;
+    if (c.time < day) continue;
+    if (st.kind === "stock" && m < 570) { if (m >= 240) { pmH = Math.max(pmH, c.high); pmL = Math.min(pmL, c.low); } continue; }
+    if (open == null) open = c.open;
+    hi = Math.max(hi, c.high); lo = Math.min(lo, c.low);
+  }
+  if (st.kind === "crypto" && st.todayOpen != null) open = st.todayOpen;
+  if (P && open != null && Math.abs(open - P.c) > 1e-9) out.push(["Prev. Day Half Gap", (P.c + open) / 2, COLS.prev, 0, 2]);
+  if (open != null) out.push(["Today's Open", open, COLS.today, 0, 1]);
+  if (isFinite(hi)) out.push(["Day High", hi, COLS.today, 2, 1], ["Day Low", lo, COLS.today, 2, 1]);
+  if (isFinite(pmH)) out.push(["PM High", pmH, COLS.pm, 2, 1], ["PM Low", pmL, COLS.pm, 2, 1]);
+  return out;
+}
+function clearLines(st) { for (const l of st?.lines || []) try { C.candle.removePriceLine(l); } catch {} if (st) { st.lines = []; st.linesKey = ""; } }
+function dailyLines(st, s) {
+  const lv = prefs.dlines ? dailyLevels(st, s) : [];
+  const key = JSON.stringify(lv.map(x => [x[0], +x[1].toFixed(6)]));
+  if (key === st.linesKey) return;
+  clearLines(st); st.linesKey = key;
+  st.lines = lv.map(([title, price, color, lineStyle, lineWidth]) => C.candle.createPriceLine({ price, color, lineWidth, lineStyle, axisLabelVisible: true, title }));
+}
+
+// ------------------------------------------------------------------ canvas behind the candles: band shading, fixed-range profiles
+let ovlQ = 0, frvpPick = null;              // frvpPick: picking a range {a: first candle's time or null, hover}
+function askOvl() { if (!ovlQ) ovlQ = requestAnimationFrame(paintOvl); }
+function paintOvl() {
+  ovlQ = 0;
+  const el = $("cPrice"), cv = C.cv, s = drawn, st = S;
+  if (!cv) return;
+  const dpr = devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + "px"; cv.style.height = h + "px"; }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  if (!s || !st || !s.candles.length) return;
+  const tsc = C.p.timeScale(), W = w - C.p.priceScale("right").width(), H = h - tsc.height();
+  if (!(W > 0)) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  const X = t => tsc.timeToCoordinate(t), Y = p => C.candle.priceToCoordinate(p);
+  const fill = (A, B, color) => {
+    ctx.beginPath(); let k0 = -1;
+    for (let k = 0; k < A.length; k++) { const x = X(A[k].time), y = Y(A[k].value); if (x == null || y == null) continue; if (k0 < 0) { ctx.moveTo(x, y); k0 = k; } else ctx.lineTo(x, y); }
+    for (let k = B.length - 1; k >= 0; k--) { const x = X(B[k].time), y = Y(B[k].value); if (x == null || y == null) continue; ctx.lineTo(x, y); }
+    if (k0 >= 0) { ctx.closePath(); ctx.fillStyle = color; ctx.fill(); }
+  };
+  if (prefs.bands && s.up[0].length > 1) {
+    fill(s.up[0], s.up[2], "rgba(242,54,69,.14)");
+    fill(s.dn[0], s.dn[2], "rgba(8,153,129,.17)");
+    fill(s.dn[0], s.up[0], "rgba(139,152,165,.07)");
+  }
+  const bw = Math.max(2, tsc.options().barSpacing || 6);
+  for (const r of st.frvp || []) drawRange(ctx, s, r, X, Y, bw);
+  if (frvpPick?.a != null && frvpPick.hover != null) {          // the range being picked
+    const a = Math.min(frvpPick.a, frvpPick.hover), b = Math.max(frvpPick.a, frvpPick.hover), xa = X(a), xb = X(b);
+    if (xa != null && xb != null) { ctx.fillStyle = "rgba(77,141,255,.12)"; ctx.fillRect(xa - bw / 2, 0, xb - xa + bw, H); }
+  }
+  ctx.restore();
+}
+// one fixed-range volume profile: rows grow rightwards from the range's first candle (60% of its width at most), point of
+// control in orange across the range, value area (70% of the volume) edges dashed, a label with the numbers
+function drawRange(ctx, s, r, X, Y, bw) {
+  const last = s.ts.at(-1), b = r.b ?? last;
+  const bars = s.candles.filter(c => c.time >= r.a && c.time <= b);
+  if (!bars.length) return;
+  const vols = new Map(s.vol.map(v => [v.time, v.value]));
+  const rowsIn = bars.map(c => [c.time, c.open, c.high, c.low, c.close, vols.get(c.time) || 0]);
+  const hi = Math.max(...bars.map(c => c.high)), lo = Math.min(...bars.map(c => c.low));
+  const yh = Y(hi), yl = Y(lo), xa = X(r.a), xb = X(b);
+  if (yh == null || yl == null || xa == null || xb == null) return;
+  const pf = buildProfile(rowsIn, { rows: clamp(Math.round((yl - yh) / 4), 16, 140) });
+  if (!pf) return;
+  const x0 = xa - bw / 2, x1 = xb + bw / 2, maxW = Math.max(30, (x1 - x0) * 0.6), top = Math.max(...pf.vol);
+  ctx.fillStyle = "rgba(77,141,255,.05)"; ctx.fillRect(x0, yh, x1 - x0, yl - yh);
+  ctx.strokeStyle = "rgba(77,141,255,.35)"; ctx.setLineDash([3, 3]); ctx.strokeRect(x0, yh, x1 - x0, yl - yh); ctx.setLineDash([]);
+  const [va0, va1] = pf.vaRows;
+  for (let k = 0; k < pf.rows; k++) {
+    if (!pf.vol[k]) continue;
+    const y0 = Y(pf.lo + (k + 1) * pf.step), y1 = Y(pf.lo + k * pf.step);
+    if (y0 == null || y1 == null) continue;
+    const len = pf.vol[k] / top * maxW, hg = Math.max(1, y1 - y0 - (y1 - y0 > 3 ? 1 : 0));
+    ctx.fillStyle = k === pf.pocRow ? "rgba(245,158,11,.85)" : k >= va0 && k <= va1 ? "rgba(77,141,255,.5)" : "rgba(77,141,255,.22)";
+    ctx.fillRect(x0, y0, len, hg);
+  }
+  const hl = (p, col, dash, wd) => { const y = Y(p); if (y == null) return; ctx.beginPath(); ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.setLineDash([]); };
+  hl(pf.poc, "rgba(245,158,11,.9)", [], 1.5); hl(pf.vah, "rgba(96,165,250,.7)", [4, 3], 1); hl(pf.val, "rgba(96,165,250,.7)", [4, 3], 1);
+  const d = pxD(pf.poc);
+  ctx.font = "11px Sora, sans-serif"; ctx.fillStyle = "rgba(232,238,255,.85)";
+  ctx.fillText(`POC ${fmtN(pf.poc, d)} · VA ${fmtN(pf.val, d)}–${fmtN(pf.vah, d)} · vol ${fmtK(pf.total)}${r.b == null ? " · live" : ""}`, x0 + 4, Math.max(12, yh - 5));
+}
+const frvpKey = st => `frvp.${st.sym}.${st.date}`;
+function frvpButton() {
+  const b = $("bFrvp"); if (!b) return;
+  b.classList.toggle("on", !!frvpPick);
+  $("hint").textContent = !frvpPick ? "" : frvpPick.a == null ? "Tap the first candle of the range" : "Now tap the last candle (the newest one keeps it growing live)";
+}
+function frvpClick(p) {
+  if (!frvpPick || p?.time == null || !S || !drawn) return;
+  if (frvpPick.a == null) { frvpPick.a = p.time; frvpPick.hover = p.time; frvpButton(); askOvl(); return; }
+  let a = frvpPick.a, b = p.time;
+  if (b < a) [a, b] = [b, a];
+  S.frvp.push({ a, b: b >= drawn.ts.at(-1) ? null : b });
+  store.set(frvpKey(S), S.frvp);
+  frvpPick = null; frvpButton(); askOvl();
 }
 
 // ------------------------------------------------------------------ the live read
@@ -229,30 +368,65 @@ function quoteBox() {
     + (chg != null ? `<span class="chg ${chg >= 0 ? "pos" : "neg"}">${chg >= 0 ? "+" : ""}${chg.toFixed(2)}% <span class="k">${st.kind === "crypto" ? "since 00:00 UTC" : "vs yesterday's close"}</span></span>` : "")
     + (st.date ? `<span class="k">${st.kind === "crypto" ? "UTC" : "New York time"} · ${esc(st.date)}</span>` : "");
 }
-function bookBox() {
+// ------------------------------------------------------------------ depth of market (ATAS-style DOM ladder)
+// Rows of price (grouped by `step`), centred on the last trade: resting bids on the left, asks on the right (crypto: the whole
+// Binance book; stocks: only the best bid and ask - Alpaca has no deeper book), and the volume traded at each price since
+// the page opened (sells hit the bid on the far left, buys lifting the ask on the far right). Walls (3x the usual size) are
+// bold; a size that jumps flashes green (orders added) or red (orders pulled or filled).
+const DOM_ROWS = 15;                      // rows each side of the centre
+const niceStep = x => { const e = 10 ** Math.floor(Math.log10(x)), m = x / e; return (m < 1.5 ? 1 : m < 3.5 ? 2.5 : m < 7.5 ? 5 : 10) * e; };
+function domStep(st, px) {
+  if (st.dom.step) return st.dom.step;
+  return st.kind === "stock" ? 0.01 : Math.max(0.01, niceStep(px * 0.00004));
+}
+let domQ = 0;
+function bookBox() { if (!domQ) domQ = setTimeout(() => { domQ = 0; domRender(); }, 180); }
+function domRender() {
   const st = S; if (!st) return;
-  if (st.book) {
-    $("bookTitle").textContent = "Order book (top 20)";
-    const rowsA = st.book.a.slice(0, 12).reverse(), rowsB = st.book.b.slice(0, 12);
-    const all = [...rowsA, ...rowsB].map(r => r[1]), mx = Math.max(...all, 1);
-    const med = [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] || 0;
-    const row = (r, side) => `<tr class="${side} ${r[1] >= 3 * med ? "wall" : ""}"><td style="color:var(--${side === "a" ? "dn" : "up"})">${fmtN(r[0], pxD(r[0]))}</td>
-      <td class="num"><span class="bg" style="width:${r[1] / mx * 100}%"></span>${fmtK(r[1])}</td><td class="num" style="color:var(--faint)">${fmtUsd(r[0] * r[1])}</td></tr>`;
-    const bq = st.book.b.reduce((a, r) => a + r[1], 0), aq = st.book.a.reduce((a, r) => a + r[1], 0), imb = bq + aq ? (bq - aq) / (bq + aq) : 0;
-    $("book").innerHTML = `<div class="split" title="bid vs ask size, top 20 levels"><div class="b" style="width:${50 + imb * 50}%"></div><div class="s" style="width:${50 - imb * 50}%"></div></div>
-      <div class="meter-k" style="margin-top:3px"><span>bids ${fmtK(bq)}</span><span>${imb >= 0 ? "+" : ""}${Math.round(imb * 100)}%</span><span>asks ${fmtK(aq)}</span></div>
-      <table class="book">${rowsA.map(r => row(r, "a")).join("")}<tr><td colspan="3" style="border-top:1px solid var(--hair);height:4px"></td></tr>${rowsB.map(r => row(r, "b")).join("")}</table>
-      <div class="note" style="margin-top:6px">Bold = a wall (3x the usual size at a level). Resting orders can be pulled at any time.</div>`;
-    return;
+  const last = st.lastPx ?? drawn?.candles?.at(-1)?.close;
+  $("bookTitle").textContent = st.kind === "crypto" ? "Depth of market" : "Depth of market (best bid/ask)";
+  if (last == null) { $("book").innerHTML = '<div class="empty">Waiting for prices…</div>'; return; }
+  const step = domStep(st, last), dp = Math.max(pxD(last), step < 0.01 ? 4 : step < 1 ? 2 : 0);
+  const bids = new Map(), asks = new Map(), keyB = p => Math.floor(p / step + 1e-9), keyA = p => Math.ceil(p / step - 1e-9);
+  if (st.lob) {
+    for (const [p, q] of st.lob.b) bids.set(keyB(p), (bids.get(keyB(p)) || 0) + q);
+    for (const [p, q] of st.lob.a) asks.set(keyA(p), (asks.get(keyA(p)) || 0) + q);
+  } else if (st.quote?.bp) { bids.set(keyB(st.quote.bp), st.quote.bs); asks.set(keyA(st.quote.ap), st.quote.as); }
+  const traded = new Map();
+  for (const [pk, v] of st.vap) { const k = Math.round(pk / 100 / step); const t = traded.get(k) || { b: 0, s: 0 }; t.b += v.b; t.s += v.s; traded.set(k, t); }
+  const lk = Math.round(last / step);
+  if (st.dom.center == null || Math.abs(lk - st.dom.center) > DOM_ROWS * 0.6 || st.dom.auto !== false && Math.abs(lk - st.dom.center) > 3) st.dom.center = lk;
+  const keys = []; for (let k = st.dom.center + DOM_ROWS; k >= st.dom.center - DOM_ROWS; k--) keys.push(k);
+  const sizes = keys.flatMap(k => [bids.get(k) || 0, asks.get(k) || 0]).filter(x => x > 0);
+  const mx = Math.max(...sizes, 1), med = sizes.length ? [...sizes].sort((a, b) => a - b)[Math.floor(sizes.length / 2)] : 0;
+  const tmx = Math.max(1, ...keys.map(k => { const t = traded.get(k); return t ? Math.max(t.b, t.s) : 0; }));
+  const bestB = Math.max(...bids.keys()), bestA = Math.min(...asks.keys());
+  const flash = (side, k, q) => {
+    const id = side + k, old = st.dom.prev.get(id); st.dom.prev.set(id, q);
+    if (old == null || !med) return "";
+    const ch = q - old;
+    return Math.abs(ch) >= Math.max(med, 0.25 * old) ? (ch > 0 ? " add" : " pull") : "";
+  };
+  const cell = (q, cls, max, wall) => q ? `<td class="${cls}${wall && q >= 3 * med ? " wall" : ""}"><span class="bg" style="width:${Math.min(100, q / max * 100)}%"></span>${fmtK(q)}</td>` : `<td class="${cls}"></td>`;
+  const rows = keys.map(k => {
+    const b = bids.get(k) || 0, a = asks.get(k) || 0, t = traded.get(k);
+    const fb = b ? flash("b", k, b) : (st.dom.prev.delete("b" + k), ""), fa = a ? flash("a", k, a) : (st.dom.prev.delete("a" + k), "");
+    const cls = (k === lk ? "last " : "") + (k === bestB ? "bb " : "") + (k === bestA ? "ba " : "");
+    return `<tr class="${cls}">${cell(t?.s, "ts", tmx, false)}${cell(b, "bq" + fb, mx, true)}<td class="pr">${fmtN(k * step, dp)}</td>${cell(a, "aq" + fa, mx, true)}${cell(t?.b, "tb", tmx, false)}</tr>`;
+  }).join("");
+  let bq = 0, aq = 0;
+  for (const k of keys) { bq += bids.get(k) || 0; aq += asks.get(k) || 0; }
+  const imb = bq + aq ? (bq - aq) / (bq + aq) : 0;
+  if (!st.dom.opts) {                                      // the row-size choices, once per ticker (kept out of the redraw)
+    const steps = st.kind === "stock" ? [0.01, 0.05, 0.1, 0.25, 0.5] : [...new Set([1, 2, 5, 10, 25, 50, 100].map(m => +(niceStep(last * 0.00004) / 5 * m).toPrecision(3)))];
+    $("domStep").innerHTML = ['<option value="0">auto</option>', ...steps.map(x => `<option value="${x}">${fmtN(x, x < 1 ? 2 : x < 10 ? 1 : 0)}</option>`)].join("");
+    $("domStep").value = "0"; st.dom.opts = true;
   }
-  $("bookTitle").textContent = "Bid / ask (NBBO)";
-  const q = st.quote;
-  if (!q || !q.bp) { $("book").innerHTML = '<div class="empty">No quote yet.</div>'; return; }
-  const d = pxD(q.ap), spr = q.ap - q.bp, imb = q.bs + q.as ? (q.bs - q.as) / (q.bs + q.as) : 0;
-  $("book").innerHTML = `<div class="nbbo"><div class="bid">${fmtN(q.bp, d)}<small>bid · ${fmtN(q.bs)} sh</small></div><div class="ask">${fmtN(q.ap, d)}<small>ask · ${fmtN(q.as)} sh</small></div></div>
-    <div class="split" style="margin-top:8px"><div class="b" style="width:${50 + imb * 50}%"></div><div class="s" style="width:${50 - imb * 50}%"></div></div>
-    <div class="meter-k" style="margin-top:3px"><span>spread ${fmtN(spr, d)} (${(spr / q.ap * 10000).toFixed(1)} bp)</span><span>size ${imb >= 0 ? "bid" : "ask"} +${Math.abs(Math.round(imb * 100))}%</span></div>
-    <div class="note" style="margin-top:6px">Stocks: only the best bid and ask across all exchanges (Alpaca has no full depth). For a full order book, open a coin such as BTC.</div>`;
+  $("book").innerHTML = `<div class="split" title="Resting size on the ladder: bids vs asks"><div class="b" style="width:${50 + imb * 50}%"></div><div class="s" style="width:${50 - imb * 50}%"></div></div>
+    <div class="meter-k" style="margin-top:3px"><span>bids ${fmtK(bq)}</span><span>${imb >= 0 ? "+" : ""}${Math.round(imb * 100)}%</span><span>asks ${fmtK(aq)}</span></div>
+    <table class="dom"><thead><tr><th>sold</th><th>bid</th><th>price</th><th>ask</th><th>bought</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="note" style="margin-top:6px">${st.kind === "crypto" ? "Whole Binance book, live. Bold = a wall (3x the usual size). Green flash = orders added, red = pulled or filled." :
+      "Stocks: Alpaca has no order book depth, so only the best bid and ask show; sold/bought (volume traded at each price) is complete."} Sold/bought count since you opened the page.</div>`;
 }
 function bigBox() {
   const st = S; if (!st) return;
@@ -299,6 +473,9 @@ function addTrade(st, t, p, q, side, keepBar = true, countFlow = true) {
     st.flow.set(m, f);
   }
   st.tape.push([t, p, q, side]);
+  const pk = Math.round(p * 100), va = st.vap.get(pk) || { b: 0, s: 0 };     // traded volume at each price (cents), for the DOM
+  if (side > 0) va.b += q; else if (side < 0) va.s += q;
+  st.vap.set(pk, va);
   if (st.tape.length > 3000) st.tape.splice(0, st.tape.length - 2000);
   // sweeps: same side within 1 ms joined into one order
   const r = st.run;
@@ -336,6 +513,8 @@ async function startStock(sym) {
   st.off = first.off; st.prevClose = first.prev_close; st.quote = first.quote; st.last = first.last;
   for (const r of first.bars?.rows || []) st.bars.set(r[0], { o: r[1], h: r[2], l: r[3], c: r[4], v: r[5], vw: r[6] });
   st.date = first.bars?.date || "";
+  st.prev = first.prev ? { o: first.prev.o, h: first.prev.h, l: first.prev.l, c: first.prev.c, date: first.prev.date } : null;
+  st.frvp = store.get(frvpKey(st), []);
   st.fit = true;
   draw(true); quoteBox(); bookBox();
   if (!st.bars.size) { showErr(`No candles for ${sym} yet.`); }
@@ -431,14 +610,47 @@ async function startCrypto(coin) {
     t = ks[ks.length - 1][0] + 60e3;
   }
   if (!alive(st)) return;
-  const dk = await getJson(`${BIN}klines?symbol=${pair}&interval=1d&limit=1`).catch(() => null);
-  st.prevClose = dk?.[0] ? +dk[0][1] : null;           // today's open (00:00 UTC)
+  const dk = await getJson(`${BIN}klines?symbol=${pair}&interval=1d&limit=2`).catch(() => null);
+  const kd = dk?.at(-1), kp = dk?.length > 1 ? dk[0] : null;
+  st.prevClose = kd ? +kd[1] : null;                    // today's open (00:00 UTC)
+  st.todayOpen = kd ? +kd[1] : null;
+  st.prev = kp ? { o: +kp[1], h: +kp[2], l: +kp[3], c: +kp[4] } : null;   // yesterday's UTC day, for the daily lines
   st.date = new Date().toISOString().slice(0, 10);
+  st.frvp = store.get(frvpKey(st), []);
   st.loading = false; st.fit = true;
   draw(true); quoteBox();
-  const ws = st.ws = new WebSocket(`${BIN_WS}${pair.toLowerCase()}@kline_1m/${pair.toLowerCase()}@aggTrade/${pair.toLowerCase()}@depth20@100ms`);
+  const ws = st.ws = new WebSocket(`${BIN_WS}${pair.toLowerCase()}@kline_1m/${pair.toLowerCase()}@aggTrade/${pair.toLowerCase()}@depth@100ms`);
   let ticks = 0;
-  ws.onopen = () => alive(st) && setStatus("Live · Binance", "live");
+  // the whole order book, kept locally (Binance's recipe): buffer the updates, take a 1000-level snapshot, drop updates it
+  // already includes, then apply each one in order; a missing update means a fresh snapshot
+  let buf = [], synced = false, lastU = 0, syncing = false;
+  const apply = ev => {
+    if (ev.u <= lastU) return true;
+    if (ev.U > lastU + 1) { resync(); return false; }
+    for (const [p, q] of ev.b) { const x = +p, y = +q; if (y) st.lob.b.set(x, y); else st.lob.b.delete(x); }
+    for (const [p, q] of ev.a) { const x = +p, y = +q; if (y) st.lob.a.set(x, y); else st.lob.a.delete(x); }
+    lastU = ev.u; return true;
+  };
+  const resync = async () => {
+    if (syncing) return; syncing = true; synced = false;
+    try {
+      const snap = await getJson(`${BIN}depth?symbol=${pair}&limit=1000`);
+      if (!alive(st)) return;
+      st.lob = { b: new Map(snap.bids.map(r => [+r[0], +r[1]])), a: new Map(snap.asks.map(r => [+r[0], +r[1]])) };
+      lastU = snap.lastUpdateId;
+      const pend = buf; buf = []; synced = true;
+      for (const ev of pend) if (!apply(ev)) break;
+      topBook(); bookBox();
+    } catch (e) { console.warn("depth snapshot", e); setTimeout(() => alive(st) && resync(), 3000); }
+    finally { syncing = false; }
+  };
+  const topBook = () => {                                  // the top 20 levels for the live read's imbalance
+    if (!st.lob) return;
+    const px = st.lastPx;
+    if (px && ticks % 200 === 0) for (const side of [st.lob.b, st.lob.a]) for (const k of side.keys()) if (Math.abs(k / px - 1) > 0.05) side.delete(k);
+    st.book = { b: [...st.lob.b].sort((x, y) => y[0] - x[0]).slice(0, 20), a: [...st.lob.a].sort((x, y) => x[0] - y[0]).slice(0, 20) };
+  };
+  ws.onopen = () => { if (alive(st)) { setStatus("Live · Binance", "live"); resync(); } };
   ws.onmessage = e => {
     if (!alive(st)) { ws.close(); return; }
     const msg = JSON.parse(e.data), d = msg.data; if (!d) return;
@@ -452,9 +664,10 @@ async function startCrypto(coin) {
       addTrade(st, t, p, q, side, false, false);        // the kline stream owns the minute totals (no double count)
       if (++ticks % 5 === 0) { tapeBox(); }
       if (st.big.length && st.big[st.big.length - 1][0] >= t - 1) bigBox();
-    } else if (msg.stream?.includes("depth")) {
-      st.book = { b: d.bids.map(r => [+r[0], +r[1]]), a: d.asks.map(r => [+r[0], +r[1]]) };
-      if (++ticks % 3 === 0) bookBox();
+    } else if (d.e === "depthUpdate") {
+      if (!synced) { buf.push(d); if (buf.length > 2000) buf.shift(); return; }
+      if (!apply(d)) return;
+      if (++ticks % 2 === 0) { topBook(); bookBox(); }
     }
   };
   ws.onclose = () => { if (alive(st)) { setStatus("Reconnecting…", "warn"); setTimeout(() => alive(st) && startCrypto(coin), 3000); } };
@@ -473,6 +686,7 @@ async function open(raw) {
   const p = parseSym(raw);
   if (!p) { showErr("Type a ticker like NVDA, SPY or BTC."); return; }
   if (S?.ws) try { S.ws.close(); } catch {}
+  clearLines(S); frvpPick = null; frvpButton();
   showErr(""); $("sym").value = p.sym;
   history.replaceState(null, "", "#" + p.sym);
   document.title = `${p.sym} · Live Flow`;
@@ -493,6 +707,20 @@ function init() {
   opts($("bigMin"), BIG_OPTS, prefs.big); opts($("tapeMin"), TAPE_OPTS, prefs.tape);
   $("bigMin").addEventListener("change", e => { prefs.big = +e.target.value; store.set("big", prefs.big); draw(true); bigBox(); tapeBox(); });
   $("tapeMin").addEventListener("change", e => { prefs.tape = +e.target.value; store.set("tape", prefs.tape); tapeBox(); });
+  $("domStep").addEventListener("change", e => { if (!S) return; S.dom.step = +e.target.value; S.dom.center = null; S.dom.prev.clear(); domRender(); });
+  $("domCenter").addEventListener("click", () => { if (S) { S.dom.center = null; domRender(); } });
+  // chart tools: VWAP / TWAP, bands, daily lines, fixed-range volume profile
+  const syncTools = () => {
+    for (const b of document.querySelectorAll("[data-avg]")) b.classList.toggle("on", b.dataset.avg === prefs.avg);
+    $("bBands").classList.toggle("on", prefs.bands); $("bLines").classList.toggle("on", prefs.dlines);
+  };
+  syncTools();
+  document.querySelectorAll("[data-avg]").forEach(b => b.addEventListener("click", () => { prefs.avg = b.dataset.avg; store.set("avg", prefs.avg); syncTools(); draw(true); }));
+  $("bBands").addEventListener("click", () => { prefs.bands = !prefs.bands; store.set("bands", prefs.bands); syncTools(); draw(true); });
+  $("bLines").addEventListener("click", () => { prefs.dlines = !prefs.dlines; store.set("dlines", prefs.dlines); syncTools(); draw(true); });
+  $("bFrvp").addEventListener("click", () => { frvpPick = frvpPick ? null : { a: null, hover: null }; frvpButton(); askOvl(); });
+  $("bFrvpClr").addEventListener("click", () => { if (!S) return; if (S.frvp.length) S.frvp.pop(); store.set(frvpKey(S), S.frvp); askOvl(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && frvpPick) { frvpPick = null; frvpButton(); askOvl(); } });
   const start = decodeURIComponent(location.hash.slice(1)) || store.get("last", "NVDA");
   window.addEventListener("hashchange", () => { const h = decodeURIComponent(location.hash.slice(1)); if (h && h !== S?.sym) open(h); });
   open(start);

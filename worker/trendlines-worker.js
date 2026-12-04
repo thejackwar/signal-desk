@@ -987,6 +987,15 @@ async function liveTape(q, env) {
       const rows = mins.map(b => [nyWall(b.t), b.o, b.h, b.l, b.c, b.v, b.vw]);
       const date = new Date(rows[rows.length - 1][0] * 1000).toISOString().slice(0, 10);
       out.bars = { date, rows: rows.filter(r => new Date(r[0] * 1000).toISOString().slice(0, 10) === date) };
+      // the previous regular session (9:30-16:00 New York) for the daily lines: open, high, low, close
+      let pd = null;
+      for (const r of rows) {
+        const d = new Date(r[0] * 1000).toISOString().slice(0, 10), m = Math.floor((r[0] % 86400) / 60);
+        if (d >= date || m < 570 || m >= 960) continue;
+        if (!pd || pd.date !== d) pd = { date: d, o: r[1], h: r[2], l: r[3], c: r[4] };
+        else { pd.h = Math.max(pd.h, r[2]); pd.l = Math.min(pd.l, r[3]); pd.c = r[4]; }
+      }
+      out.prev = pd;
     }
     return json(out, 200, { "Cache-Control": "no-store" });
   } catch (e) {
