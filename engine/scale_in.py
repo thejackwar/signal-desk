@@ -35,6 +35,16 @@ The bottom (long; SHORT = the mirror, a top). Signal on a 1-minute close 09:35-1
      was net selling, then a green candle with a green CVD candle.
   One trade at a time per stock, version and side (the next only after the last one closed), at most 3 a day.
 
+Variants (4 Dec 2026, after the first run - each switched on alone and together, so each change shows its effect):
+  cap     at most 3 trades a day per stock, version and side (base) / no cap (the 3-a-day cap blocked his SNDK 10:50 entry)
+  e3      the third entry after a 0.15% red candle (base) / after a real dip of 0.3% or 0.5% off the high since E2
+          whose low holds above VWAP or the E2 price (the lower of the two); if it breaks that, no third entry
+  strong  off (base) / longs only on a stock in the top third of the 32 by % change since the open at that minute,
+          shorts only in the bottom third
+  Combos: base | A no cap | B no cap + dip 0.3% | C no cap + dip 0.5% | F no cap + strong | D B + strong | E C + strong
+Periods  the variants were chosen after looking at 13 Nov - 4 Dec, so that period can't judge them. The CVD cache
+         goes back to 28 May: 28 May - 12 Nov is UNSEEN data for these changes and is the fair test.
+
 Data   Alpaca SIP 1-minute bars + the bid/ask CVD cache (research/vwapcvd/cvd/); stock-days missing from the cache are
        rebuilt from trades + quotes and saved to the cache. No trading costs (his rule for now).
 Period the last SESSIONS (default 15, about 3 weeks) sessions. That is a SMALL sample, one market regime, and the
@@ -64,7 +74,9 @@ import vwap_cvd as V  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "research" / "scale_in"
 BASKET = A.BASKET
-SESSIONS = int(os.environ.get("SESSIONS", "15"))
+SESSIONS = int(os.environ.get("SESSIONS", "0"))          # 0 = every session from WINDOW_FROM
+WINDOW_FROM = os.environ.get("WINDOW_FROM", "2026-05-28")
+SPLIT = os.environ.get("SPLIT", "2026-11-13")              # from here on: the data the variants were designed on
 BUYING = float(os.environ.get("ACCOUNT_USD", "2000")) * float(os.environ.get("LEVERAGE", "5"))   # $10,000
 STEPS = (0.25, 0.375, 0.375)        # 25%, then 50% of the remaining 75%, then the rest
 FIRST, LAST, ADD_LAST, HARD = 575, 689, 690, 705
@@ -72,6 +84,18 @@ E2_WITHIN, E3_WITHIN, CORR = 15, 30, 0.0015
 TGT = 0.005
 STOP_PAD, MIN_RISK, MAX_RISK = 0.0005, 0.001, 0.015
 MAX_PER_DAY = 3
+COMBOS = {
+    "base": dict(cap=3, dip=None, strong=False),
+    "A": dict(cap=None, dip=None, strong=False),
+    "B": dict(cap=None, dip=0.003, strong=False),
+    "C": dict(cap=None, dip=0.005, strong=False),
+    "F": dict(cap=None, dip=None, strong=True),
+    "D": dict(cap=None, dip=0.003, strong=True),
+    "E": dict(cap=None, dip=0.005, strong=True),
+}
+COMBO_NAME = {"base": "first run (3 a day, small dip)", "A": "no cap", "B": "no cap + dip 0.3%",
+              "C": "no cap + dip 0.5%", "F": "no cap + strong stocks", "D": "no cap + dip 0.3% + strong",
+              "E": "no cap + dip 0.5% + strong"}
 
 VERSIONS = {
     "v1": dict(name="strict VWAP pullback", vwap=True, above=0.75, slope=True, near=0.002, back=0.001, pb=0.005,
@@ -147,7 +171,7 @@ def is_bottom(x, i, p, why: list | None = None) -> tuple[int, float] | None:
 
 
 # ===================================================================== the trade: E1, E2, E3, exits
-def manage(x, i, stop, exit_rule: str, scale: bool = True) -> dict:
+def manage(x, i, stop, exit_rule: str, scale: bool = True, dip: float | None = None) -> dict:
     """Long form. Fills (price, $) and the exit. P&L is per fill: (exit - price) / |price| x $."""
     M, O, H, L, C, vwap, cvd, D = x
     n = len(M)
@@ -195,16 +219,31 @@ def manage(x, i, stop, exit_rule: str, scale: bool = True) -> dict:
         elif phase == 2:
             if k - e2k > E3_WITHIN or M[k] >= ADD_LAST:
                 phase = 9
-            elif not corr:
-                hh = max(hh, H[k])
-                if C[k] < O[k] and (hh - L[k]) / abs(hh) >= CORR:
-                    corr, corr_low = True, L[k]
-            else:
-                corr_low = min(corr_low, L[k])
-                if C[k] > H[k - 1] and D[k] > 0:
-                    fills.append((C[k], BUYING * STEPS[2], M[k] + 1))
-                    stop = max(stop, corr_low - STOP_PAD * abs(C[k]))
-                    phase = 3
+            elif dip is None:                          # first run: a red candle 0.15% off the high
+                if not corr:
+                    hh = max(hh, H[k])
+                    if C[k] < O[k] and (hh - L[k]) / abs(hh) >= CORR:
+                        corr, corr_low = True, L[k]
+                else:
+                    corr_low = min(corr_low, L[k])
+                    if C[k] > H[k - 1] and D[k] > 0:
+                        fills.append((C[k], BUYING * STEPS[2], M[k] + 1))
+                        stop = max(stop, corr_low - STOP_PAD * abs(C[k]))
+                        phase = 3
+            else:                                      # a real dip that holds above VWAP or the E2 price
+                floor = min(vwap[k], fills[1][0])
+                if L[k] < floor:
+                    phase = 9                          # the dip went too far: no third entry
+                elif not corr:
+                    hh = max(hh, H[k])
+                    if (hh - L[k]) / abs(hh) >= dip:
+                        corr, corr_low = True, L[k]
+                else:
+                    corr_low = min(corr_low, L[k])
+                    if C[k] > H[k - 1] and D[k] > 0:
+                        fills.append((C[k], BUYING * STEPS[2], M[k] + 1))
+                        stop = max(stop, corr_low - STOP_PAD * abs(C[k]))
+                        phase = 3
     if out is None:
         out, why, k_out = C[-1], "time", n - 1
     usd = sum((out - p) / abs(p) * u for p, u, _ in fills)
@@ -213,8 +252,9 @@ def manage(x, i, stop, exit_rule: str, scale: bool = True) -> dict:
             "stake": round(sum(u for _, u, _ in fills)), "k_out": k_out}
 
 
-def day_trades(s: str, d: str, bb, delta) -> list[dict]:
-    """Every version, side, exit rule and sizing on one stock-day."""
+def day_trades(s: str, d: str, bb, delta, rank: dict | None = None, combos=None) -> list[dict]:
+    """Every combo, version, side, exit rule and sizing on one stock-day. rank: {minute: 0..1} this stock's place
+    among the basket by % change since the open (1 = strongest), for the 'strong' filter."""
     if not delta or len(bb) < 30 or bb[0][0] != 570:
         return []
     out = []
@@ -222,24 +262,50 @@ def day_trades(s: str, d: str, bb, delta) -> list[dict]:
         b2, d2 = (bb, delta) if side > 0 else flip(bb, delta)
         x = prep(b2, d2)
         M = x[0]
-        for vk, p in VERSIONS.items():
-            free_at, count = 0, 0
-            for i in range(len(M)):
-                if not FIRST <= M[i] <= LAST or i < free_at or count >= MAX_PER_DAY:
-                    continue
-                hit = is_bottom(x, i, p)
-                if not hit:
-                    continue
-                bk, stop = hit
-                res = {f"{'scale' if sc else 'allin'}_{ex}": manage(x, i, stop, ex, sc)
-                       for sc in (True, False) for ex in ("t05", "trail")}
-                free_at = res["scale_trail"]["k_out"] + 1
-                count += 1
-                for r in res.values():
-                    r.pop("k_out")
-                out.append({"s": s, "d": d, "v": vk, "side": "LONG" if side > 0 else "SHORT", "at": M[i] + 1,
-                            "time": f"{(M[i] + 1) // 60:02d}:{(M[i] + 1) % 60:02d}", "entry": abs(x[4][i]),
-                            "stop": round(abs(stop), 4), "bottom": abs(x[3][bk]), "res": res})
+        hits = {vk: {i: h for i in range(len(M)) if FIRST <= M[i] <= LAST for h in [is_bottom(x, i, p)] if h}
+                for vk, p in VERSIONS.items()}
+        for cn, cfg in (combos or COMBOS).items():
+            for vk in VERSIONS:
+                free_at, count = 0, 0
+                for i, (bk, stop) in sorted(hits[vk].items()):
+                    if i < free_at or (cfg["cap"] and count >= cfg["cap"]):
+                        continue
+                    if cfg["strong"]:
+                        r = (rank or {}).get(M[i])
+                        if r is None or (r < 2 / 3 if side > 0 else r > 1 / 3):
+                            continue
+                    res = {f"{'scale' if sc else 'allin'}_{ex}": manage(x, i, stop, ex, sc, cfg["dip"])
+                           for sc in (True, False) for ex in ("t05", "trail")}
+                    free_at = res["scale_trail"]["k_out"] + 1
+                    count += 1
+                    for r_ in res.values():
+                        r_.pop("k_out")
+                    out.append({"c": cn, "s": s, "d": d, "v": vk, "side": "LONG" if side > 0 else "SHORT",
+                                "at": M[i] + 1, "time": f"{(M[i] + 1) // 60:02d}:{(M[i] + 1) % 60:02d}",
+                                "entry": abs(x[4][i]), "stop": round(abs(stop), 4), "bottom": abs(x[3][bk]),
+                                "res": res})
+    return out
+
+
+def ranks(bars_day: dict) -> dict:
+    """{sym: {minute: place 0..1}} by % change from the 09:30 open, among the stocks with bars (1 = strongest)."""
+    last, opn = {}, {}
+    for s_, bb in bars_day.items():
+        if bb and bb[0][0] == 570:
+            opn[s_] = bb[0][1]
+            last[s_] = {b[0]: b[4] for b in bb}
+    out = defaultdict(dict)
+    cur = {}
+    for m in range(570, LAST + 1):
+        for s_ in opn:
+            if m in last[s_]:
+                cur[s_] = last[s_][m] / opn[s_] - 1
+        if len(cur) < 5:
+            continue
+        order = sorted(cur, key=lambda z: cur[z])
+        n = len(order) - 1
+        for j, s_ in enumerate(order):
+            out[s_][m] = j / n
     return out
 
 
@@ -273,103 +339,93 @@ def account_path(rows, key):
     return taken
 
 
+def legs_of(rows):
+    g = defaultdict(list)
+    for t in rows:
+        r = t["res"]["scale_trail"]
+        sd = 1 if t["side"] == "LONG" else -1
+        for j, (p_, u, _) in enumerate(r["fills"]):
+            g[j].append(sd * (r["exit"] - p_) / p_ * 1000)
+    return g
+
+
 def build_report(trades, days):
-    keys = ["scale_t05", "scale_trail", "allin_t05", "allin_trail"]
-    kn = {"scale_t05": "scale-in, out at +0.5%", "scale_trail": "scale-in, let it run",
-          "allin_t05": "all-in, out at +0.5%", "allin_trail": "all-in, let it run"}
-    res = {}
+    periods = [("unseen", f"{days[0]} to {max(d for d in days if d < SPLIT) if any(d < SPLIT for d in days) else '-'}",
+                [d for d in days if d < SPLIT]),
+               ("design", f"{SPLIT} to {days[-1]}", [d for d in days if d >= SPLIT])]
+    kn = {"scale_trail": "scale-in, let it run", "scale_t05": "scale-in, out at +0.5%",
+          "allin_trail": "all-in, let it run", "allin_t05": "all-in, out at +0.5%"}
+    by = defaultdict(list)
+    for t in trades:
+        by[(t["c"], t["v"], "design" if t["d"] >= SPLIT else "unseen")].append(t)
     L_ = [f"# Scale-in reversal backtest - AI stocks, {days[0]} to {days[-1]} ({len(days)} sessions)", "",
           f"{len(BASKET)} AI stocks, entries 09:35-11:30 New York, everything closed by 11:45. Buying power "
-          f"${BUYING:,.0f} ($2,000 x 5): 25% at the bottom, 50% of the rest on confirmation, the rest after a small "
-          "dip. No trading costs. Rules: the top of engine/scale_in.py. Small sample (about 3 weeks): a first look.", "",
-          "## Every signal (each stock on its own)", "",
-          "| Version | Side | Exit | Trades | Win % | Avg $ | Total $ | Profit factor | Worst $ | Avg fills | Avg $ in |",
-          "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for vk, p in VERSIONS.items():
-        for side in ("LONG", "SHORT", "both"):
-            rows = [t for t in trades if t["v"] == vk and (side == "both" or t["side"] == side)]
-            for k in keys:
-                x = st(rows, k)
-                res[f"{vk}|{side}|{k}"] = x
-                if x["n"]:
-                    L_.append(f"| {vk} {p['name']} | {side} | {kn[k]} | {x['n']} | {x['win']} | {x['avg']} | "
-                              f"{x['total']:,.0f} | {x['pf']} | {x['worst']} | {x['fills']} | {x['stake']:,} |")
-    L_ += ["", "## One trade at a time (the whole account), first signal of the moment wins", "",
-           "| Version | Exit | Trades | Win % | Avg $ | Total $ | Worst day $ | Best day $ | Green days |",
-           "|---|---|---|---|---|---|---|---|---|"]
-    acct = {}
-    for vk, p in VERSIONS.items():
-        for k in keys:
-            tk = account_path([t for t in trades if t["v"] == vk], k)
-            x = st(tk, k)
-            if not x["n"]:
+          f"${BUYING:,.0f}: 25% at the bottom, 50% of the rest on confirmation, the rest after a dip. No trading costs. "
+          "Rules and variants: the top of engine/scale_in.py.", "",
+          f"**unseen** = {periods[0][1]} ({len(periods[0][2])} sessions): the variants were NOT designed on this, so "
+          f"it is the fair test. **design** = {periods[1][1]} ({len(periods[1][2])} sessions): the 3 weeks the "
+          "variants came from (looks better than it is).", "",
+          "Combos: " + "; ".join(f"**{k}** {v}" for k, v in COMBO_NAME.items()) + "."]
+    res = {}
+    for ex in ("scale_trail", "scale_t05", "allin_trail"):
+        for pk, plabel, pdays in periods:
+            if not pdays:
                 continue
-            per = defaultdict(float)
-            for t in tk:
-                per[t["d"]] += t["res"][k]["usd"]
-            acct[f"{vk}|{k}"] = {**x, "days": {d: round(v, 2) for d, v in sorted(per.items())}}
-            L_.append(f"| {vk} {p['name']} | {kn[k]} | {x['n']} | {x['win']} | {x['avg']} | {x['total']:,.0f} | "
-                      f"{min(per.values()):,.0f} | {max(per.values()):,.0f} | {sum(v > 0 for v in per.values())}/"
-                      f"{len(per)} |")
-    # how often the adds came, and what each step did
-    L_ += ["", "## How far the scale-in got (scale-in, let it run)", "",
-           "| Version | Only E1 (25%) | E1+E2 (62.5%) | All three (100%) | Avg $ when all three filled | "
-           "Avg $ when only E1 |", "|---|---|---|---|---|---|"]
-    for vk, p in VERSIONS.items():
-        rows = [t for t in trades if t["v"] == vk]
-        if not rows:
+            L_ += ["", f"## One trade at a time, whole account - {kn[ex]} - {pk} ({len(pdays)} sessions)", "",
+                   "Total $ (trades, win %, green days). One trade at a time across all 32 stocks.", "",
+                   "| Version | " + " | ".join(COMBOS) + " |", "|---|" + "---|" * len(COMBOS)]
+            for vk, p in VERSIONS.items():
+                cells = []
+                for cn in COMBOS:
+                    tk = account_path(by[(cn, vk, pk)], ex)
+                    x = st(tk, ex)
+                    per = defaultdict(float)
+                    for t in tk:
+                        per[t["d"]] += t["res"][ex]["usd"]
+                    res[f"acct|{ex}|{pk}|{cn}|{vk}"] = {**x, "green": sum(v > 0 for v in per.values()),
+                                                         "days": len(per)}
+                    cells.append(f"{x['total']:+,.0f} ({x['n']}, {x['win']}%, {sum(v > 0 for v in per.values())}/"
+                                 f"{len(pdays)})" if x["n"] else "-")
+                L_.append(f"| {vk} {p['name']} | " + " | ".join(cells) + " |")
+    for pk, plabel, pdays in periods:
+        if not pdays:
             continue
-        g = defaultdict(list)
-        for t in rows:
-            g[len(t["res"]["scale_trail"]["fills"])].append(t["res"]["scale_trail"]["usd"])
-        f = lambda n_: f"{len(g[n_])} ({100 * len(g[n_]) / len(rows):.0f}%)"                       # noqa: E731
-        a3 = f"{sum(g[3]) / len(g[3]):+.2f}" if g[3] else "-"
-        a1 = f"{sum(g[1]) / len(g[1]):+.2f}" if g[1] else "-"
-        L_.append(f"| {vk} {p['name']} | {f(1)} | {f(2)} | {f(3)} | {a3} | {a1} |")
-    # what each entry earned on its own ($ per $1,000 put in, scale-in, let it run)
-    L_ += ["", "## What each entry earned on its own (scale-in, let it run; $ per $1,000 in that entry)", "",
-           "| Version | E1 bottom: n / $ per $1k | E2 confirmation: n / $ per $1k | E3 after the dip: n / $ per $1k |",
-           "|---|---|---|---|"]
-    legs = {}
-    for vk, p in VERSIONS.items():
-        g = defaultdict(list)
-        for t in trades:
-            if t["v"] != vk:
-                continue
-            r = t["res"]["scale_trail"]
-            sd = 1 if t["side"] == "LONG" else -1
-            for j, (p_, u, _) in enumerate(r["fills"]):
-                g[j].append(sd * (r["exit"] - p_) / p_ * 1000)
-        legs[vk] = {f"E{j + 1}": [len(v), round(sum(v) / len(v), 2)] for j, v in sorted(g.items()) if v}
-        L_.append(f"| {vk} {p['name']} | " + " | ".join(
-            f"{len(g[j])} / {sum(g[j]) / len(g[j]):+.2f}" if g[j] else "-" for j in range(3)) + " |")
-    # per stock and his reference trade
-    L_ += ["", "## Per stock (v2 medium, scale-in, let it run, both sides)", "",
-           "| Stock | Trades | Win % | Total $ |", "|---|---|---|---|"]
-    per = defaultdict(list)
-    for t in trades:
-        if t["v"] == "v2":
-            per[t["s"]].append(t)
-    for s, rows in sorted(per.items(), key=lambda kv: -st(kv[1], "scale_trail")["total"]):
-        x = st(rows, "scale_trail")
-        L_.append(f"| {s} | {x['n']} | {x['win']} | {x['total']:,.0f} |")
-    ref = [t for t in trades if t["s"] == "SNDK" and t["d"] == "2026-12-04"]
-    L_ += ["", "## His reference trade: SNDK 4 Dec 2026 (bought 99.38 / 99.52 / 100.44, out about 101.35)", ""]
+        L_ += ["", f"## Every signal, scale-in let it run - {pk}: avg $ per trade LONG / SHORT (trades)", "",
+               "| Version | " + " | ".join(COMBOS) + " |", "|---|" + "---|" * len(COMBOS)]
+        for vk, p in VERSIONS.items():
+            cells = []
+            for cn in COMBOS:
+                rows = by[(cn, vk, pk)]
+                lo, sh = st([t for t in rows if t["side"] == "LONG"], "scale_trail"), \
+                    st([t for t in rows if t["side"] == "SHORT"], "scale_trail")
+                res[f"sig|{pk}|{cn}|{vk}"] = {"long": lo, "short": sh}
+                cells.append(f"{lo.get('avg', '-')} / {sh.get('avg', '-')} ({lo['n'] + sh['n']})")
+            L_.append(f"| {vk} {p['name']} | " + " | ".join(cells) + " |")
+        L_ += ["", f"## The third entry on its own - {pk}: $ per $1,000 put in (how often it filled)", "",
+               "| Version | " + " | ".join(COMBOS) + " |", "|---|" + "---|" * len(COMBOS)]
+        for vk, p in VERSIONS.items():
+            cells = []
+            for cn in COMBOS:
+                rows = by[(cn, vk, pk)]
+                g = legs_of(rows)
+                cells.append(f"{sum(g[2]) / len(g[2]):+.2f} ({100 * len(g[2]) / len(rows):.0f}%)" if g[2] else "-")
+            L_.append(f"| {vk} {p['name']} | " + " | ".join(cells) + " |")
+    ref = [t for t in trades if t["s"] == "SNDK" and t["d"] == "2026-12-04" and t["side"] == "LONG"
+           and t["v"] in ("v2", "v3") and t["c"] in ("base", "A", "B", "D")]
+    L_ += ["", "## His reference trade: SNDK 4 Dec 2026, longs (bought 99.38 / 99.52 / 100.44, out about 101.35)", ""]
     if ref:
-        L_ += ["| Version | Side | Signal | Entry | Stop | Fills (price / $ / time) | Exit (let it run) | $ |",
-               "|---|---|---|---|---|---|---|---|"]
-        for t in ref:
+        L_ += ["| Combo | Version | Signal | Fills (price / $ / time) | Exit (let it run) | $ |", "|---|---|---|---|---|---|"]
+        for t in sorted(ref, key=lambda t: (t["c"], t["v"], t["at"])):
             r = t["res"]["scale_trail"]
             fl = "; ".join(f"{p_:.2f} / {u:,} / {m // 60:02d}:{m % 60:02d}" for p_, u, m in r["fills"])
-            L_.append(f"| {t['v']} | {t['side']} | {t['time']} | {t['entry']:.2f} | {t['stop']:.2f} | {fl} | "
-                      f"{r['exit']:.2f} {r['why']} {r['out_at'] // 60:02d}:{r['out_at'] % 60:02d} | {r['usd']:+.2f} |")
+            L_.append(f"| {t['c']} | {t['v']} | {t['time']} | {fl} | {r['exit']:.2f} {r['why']} "
+                      f"{r['out_at'] // 60:02d}:{r['out_at'] % 60:02d} | {r['usd']:+.2f} |")
     else:
-        L_.append("No version fired on SNDK that day (or the day was not in the data).")
-    L_ += ["", "Avg fills = how many of the 3 entries filled on average; Avg $ in = average dollars put in. Profit "
-           "factor = money won / money lost. A gap through the stop fills at the open, so a few losses are bigger "
-           "than the stop. Every trade, with its fills, in trades.json."]
-    return {"sessions": [days[0], days[-1]], "n_sessions": len(days), "cells": res, "account": acct, "legs": legs,
-            "versions": {k: v["name"] for k, v in VERSIONS.items()}}, "\n".join(L_) + "\n"
+        L_.append("No signal on SNDK that day.")
+    L_ += ["", "Win % counts a trade closed at the average price as not a win. A gap through the stop fills at the "
+           "open. Every trade, with its fills, in trades.json.gz."]
+    return {"sessions": [days[0], days[-1]], "split": SPLIT, "combos": COMBO_NAME,
+            "versions": {k: v["name"] for k, v in VERSIONS.items()}, "cells": res}, "\n".join(L_) + "\n"
 
 
 # ===================================================================== data
@@ -401,9 +457,8 @@ def load_data(days):
             f.write_bytes(gzip.compress(json.dumps({k: {str(m): round(v) for m, v in dl.items()}
                                                     for k, dl in new.items()}, separators=(",", ":")).encode()))
             print(f"  saved {len(new)} stock-days to {f.relative_to(ROOT)}", flush=True)
-    bars = {}
-    for d in days:
-        bars[d] = V.day_bars(BASKET, d)
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        bars = dict(zip(days, ex.map(lambda d: V.day_bars(BASKET, d), days)))
     return bars, cache
 
 
@@ -412,7 +467,7 @@ def main() -> None:
     ap.add_argument("--demo", action="store_true")
     a = ap.parse_args()
     if a.demo:
-        days = [(datetime(2026, 6, 1) + timedelta(days=k)).date().isoformat() for k in range(21)]
+        days = [(datetime(2026, 11, 2) + timedelta(days=k)).date().isoformat() for k in range(33)]
         days = [d for d in days if datetime.fromisoformat(d).weekday() < 5]
         bars = {d: A.demo_bars(BASKET, d) for d in days}
         cache = {f"{s}|{d}": A.demo_cvd(bars[d][s]) for d in days for s in BASKET}
@@ -422,7 +477,9 @@ def main() -> None:
         days = V.trading_days()
         if days and days[-1] == now_ny.date().isoformat() and now_ny.hour * 60 + now_ny.minute < 12 * 60 + 5:
             days = days[:-1]                       # today's morning is not over yet
-        days = days[-SESSIONS:]
+        days = [d for d in days if d >= WINDOW_FROM]
+        if SESSIONS:
+            days = days[-SESSIONS:]
         bars, cache = load_data(days)
         out = OUT
     diag = os.environ.get("DIAG", "")            # e.g. SNDK,2026-12-04,10:44,10:56: why each version did / didn't fire
@@ -444,16 +501,21 @@ def main() -> None:
         diag_md = "\n".join(lines) + "\n"
         print(diag_md, flush=True)
     trades = []
+    t0 = time.time()
     for d in days:
+        rk = ranks(bars[d])
         for s in BASKET:
             dl = cache.get(f"{s}|{d}")
-            trades += day_trades(s, d, bars[d].get(s, []), {int(m): v for m, v in dl.items()} if dl else None)
+            trades += day_trades(s, d, bars[d].get(s, []), {int(m): v for m, v in dl.items()} if dl else None,
+                                 rk.get(s))
+    print(f"simulated in {time.time() - t0:.0f}s", flush=True)
     print(f"{len(trades)} signals over all versions and sides", flush=True)
     js, md = build_report(trades, days)
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(json.dumps(js, indent=1))
     (out / "report.md").write_text(md + ("\n" + diag_md if diag else ""))
-    (out / "trades.json").write_text(json.dumps(trades, separators=(",", ":")))
+    (out / "trades.json").unlink(missing_ok=True)
+    (out / "trades.json.gz").write_bytes(gzip.compress(json.dumps(trades, separators=(",", ":")).encode()))
     print(md)
 
 

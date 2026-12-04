@@ -39,7 +39,7 @@ for j, c in enumerate(closes):
 x = S.prep(bb, delta)
 vw = x[5]
 assert abs(x[3][turn - 1] - vw[turn - 1]) / 100 < 0.004, (x[3][turn - 1], vw[turn - 1])
-tr = [t for t in S.day_trades("SNDK", "2026-12-04", bb, delta) if t["side"] == "LONG"]
+tr = [t for t in S.day_trades("SNDK", "2026-12-04", bb, delta) if t["side"] == "LONG" and t["c"] == "base"]
 got = {t["v"]: t for t in tr}
 assert "v1" in got and "v2" in got, sorted(got)
 t = got["v1"]
@@ -56,11 +56,32 @@ print(f"SNDK-shaped morning: v1 at {t['time']}, fills {[f[0] for f in r['fills']
 # the mirror: the same morning upside down is a SHORT with the same result
 fb, fd = S.flip(bb, delta)
 fb = [(m, o + 300, h + 300, l + 300, c + 300, v, w + 300) for m, o, h, l, c, v, w in fb]   # positive prices again
-sh = {t["v"]: t for t in S.day_trades("SNDK", "2026-12-04", fb, fd) if t["side"] == "SHORT"}
+sh = {t["v"]: t for t in S.day_trades("SNDK", "2026-12-04", fb, fd) if t["side"] == "SHORT" and t["c"] == "base"}
 assert "v1" in sh and len(sh["v1"]["res"]["scale_trail"]["fills"]) == 3, sorted(sh)
 
 # stop first: a candle through the stop closes everything at the stop
 x = S.prep(bb, delta)
 res = S.manage(x, turn, stop=x[3][turn] + 0.5, exit_rule="t05")
 assert res["why"] == "stop", res
+# deep dip: the made-up dip is ~0.57% off the high and holds above VWAP and E2 -> 0.3% and 0.5% both add the rest,
+# a 1% dip never comes -> stays at two entries
+for dip, n in ((0.003, 3), (0.005, 3), (0.01, 2)):
+    r = S.manage(x, turn, stop=x[3][turn - 1] - 0.05, exit_rule="trail", dip=dip)
+    assert len(r["fills"]) == n, (dip, r)
+# the strength filter: a long needs the top third, a short the bottom third
+weak = {m: 0.1 for m in range(570, 960)}
+strong = {m: 0.9 for m in range(570, 960)}
+only = {"F": S.COMBOS["F"]}
+assert not [t for t in S.day_trades("SNDK", "d", bb, delta, weak, only) if t["side"] == "LONG"]
+assert [t for t in S.day_trades("SNDK", "d", bb, delta, strong, only) if t["side"] == "LONG"]
+# no cap: never fewer trades than with the 3-a-day cap
+n_cap = len([t for t in S.day_trades("SNDK", "d", bb, delta) if t["c"] == "base"])
+n_all = len([t for t in S.day_trades("SNDK", "d", bb, delta) if t["c"] == "A"])
+assert n_all >= n_cap
+# ranks: the stock up the most since the open is 1.0
+rk = S.ranks({"A": [(570, 100, 101, 99, 100, 1, 100), (575, 100, 103, 99, 103, 1, 101)],
+              "B": [(570, 50, 51, 49, 50, 1, 50), (575, 50, 51, 49, 49, 1, 50)],
+              "C": [(570, 10, 11, 9, 10, 1, 10), (575, 10, 11, 9, 10.1, 1, 10)],
+              "D": [(570, 20, 21, 19, 20, 1, 20)], "E": [(570, 30, 31, 29, 30, 1, 30)]})
+assert rk["A"][575] == 1.0 and rk["B"][575] == 0.0, rk
 print("scale-in rules: all checks passed")

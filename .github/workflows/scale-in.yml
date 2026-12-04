@@ -10,8 +10,8 @@ on:
   workflow_dispatch:
     inputs:
       sessions:
-        description: "How many recent sessions (15 = about 3 weeks)"
-        default: "15"
+        description: "How many recent sessions (0 = all since 28 May: unseen + design periods)"
+        default: "0"
       diag:
         description: "Explain one morning: STOCK,DATE,FROM,TO (e.g. SNDK,2026-12-04,10:40,11:05)"
         default: "SNDK,2026-12-04,10:40,11:05"
@@ -39,7 +39,7 @@ jobs:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           ALPACA_RPM: "3000"
-          SESSIONS: ${{ github.event.inputs.sessions || '15' }}
+          SESSIONS: ${{ github.event.inputs.sessions || '0' }}
           DIAG: ${{ github.event.inputs.diag || 'SNDK,2026-12-04,10:40,11:05' }}
         run: python -u engine/scale_in.py
       - name: Publish (research folder + CVD cache)
@@ -47,7 +47,7 @@ jobs:
         run: |
           git config user.name "signal-desk-bot"
           git config user.email "signal-desk-bot@users.noreply.github.com"
-          git add research/scale_in research/vwapcvd/cvd/scalein-*.json.gz 2>/dev/null || true
+          git add -A research/scale_in; git add research/vwapcvd/cvd/scalein-*.json.gz 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Scale-in backtest $(date -u +%F\ %H:%M)"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
