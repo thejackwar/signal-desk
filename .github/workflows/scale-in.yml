@@ -1,0 +1,53 @@
+name: Scale-in reversal backtest
+
+# engine/scale_in.py - Giacomo's 3-step entry (25% at the bottom, 50% of the rest on confirmation, the rest after a
+# small dip) in 5 versions from strict to loose, on the 32 AI stocks, the last SESSIONS sessions. Rebuilds the CVD
+# of stock-days missing from research/vwapcvd/cvd/ (and saves it there). Commits research/scale_in/. Run by hand.
+on:
+  push:
+    branches: [scale-in-backtest]
+    paths: ["engine/scale_in.py", ".github/workflows/scale-in.yml"]
+  workflow_dispatch:
+    inputs:
+      sessions:
+        description: "How many recent sessions (0 = all since 28 May: unseen + design periods)"
+        default: "0"
+      diag:
+        description: "Explain one morning: STOCK,DATE,FROM,TO (e.g. SNDK,2026-12-04,10:40,11:05)"
+        default: "SNDK,2026-12-04,10:40,11:05"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scale-in
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rule checks
+        run: python tests/scalein/test_scale_in.py
+      - name: Backtest
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "3000"
+          SESSIONS: ${{ github.event.inputs.sessions || '0' }}
+          DIAG: ${{ github.event.inputs.diag || 'SNDK,2026-12-04,10:40,11:05' }}
+        run: python -u engine/scale_in.py
+      - name: Publish (research folder + CVD cache)
+        if: always()
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          git add -A research/scale_in; git add research/vwapcvd/cvd/scalein-*.json.gz 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Scale-in backtest $(date -u +%F\ %H:%M)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
