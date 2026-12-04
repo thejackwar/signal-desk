@@ -72,7 +72,14 @@ if UNIVERSE == "sp500":
     OUT = OUT / "sp500"
 FROM = os.environ.get("WINDOW_FROM", "2026-05-28")          # first session with CVD in the cache
 WARM = 20                                                    # sessions before FROM for relative volume
-SETUPS = ["pullback", "orb", "absorption", "levelbreak", "flushbase", "retest_abs", "retest_div", "cvdbase", "vwapcvd"]
+SETUPS = ["pullback", "orb", "absorption", "levelbreak", "flushbase", "retest_abs", "retest_div", "cvdbase", "vwapcvd", "exhaust"]
+# exhaust (4 Dec 2026, Giacomo's SNDK 1 Dec: reversal BUY at 09:40 after the opening flush, reversal SELL at 09:59 at the top
+#   of the bounce): an exhaustion reversal.
+#   BUY: in the last EX_LOOK minutes price fell EX_MOVE+ from its high to a low set in the last 3 minutes; at that low the
+#   close was EX_Z+ standard deviations under VWAP; CVD fell during the drop (sellers drove it); now a minute closes above
+#   the previous close, in the upper half of its range, on net buying. SELL = mirror (fast rise, stretched above VWAP, CVD
+#   rose, then a close under the previous close in the lower half of the candle on net selling - a wick at the top is fine).
+#   Stop beyond the extreme. Fields: move (% of the run), z (sigma at the extreme), cvd_run (CVD change over the run / shares).
 # vwapcvd (4 Dec 2026, Giacomo's SNDK 3 Dec: price pulled back to VWAP, CVD turned up, ride it until CVD stops rising ~101):
 #   LONG: most of the session so far (VB_SESS of the closes before the pullback) above VWAP; in the last VB_LOOK minutes
 #   price came down to VWAP (a low within VB_NEAR of it, at most VB_UNDER under it) and closed at or under it in the last
@@ -121,6 +128,7 @@ EOD = 955
 # target variants tested on every signal (1 Dec 2026): win at +0.75% / +1.0% instead of +0.5%, same 1% stop
 TARGETS = {"usd_t75": 75.0, "usd_t100": 100.0}
 VB_LOOK, VB_SESS, VB_NEAR, VB_UNDER = 20, 0.6, 0.002, 0.015
+EX_LOOK, EX_MOVE, EX_Z = 20, 0.025, 1.0
 CVD_EXITS = {"cvd_dd25": ("dd", 0.25), "cvd_dd40": ("dd", 0.40), "cvd_dd60": ("dd", 0.60),
              "cvd_nh10": ("nh", 10), "cvd_nh20": ("nh", 20)}
 
@@ -153,6 +161,11 @@ def signals(bb, delta, prev=None):
     if delta is None or len(bb) < 6 or bb[0][0] != 570:   # causal: works on a morning so far (live)
         return []
     vwap, cvd = series(bb, delta)
+    vsd, _pv, _pv2, _vv = [], 0.0, 0.0, 0.0                 # sigma of (h + l + c) / 3 around VWAP, volume-weighted
+    for b in bb:
+        tp = (b[2] + b[3] + b[4]) / 3
+        _pv += tp * b[5]; _pv2 += tp * tp * b[5]; _vv += b[5]
+        vsd.append(max(0.0, _pv2 / _vv - (_pv / _vv) ** 2) ** 0.5 if _vv else 0.0)
     M = [b[0] for b in bb]
     O, H, L, C, Vo = ([b[k] for b in bb] for k in (1, 2, 3, 4, 5))
     D = [cvd[0]] + [cvd[i] - cvd[i - 1] for i in range(1, len(cvd))]       # per-minute delta
@@ -346,6 +359,31 @@ def signals(bb, delta, prev=None):
                     beyond = (cvd[r] >= cvd[a]) if side < 0 else (cvd[r] <= cvd[a])
                     stp = (max(H[a], H[r]) + C[i] * 0.0002) if side < 0 else (min(L[a], L[r]) - C[i] * 0.0002)
                     add("retest_abs" if beyond else "retest_div", side, i, stp)
+        # --- exhaustion reversal (exhaust)
+        if i >= 3:
+            w0 = max(0, i - EX_LOOK)
+            for side in (1, -1):
+                # side 1 = BUY after a drop: the extreme is the window's low
+                ke = min(range(w0, i + 1), key=lambda k: L[k]) if side > 0 else max(range(w0, i + 1), key=lambda k: H[k])
+                if i - ke > 2:
+                    continue
+                ks = max(range(w0, ke + 1), key=lambda k: H[k]) if side > 0 else min(range(w0, ke + 1), key=lambda k: L[k])
+                move = (H[ks] / L[ke] - 1) if side > 0 else (H[ke] / L[ks] - 1)
+                if move < EX_MOVE:
+                    continue
+                zc = (C[ke] - vwap[ke]) / vsd[ke] if vsd[ke] > 0 else 0.0
+                if -side * zc < EX_Z:
+                    continue
+                vr = sum(Vo[ks:ke + 1]) or 1
+                cvd_run = (cvd[ke] - cvd[ks]) / vr
+                if -side * cvd_run <= 0:                           # CVD did not drive the run
+                    continue
+                rng = H[i] - L[i]
+                pos = (C[i] - L[i]) / rng if rng > 0 else 0.5
+                if side > 0 and C[i] > C[i - 1] and pos >= 0.5 and D[i] > 0 or \
+                        side < 0 and C[i] < C[i - 1] and pos <= 0.5 and D[i] < 0:
+                    add("exhaust", side, i, (L[ke] if side > 0 else H[ke]) - side * C[i] * 0.0002,
+                        {"move": round(move * 100, 2), "z": round(-side * zc, 2), "cvd_run": round(-side * cvd_run, 3)})
         # --- VWAP bounce with a CVD turn (vwapcvd)
         if i >= VB_LOOK + 10 and m >= 585:
             w0 = i - VB_LOOK
