@@ -33,7 +33,11 @@ def score(model, f, side):
 
 def main():
     req = json.loads((OUT / "score_request.json").read_text())
-    sym, d = req["sym"].upper(), req["date"]
+    for d in req.get("dates") or [req["date"]]:
+        one(req["sym"].upper(), d)
+
+
+def one(sym, d):
     model = json.loads((OUT / "model.json").read_text())
     days = V.trading_days()
     k = days.index(d)
