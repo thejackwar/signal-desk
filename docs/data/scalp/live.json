@@ -1,6 +1,6 @@
 {
  "date": "2026-12-04",
- "status": "done for today (settled after the close)",
+ "status": "settled",
  "updated": "12:00:00",
  "basket": [
   "NVDA",
@@ -2279,8 +2279,9 @@
    "rvol": 0.67,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "CLOSED 15:55",
+   "usd": -11.64,
+   "closed": "15:55"
   },
   {
    "s": "KLAC",
@@ -2393,8 +2394,9 @@
    "rvol": 1.14,
    "top3": true,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:41"
   },
   {
    "s": "MRVL",
@@ -2886,9 +2888,10 @@
    "rvol": 1.14,
    "top3": true,
    "detected": 0.38,
-   "result": "open",
-   "usd": null,
-   "taken": false
+   "result": "WIN",
+   "usd": 25.0,
+   "taken": false,
+   "closed": "12:41"
   },
   {
    "s": "HPE",
@@ -3873,8 +3876,9 @@
    "rvol": 0.59,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "15:06"
   },
   {
    "s": "SMCI",
@@ -3958,8 +3962,9 @@
    "rvol": 0.59,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "15:04"
   },
   {
    "s": "ANET",
@@ -4014,8 +4019,9 @@
    "rvol": 0.48,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:10"
   },
   {
    "s": "ORCL",
@@ -4041,8 +4047,9 @@
    "rvol": 1.85,
    "top3": true,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:11"
   },
   {
    "s": "AVGO",
@@ -4446,8 +4453,9 @@
    "rvol": 1.14,
    "top3": true,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "13:09"
   },
   {
    "s": "GOOGL",
@@ -4473,8 +4481,9 @@
    "rvol": 0.52,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "13:01"
   },
   {
    "s": "META",
@@ -4500,8 +4509,9 @@
    "rvol": 1.02,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "13:03"
   },
   {
    "s": "VRT",
@@ -4585,8 +4595,9 @@
    "rvol": 0.55,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:22"
   }
  ],
  "plan": {
