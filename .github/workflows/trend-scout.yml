@@ -1,0 +1,41 @@
+name: Trend scout (research)
+
+# engine/trend_scout.py - can order flow (CVD, VWAP, volume, opening range, QQQ/SMH) spot the first two hours' big trend
+# moves early? Learns on the first 2/3 of the sessions, judges on the rest. Commits research/trend_scout/ (not the website).
+on:
+  push:
+    branches: [trend-scout]
+    paths: [engine/trend_scout.py, .github/workflows/trend-scout.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trend-scout
+  cancel-in-progress: false
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q numpy scikit-learn
+      - name: Research
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_RPM: "1000"
+        run: python -u engine/trend_scout.py
+      - name: Publish (research folder only)
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          git add research/trend_scout
+          git diff --cached --quiet && exit 0
+          git commit -m "Trend scout research $(date -u +%F\ %H:%M)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
