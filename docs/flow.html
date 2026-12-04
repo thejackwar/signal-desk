@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080B12">
+<title>Live Flow</title>
+<script src="sections.js?v=6" defer></script>
+<link rel="icon" href="favicon.ico?v=3" sizes="any">
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=3">
+<link rel="apple-touch-icon" href="icon-180.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+/* Live Flow (4 Dec 2026): type a ticker, see the live 1-minute chart and who is buying and selling, in real time.
+   Same dark design as the rest of the site. */
+:root {
+  --bg: #080B12; --card: #10151F; --fill: #18202E; --hair: #2B3850; --hair-2: #212B3D;
+  --fg: #E8EEFF; --muted: #9CA7C2; --faint: #8390AC; --accent: #4D8DFF; --accent2: #22D3EE;
+  --up: #34D399; --dn: #FB7185; --warn: #F5B544; --c-bg: #0D111A; --c-grid: #1A2130; --c-txt: #B0B9CF;
+  --font: Sora, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; }
+body { color: var(--fg); font: 15px/1.45 var(--font); letter-spacing: -.01em; -webkit-font-smoothing: antialiased; font-feature-settings: "tnum";
+  background: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 65%), var(--bg); background-attachment: fixed;
+  padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)); }
+a { color: #7FAEFF; text-decoration: none; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 0 16px; }
+@media (max-width: 560px) { .wrap { padding: 0 10px; } }
+header.top { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 16px 0 10px; }
+header.top h1 { font-size: 24px; margin: 0; font-weight: 700; letter-spacing: -.03em; }
+form.pick { display: flex; gap: 8px; }
+form.pick input { width: 150px; height: 40px; background: var(--card); border: 1px solid var(--hair); border-radius: 10px; padding: 0 12px;
+  color: var(--fg); font: 600 16px var(--font); text-transform: uppercase; }
+form.pick input::placeholder { text-transform: none; color: var(--faint); font-weight: 400; }
+button, select { font: 500 14px var(--font); color: var(--fg); background: var(--card); border: 1px solid var(--hair); border-radius: 10px; padding: 0 12px; height: 40px; cursor: pointer; }
+button.go { background: var(--accent); color: #080B12; border-color: var(--accent); font-weight: 600; }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; }
+.quick button { height: 30px; font-size: 12px; padding: 0 9px; border-radius: 8px; color: var(--muted); }
+.status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); display: inline-block; }
+.dot.live { background: var(--up); box-shadow: 0 0 0 0 rgba(52,211,153,.6); animation: pulse 1.6s infinite; }
+.dot.warn { background: var(--warn); }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.55); } 70% { box-shadow: 0 0 0 8px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+
+.quote { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 2px 0 10px; }
+.quote .sym { font-size: 30px; font-weight: 700; letter-spacing: -.03em; }
+.quote .px { font: 600 28px var(--mono); }
+.chg.pos { color: var(--up); } .chg.neg { color: var(--dn); }
+.quote .k { color: var(--muted); font-size: 13px; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; align-items: start; }
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card); border: 1px solid var(--hair-2); border-radius: 14px; }
+.charts { overflow: hidden; position: relative; }
+#cPrice { height: 470px; } #cCvd { height: 170px; border-top: 1px solid var(--hair-2); }
+@media (max-width: 560px) { #cPrice { height: 340px; } #cCvd { height: 130px; } }
+.plab { position: absolute; left: 10px; z-index: 3; font-size: 12px; color: var(--muted); pointer-events: none; }
+.plab b { color: var(--fg); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--hair-2); }
+.legend i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; border-radius: 2px; }
+
+.side { display: flex; flex-direction: column; gap: 12px; }
+.panel { padding: 14px; }
+.panel h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.panel h2 select { height: 28px; font-size: 12px; padding: 0 6px; border-radius: 7px; text-transform: none; letter-spacing: 0; }
+
+.verdict { font-size: 20px; font-weight: 700; letter-spacing: -.02em; margin-bottom: 4px; }
+.verdict.bull { color: var(--up); } .verdict.bear { color: var(--dn); } .verdict.flat { color: var(--fg); }
+.meter { position: relative; height: 10px; border-radius: 6px; background: linear-gradient(90deg, var(--dn), #3a4358 50%, var(--up)); margin: 10px 0 4px; }
+.meter b { position: absolute; top: -4px; width: 4px; height: 18px; background: #fff; border-radius: 2px; transform: translateX(-2px); transition: left .4s; }
+.meter-k { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); }
+.state { margin: 10px 0 6px; padding: 10px 12px; border-radius: 10px; background: var(--fill); font-size: 14px; }
+.state.warn { border: 1px solid var(--warn); }
+.state b { display: block; margin-bottom: 2px; }
+ul.why { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+ul.why li { margin: 3px 0; } ul.why b { color: var(--fg); font-weight: 600; }
+
+table.win { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.win td { padding: 5px 0; } table.win td:first-child { color: var(--muted); width: 54px; }
+.split { display: flex; height: 16px; border-radius: 5px; overflow: hidden; background: var(--fill); }
+.split .b { background: var(--up); } .split .s { background: var(--dn); }
+.num { font-family: var(--mono); font-size: 12px; text-align: right; white-space: nowrap; padding-left: 8px !important; }
+.pos { color: var(--up); } .neg { color: var(--dn); }
+
+.nbbo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-family: var(--mono); }
+.nbbo div { background: var(--fill); border-radius: 8px; padding: 8px; text-align: center; }
+.nbbo .bid { color: var(--up); } .nbbo .ask { color: var(--dn); }
+.nbbo small { display: block; font-family: var(--font); color: var(--faint); font-size: 11px; }
+.book { width: 100%; border-collapse: collapse; font: 12px var(--mono); margin-top: 8px; }
+.book td { padding: 1px 4px; position: relative; }
+.book td .bg { position: absolute; top: 1px; bottom: 1px; opacity: .22; border-radius: 2px; }
+.book tr.wall td { font-weight: 700; }
+.book .b .bg { right: 0; background: var(--up); } .book .a .bg { left: 0; background: var(--dn); }
+
+.tape { font: 12px var(--mono); max-height: 360px; overflow-y: auto; }
+.tape div { display: grid; grid-template-columns: 74px 1fr 1fr 18px; gap: 6px; padding: 2px 4px; border-radius: 4px; }
+.tape .b { color: var(--up); } .tape .s { color: var(--dn); } .tape .n { color: var(--muted); }
+.tape .big { font-weight: 700; background: color-mix(in srgb, currentColor 14%, transparent); }
+.tape div span:nth-child(2), .tape div span:nth-child(3) { text-align: right; }
+.bigs { font: 12px var(--mono); max-height: 220px; overflow-y: auto; }
+.bigs div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 4px; border-bottom: 1px solid var(--hair-2); }
+.empty { color: var(--faint); font-size: 13px; padding: 6px 0; }
+.note { font-size: 12px; color: var(--faint); margin: 12px 0 0; line-height: 1.5; }
+.err { color: var(--dn); font-size: 14px; padding: 10px 0; }
+.prog { height: 3px; background: var(--fill); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.prog b { display: block; height: 100%; width: 0; background: var(--accent2); transition: width .3s; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Live Flow</h1>
+    <form class="pick" id="pick" autocomplete="off">
+      <input id="sym" placeholder="Ticker, e.g. NVDA" aria-label="Ticker" spellcheck="false">
+      <button class="go" type="submit">Go</button>
+    </form>
+    <div class="quick" id="quick"></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="stat">Type a ticker</span></div>
+  </header>
+
+  <div class="quote" id="quote"></div>
+  <div class="prog" id="prog" hidden><b></b></div>
+  <div class="err" id="err" hidden></div>
+
+  <div class="grid">
+    <div>
+      <div class="card charts">
+        <div class="plab" style="top:8px" id="labP"></div>
+        <div id="cPrice"></div>
+        <div class="plab" id="labC"></div>
+        <div id="cCvd"></div>
+        <div class="legend">
+          <span><i style="background:#F5B544"></i>VWAP</span>
+          <span><i style="background:var(--up)"></i>buy volume / big buy ▲</span>
+          <span><i style="background:var(--dn)"></i>sell volume / big sell ▼</span>
+          <span>Lower pane: CVD candles (cumulative buys − sells, reset at the 09:30 open for stocks, 00:00 UTC for crypto) and each minute&#39;s delta</span>
+        </div>
+      </div>
+      <p class="note">Buy = a trade at or above the ask (a buyer paying up), sell = at or below the bid, inside the spread: by which side
+        it was closer to - the same split ATAS uses. Stocks: every SIP trade from Alpaca, checked against the bid/ask standing at that moment,
+        refreshed every ~1.5 seconds; auction and odd prints are left out. Crypto: Binance live trades (the taker side) and its order book.
+        Information only, not advice.</p>
+    </div>
+
+    <div class="side">
+      <div class="card panel">
+        <h2>Live read</h2>
+        <div id="read"><div class="empty">Waiting for data…</div></div>
+      </div>
+      <div class="card panel">
+        <h2>Buying vs selling</h2>
+        <div id="wins"></div>
+      </div>
+      <div class="card panel">
+        <h2><span id="bookTitle">Bid / ask</span></h2>
+        <div id="book"></div>
+      </div>
+      <div class="card panel">
+        <h2>Big orders <select id="bigMin" aria-label="Big order size"></select></h2>
+        <div class="bigs" id="bigs"></div>
+      </div>
+      <div class="card panel">
+        <h2>Tape <select id="tapeMin" aria-label="Smallest trade shown"></select></h2>
+        <div class="tape" id="tape"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="flow.js?v=1"></script>
+</body>
+</html>
