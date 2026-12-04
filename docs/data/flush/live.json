@@ -412,10 +412,24 @@
    "cvd_k": 4.1,
    "vwap": 355.5,
    "levels": "VWAP 355.50 (+1.1%), Prev low 365.00 (+3.8%), Half gap 366.65 (+4.2%), Prev VAL 373.54 (+6.2%)"
+  },
+  {
+   "s": "AVGO",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "10:30",
+   "entry": 314.28,
+   "stop": 312.64,
+   "flush_pct": -4.69,
+   "risk_pct": 0.52,
+   "vol_x": 0.9,
+   "cvd_k": -136.9,
+   "vwap": 319.89,
+   "levels": "VWAP 319.89 (+1.8%), Half gap 336.05 (+6.9%), Prev low 337.81 (+7.5%), Prev VAL 340.85 (+8.5%)"
   }
  ],
  "status": "watching",
- "updated": "10:25:06",
+ "updated": "10:30:06",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
