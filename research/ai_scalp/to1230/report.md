@@ -176,7 +176,7 @@ Win = closed in profit. Held % = trades that reached +$50 and looked promising, 
 | pullback short top3 | run: candles+room, floor +$50 | 277 | 68.2 | 49.3 | 2.75 | 763 | 53.4 | 48.3 | -0.92 | -84 |
 | pullback short top3 | run: candles+room, floor +$25 | 277 | 68.2 | 48.9 | 2.42 | 670 | 53.4 | 47.6 | -2.66 | -242 |
 
-How held trades ended: run: candles+room, floor +$50: floor 14802, level 941, momentum 1213, time 12; run: candles+room, floor +$25: floor 5518, level 2234, momentum 9184, time 32; run: candles+CVD+room, floor +$50: floor 12960, level 794, momentum 1078, time 12; run: candles+CVD+room, floor +$25: floor 4632, level 1909, momentum 8271, time 32
+How held trades ended: run: candles+CVD+room, floor +$50: floor 12960, level 794, momentum 1078, time 12; run: candles+CVD+room, floor +$25: floor 4632, level 1909, momentum 8271, time 32; run: candles+room, floor +$50: floor 14802, level 941, momentum 1213, time 12; run: candles+room, floor +$25: floor 5518, level 2234, momentum 9184, time 32
 
 ## Focus: pullback shorts on the top-3 stocks (entries 09:30-11:30 New York)
 
@@ -534,3 +534,32 @@ Market filter (QQQ on the trade's side of its VWAP), exit until CVD gives back 4
 | top-3 rel. volume | 331 | 34.7 | -7.28 | -8.89 | -4.14 |
 
 Filters: mkt = QQQ on the trade's side of its VWAP; semis = same for SMH; inplay = first-5-minute volume >= 1.5x its 20-session average or a 2%+ gap; top3 = one of the day's 3 basket stocks with the highest first-5-minute relative volume. A gap through the stop fills at the open, so a few losses are bigger than the stop. Every trade in trades.json.gz; the older R-multiple grid is in backtest.json ("r_grid").
+
+## Direction only: does price go the signal's way? (4 Dec 2026)
+
+Right % = share of signals where the close N minutes later is past the entry in the signal's direction (buy: higher, sell: lower); avg = the average move in the signal's direction, %. A coin flip is 50%. Worth showing on the chart only if right % is above 50 in BOTH the first part and the unseen months.
+
+| Signal | Side | Count | 5 min right % / avg % | 15 min right % / avg % | 30 min right % / avg % | 60 min right % / avg % | 15 min right %: first part / unseen | 30 min: first / unseen |
+|---|---|---|---|---|---|---|---|---|
+| absorb | buy | 19530 | 50.8 / 0.009 | 50.7 / 0.001 | 50.2 / -0.009 | 50.7 / -0.001 | 50.5 / 50.9 | 50.4 / 49.9 |
+| absorb | sell | 18692 | 49.2 / -0.004 | 50.2 / 0.016 | 51.2 / 0.037 | 50.7 / 0.05 | 50.2 / 50.3 | 51.1 / 51.3 |
+| absorption | buy | 442 | 48.6 / -0.023 | 48.4 / -0.054 | 51.8 / -0.043 | 50.5 / -0.067 | 51.3 / 44.0 | 53.6 / 49.1 |
+| absorption | sell | 378 | 54.5 / 0.073 | 53.4 / 0.049 | 51.3 / 0.054 | 52.1 / 0.123 | 53.8 / 52.6 | 53.8 / 45.7 |
+| cvdbase | buy | 5417 | 49.3 / 0.002 | 49.9 / 0.007 | 49.1 / -0.002 | 48.9 / 0.001 | 50.7 / 48.4 | 50.0 / 47.4 |
+| cvdbase | sell | 5287 | 48.0 / -0.003 | 48.7 / 0.009 | 48.6 / 0.006 | 47.5 / -0.006 | 49.8 / 46.3 | 49.1 / 47.7 |
+| flow | buy | 26922 | 49.8 / 0.003 | 49.8 / -0.001 | 48.9 / -0.016 | 48.4 / -0.03 | 50.1 / 49.1 | 49.5 / 47.5 |
+| flow | sell | 27025 | 49.3 / 0.0 | 49.8 / 0.006 | 49.6 / 0.004 | 49.6 / 0.013 | 50.0 / 49.3 | 49.2 / 50.4 |
+| flushbase | buy | 2193 | 49.0 / -0.015 | 48.8 / -0.054 | 48.2 / -0.1 | 49.5 / -0.126 | 50.5 / 45.3 | 49.1 / 46.6 |
+| flushbase | sell | 1911 | 50.4 / 0.014 | 51.0 / 0.014 | 52.3 / 0.037 | 50.3 / 0.064 | 52.1 / 48.5 | 52.1 / 52.7 |
+| levelbreak | buy | 1314 | 47.6 / -0.005 | 50.6 / 0.004 | 50.7 / 0.017 | 49.8 / 0.008 | 49.7 / 52.6 | 51.3 / 49.4 |
+| levelbreak | sell | 1367 | 49.4 / 0.003 | 50.1 / 0.009 | 49.3 / 0.005 | 51.1 / 0.032 | 47.7 / 56.0 | 47.5 / 53.7 |
+| orb | buy | 284 | 46.1 / -0.04 | 45.4 / -0.062 | 46.1 / -0.156 | 50.7 / -0.018 | 47.5 / 40.0 | 44.6 / 50.0 |
+| orb | sell | 322 | 51.9 / 0.009 | 46.6 / -0.049 | 48.8 / -0.005 | 47.2 / 0.027 | 46.4 / 46.9 | 48.2 / 50.0 |
+| pullback | buy | 3291 | 49.6 / 0.006 | 48.9 / 0.0 | 49.0 / -0.025 | 48.4 / -0.041 | 49.2 / 48.4 | 48.7 / 49.8 |
+| pullback | sell | 3410 | 49.6 / -0.001 | 50.0 / 0.011 | 50.0 / 0.031 | 49.5 / 0.023 | 49.0 / 52.2 | 49.0 / 52.3 |
+| retest_abs | buy | 553 | 47.7 / -0.023 | 51.5 / -0.026 | 50.3 / -0.016 | 50.5 / -0.045 | 52.5 / 49.4 | 52.0 / 46.5 |
+| retest_abs | sell | 628 | 45.2 / -0.035 | 49.8 / 0.0 | 53.8 / 0.073 | 51.4 / 0.047 | 48.2 / 53.1 | 53.9 / 53.6 |
+| retest_div | buy | 522 | 45.6 / -0.059 | 45.6 / -0.039 | 50.0 / -0.041 | 51.7 / 0.0 | 43.6 / 48.4 | 47.5 / 53.5 |
+| retest_div | sell | 538 | 51.1 / 0.008 | 51.1 / 0.021 | 53.9 / 0.079 | 54.5 / 0.123 | 54.9 / 44.2 | 54.6 / 52.6 |
+| vwapcvd | buy | 1856 | 48.3 / -0.016 | 48.7 / -0.038 | 46.7 / -0.05 | 48.2 / -0.051 | 48.8 / 48.6 | 46.1 / 48.3 |
+| vwapcvd | sell | 2090 | 47.9 / -0.013 | 47.5 / -0.017 | 47.2 / -0.033 | 48.3 / -0.036 | 46.8 / 48.7 | 47.2 / 47.1 |
