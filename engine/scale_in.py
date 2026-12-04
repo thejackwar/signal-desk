@@ -283,7 +283,34 @@ def day_trades(s: str, d: str, bb, delta, rank: dict | None = None, combos=None)
                     out.append({"c": cn, "s": s, "d": d, "v": vk, "side": "LONG" if side > 0 else "SHORT",
                                 "at": M[i] + 1, "time": f"{(M[i] + 1) // 60:02d}:{(M[i] + 1) % 60:02d}",
                                 "entry": abs(x[4][i]), "stop": round(abs(stop), 4), "bottom": abs(x[3][bk]),
-                                "res": res})
+                                "dir": direction(x, i), "res": res})
+    return out
+
+
+HORIZONS = (5, 15, 30)
+RACES = (0.0025, 0.005, 0.01)
+
+
+def direction(x, i) -> dict:
+    """Long form, from the E1 close: is price on the bot's side after 5/15/30 min (1/0), and does it go +X% before
+    -X% (1), -X% first (0) or neither by 11:45 (None). One candle touching both = against (cautious)."""
+    M, O, H, L, C = x[0], x[1], x[2], x[3], x[4]
+    e, ref, out = C[i], abs(C[i]), {}
+    for h in HORIZONS:
+        k = next((k for k in range(i + 1, len(M)) if M[k] >= M[i] + h), None)
+        out[f"m{h}"] = None if k is None else int(C[k] > e)
+    for r in RACES:
+        res = None
+        for k in range(i + 1, len(M)):
+            if M[k] >= HARD:
+                break
+            if L[k] <= e - r * ref:
+                res = 0
+                break
+            if H[k] >= e + r * ref:
+                res = 1
+                break
+        out[f"r{r * 100:g}"] = res
     return out
 
 
@@ -347,6 +374,38 @@ def legs_of(rows):
         for j, (p_, u, _) in enumerate(r["fills"]):
             g[j].append(sd * (r["exit"] - p_) / p_ * 1000)
     return g
+
+
+def direction_report(trades, days) -> str:
+    """How often price goes the bot's way after the first entry signal. No sizing, no profit."""
+    cols = [f"m{h}" for h in HORIZONS] + [f"r{r * 100:g}" for r in RACES]
+    head = ([f"right side after {h} min" for h in HORIZONS]
+            + [f"+{r * 100:g}% before -{r * 100:g}%" for r in RACES])
+    L_ = [f"# Does price go the way the bot picks? AI stocks, {days[0]} to {days[-1]}", "",
+          "From the close of the signal candle (the first entry). 'right side after N min' = the close N minutes later "
+          "is above the entry (long) / below it (short). '+X% before -X%' = price moves X% the bot's way before it "
+          "moves X% against it (signals where neither happened by 11:45 are left out; a candle that touches both "
+          "counts as against). 50% = a coin flip. No position sizes, no profit.", "",
+          f"unseen = before {SPLIT} (the rules were not designed on it); design = {SPLIT} on.", ""]
+    for cn in ("base", "F"):
+        for pk in ("unseen", "design"):
+            rows_all = [t for t in trades if t["c"] == cn and (t["d"] >= SPLIT) == (pk == "design")]
+            if not rows_all:
+                continue
+            L_ += [f"## {COMBO_NAME[cn]} - {pk}", "", "| Version | Side | Signals | " + " | ".join(head) + " |",
+                   "|---|---|---|" + "---|" * len(head)]
+            for vk, p in VERSIONS.items():
+                for side in ("LONG", "SHORT", "both"):
+                    rows = [t for t in rows_all if t["v"] == vk and (side == "both" or t["side"] == side)]
+                    if not rows:
+                        continue
+                    cells = []
+                    for c in cols:
+                        v = [t["dir"][c] for t in rows if t["dir"][c] is not None]
+                        cells.append(f"{100 * sum(v) / len(v):.1f}%" if v else "-")
+                    L_.append(f"| {vk} {p['name']} | {side} | {len(rows)} | " + " | ".join(cells) + " |")
+            L_.append("")
+    return "\n".join(L_) + "\n"
 
 
 def build_report(trades, days):
@@ -514,6 +573,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(json.dumps(js, indent=1))
     (out / "report.md").write_text(md + ("\n" + diag_md if diag else ""))
+    (out / "direction.md").write_text(direction_report(trades, days))
     (out / "trades.json").unlink(missing_ok=True)
     (out / "trades.json.gz").write_bytes(gzip.compress(json.dumps(trades, separators=(",", ":")).encode()))
     print(md)
