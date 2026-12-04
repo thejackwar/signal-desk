@@ -254,4 +254,201 @@ By month (close at +$50): 2026-05 7 trades -100$, 2026-06 35 trades -200$, 2026-
 | 2026-10 | 67.5 / 2,843 | 64.3 / -286 | 52.2 / -1,950 | 68.3 / 2,107 | 66.5 / 120 | 60.9 / -1,117 | 68.0 / 369 | 63.1 / -3,757 |
 | 2026-11 | 61.6 / -4,836 | 75.0 / 700 | 65.1 / -308 | 70.7 / 1,056 | 68.8 / 2,142 | 61.1 / -850 | 59.2 / -1,482 | 65.6 / -1,200 |
 
+## CVD context rules (4 Dec 2026, after the SNDK pullback short of 3 Dec)
+
+Each rule SKIPS a signal. absorbed = price moved 0.3%+ against the trade off the last 10 minutes' extreme while CVD went WITH the trade (short: price up off the low while CVD falls = sellers absorbed). flow_corr = correlation of 1-minute price change with 1-minute delta over 15 min. sess_vw = share of the session's closes on the trade's side of VWAP. vw30 = VWAP rising (long) / falling (short) over 30 min. A rule is worth keeping only if it lifts the avg $ in BOTH periods.
+
+| Cell | Rule | Kept | Kept win % | Kept avg $ | First part kept / avg $ | Unseen kept / avg $ | Skipped | Skipped win % | Skipped avg $ |
+|---|---|---|---|---|---|---|---|---|---|
+| pullback short top3 (tier A) | none | 228 | 70.6 | 6.4 | 149 / 5.43 | 79 / 8.23 | 0 | - | - |
+| pullback short top3 (tier A) | not absorbed | 200 | 70.0 | 5.49 | 132 / 3.02 | 68 / 10.29 | 28 | 75.0 | 12.89 |
+| pullback short top3 (tier A) | flow_corr >= 0 | 222 | 70.7 | 6.58 | 145 / 6.27 | 77 / 7.14 | 6 | 66.7 | 0.0 |
+| pullback short top3 (tier A) | flow_corr >= 0.2 | 207 | 71.0 | 7.05 | 136 / 6.69 | 71 / 7.75 | 21 | 66.7 | 0.0 |
+| pullback short top3 (tier A) | sess_vw >= 50% | 167 | 68.9 | 3.65 | 110 / 5.54 | 57 / 0.0 | 61 | 75.4 | 13.94 |
+| pullback short top3 (tier A) | vw30 with trade | 172 | 68.0 | 2.31 | 112 / 0.88 | 60 / 5.0 | 56 | 78.6 | 18.96 |
+| pullback short top3 (tier A) | session CVD with trade | 112 | 70.5 | 6.78 | 75 / 5.46 | 37 / 9.46 | 116 | 70.7 | 6.03 |
+| pullback short top3 (tier A) | not absorbed + sess_vw >= 50% | 143 | 67.8 | 2.08 | 96 / 3.63 | 47 / -1.06 | 85 | 75.3 | 13.67 |
+| pullback short top3 (tier A) | not absorbed + flow_corr >= 0 | 195 | 69.7 | 5.12 | 129 / 3.09 | 66 / 9.09 | 33 | 75.8 | 13.97 |
+| pullback short top3 (tier A) | all three | 141 | 68.1 | 2.47 | 94 / 4.24 | 47 / -1.06 | 87 | 74.7 | 12.78 |
+| levelbreak VWAP long (tier A) | none | 417 | 68.6 | 5.58 | 280 / 2.87 | 137 / 11.11 | 0 | - | - |
+| levelbreak VWAP long (tier A) | not absorbed | 417 | 68.6 | 5.58 | 280 / 2.87 | 137 / 11.11 | 0 | - | - |
+| levelbreak VWAP long (tier A) | flow_corr >= 0 | 408 | 69.1 | 6.44 | 276 / 3.82 | 132 / 11.91 | 9 | 44.4 | -33.33 |
+| levelbreak VWAP long (tier A) | flow_corr >= 0.2 | 391 | 69.1 | 5.85 | 266 / 2.99 | 125 / 11.92 | 26 | 61.5 | 1.59 |
+| levelbreak VWAP long (tier A) | sess_vw >= 50% | 364 | 68.7 | 5.63 | 245 / 2.47 | 119 / 12.14 | 53 | 67.9 | 5.24 |
+| levelbreak VWAP long (tier A) | vw30 with trade | 399 | 70.2 | 8.09 | 266 / 5.47 | 133 / 13.33 | 18 | 33.3 | -50.0 |
+| levelbreak VWAP long (tier A) | session CVD with trade | 304 | 68.8 | 5.1 | 203 / 0.52 | 101 / 14.3 | 113 | 68.1 | 6.89 |
+| levelbreak VWAP long (tier A) | not absorbed + sess_vw >= 50% | 364 | 68.7 | 5.63 | 245 / 2.47 | 119 / 12.14 | 53 | 67.9 | 5.24 |
+| levelbreak VWAP long (tier A) | not absorbed + flow_corr >= 0 | 408 | 69.1 | 6.44 | 276 / 3.82 | 132 / 11.91 | 9 | 44.4 | -33.33 |
+| levelbreak VWAP long (tier A) | all three | 356 | 69.4 | 6.74 | 241 / 3.55 | 115 / 13.43 | 61 | 63.9 | -1.18 |
+| flushbase absorbed (tier A) | none | 649 | 70.0 | 5.24 | 426 / 4.92 | 223 / 5.86 | 0 | - | - |
+| flushbase absorbed (tier A) | not absorbed | 644 | 70.0 | 5.36 | 425 / 4.82 | 219 / 6.42 | 5 | 60.0 | -10.0 |
+| flushbase absorbed (tier A) | flow_corr >= 0 | 608 | 69.2 | 4.2 | 402 / 4.47 | 206 / 3.67 | 41 | 80.5 | 20.73 |
+| flushbase absorbed (tier A) | flow_corr >= 0.2 | 549 | 69.0 | 3.92 | 371 / 3.5 | 178 / 4.81 | 100 | 75.0 | 12.5 |
+| flushbase absorbed (tier A) | sess_vw >= 50% | 39 | 74.4 | 13.54 | 21 / 7.14 | 18 / 21.0 | 610 | 69.7 | 4.71 |
+| flushbase absorbed (tier A) | vw30 with trade | 44 | 86.4 | 29.55 | 24 / 25.0 | 20 / 35.0 | 605 | 68.8 | 3.48 |
+| flushbase absorbed (tier A) | session CVD with trade | 74 | 74.3 | 12.36 | 44 / 13.93 | 30 / 10.05 | 575 | 69.4 | 4.33 |
+| flushbase absorbed (tier A) | not absorbed + sess_vw >= 50% | 38 | 73.7 | 12.58 | 20 / 5.0 | 18 / 21.0 | 611 | 69.7 | 4.79 |
+| flushbase absorbed (tier A) | not absorbed + flow_corr >= 0 | 604 | 69.4 | 4.39 | 401 / 4.36 | 203 / 4.46 | 45 | 77.8 | 16.67 |
+| flushbase absorbed (tier A) | all three | 34 | 70.6 | 8.18 | 19 / 2.63 | 15 / 15.2 | 615 | 69.9 | 5.08 |
+| pullback long | none | 2579 | 65.1 | -0.93 | 1770 / 0.08 | 809 / -3.15 | 0 | - | - |
+| pullback long | not absorbed | 2305 | 65.0 | -0.98 | 1580 / -0.29 | 725 / -2.48 | 274 | 65.7 | -0.54 |
+| pullback long | flow_corr >= 0 | 2482 | 65.0 | -1.07 | 1718 / -0.01 | 764 / -3.45 | 97 | 67.0 | 2.52 |
+| pullback long | flow_corr >= 0.2 | 2289 | 65.1 | -0.86 | 1596 / -0.26 | 693 / -2.23 | 290 | 64.8 | -1.51 |
+| pullback long | sess_vw >= 50% | 2002 | 64.5 | -2.11 | 1387 / -1.53 | 615 / -3.42 | 577 | 67.2 | 3.16 |
+| pullback long | vw30 with trade | 1967 | 65.4 | -0.53 | 1352 / -0.25 | 615 / -1.13 | 612 | 64.2 | -2.23 |
+| pullback long | session CVD with trade | 1422 | 66.1 | 0.64 | 995 / 1.13 | 427 / -0.48 | 1157 | 63.9 | -2.87 |
+| pullback long | not absorbed + sess_vw >= 50% | 1762 | 64.1 | -2.59 | 1217 / -2.59 | 545 / -2.58 | 817 | 67.2 | 2.64 |
+| pullback long | not absorbed + flow_corr >= 0 | 2220 | 64.9 | -1.19 | 1536 / -0.43 | 684 / -2.9 | 359 | 66.3 | 0.69 |
+| pullback long | all three | 1699 | 64.0 | -2.73 | 1184 / -2.79 | 515 / -2.61 | 880 | 67.2 | 2.55 |
+| pullback short | none | 2695 | 65.4 | -0.48 | 1795 / -0.65 | 900 / -0.15 | 0 | - | - |
+| pullback short | not absorbed | 2398 | 65.4 | -0.39 | 1604 / -1.13 | 794 / 1.09 | 297 | 65.7 | -1.19 |
+| pullback short | flow_corr >= 0 | 2585 | 65.8 | -0.04 | 1728 / -0.27 | 857 / 0.42 | 110 | 57.3 | -10.88 |
+| pullback short | flow_corr >= 0.2 | 2384 | 65.9 | 0.16 | 1593 / 0.02 | 791 / 0.45 | 311 | 62.1 | -5.37 |
+| pullback short | sess_vw >= 50% | 2177 | 64.8 | -1.24 | 1433 / -0.53 | 744 / -2.62 | 518 | 68.0 | 2.72 |
+| pullback short | vw30 with trade | 2140 | 65.1 | -0.71 | 1415 / -0.59 | 725 / -0.96 | 555 | 66.5 | 0.42 |
+| pullback short | session CVD with trade | 1530 | 66.5 | 1.37 | 1037 / 2.7 | 493 / -1.41 | 1165 | 64.0 | -2.91 |
+| pullback short | not absorbed + sess_vw >= 50% | 1923 | 64.8 | -1.04 | 1274 / -0.9 | 649 / -1.31 | 772 | 66.8 | 0.91 |
+| pullback short | not absorbed + flow_corr >= 0 | 2308 | 65.9 | 0.29 | 1549 / -0.52 | 759 / 1.93 | 387 | 62.5 | -5.04 |
+| pullback short | all three | 1858 | 65.2 | -0.55 | 1229 / -0.5 | 629 / -0.65 | 837 | 65.8 | -0.32 |
+| orb long | none | 284 | 67.3 | 0.82 | 201 / 2.16 | 83 / -2.41 | 0 | - | - |
+| orb long | not absorbed | 271 | 66.8 | 0.13 | 193 / 2.51 | 78 / -5.77 | 13 | 76.9 | 15.38 |
+| orb long | flow_corr >= 0 | 280 | 67.1 | 0.66 | 198 / 2.19 | 82 / -3.04 | 4 | 75.0 | 12.5 |
+| orb long | flow_corr >= 0.2 | 269 | 66.9 | 0.31 | 192 / 2.26 | 77 / -4.54 | 15 | 73.3 | 10.0 |
+| orb long | sess_vw >= 50% | 226 | 66.4 | -0.3 | 159 / 0.2 | 67 / -1.49 | 58 | 70.7 | 5.19 |
+| orb long | vw30 with trade | 202 | 71.3 | 7.09 | 146 / 7.07 | 56 / 7.15 | 82 | 57.3 | -14.62 |
+| orb long | session CVD with trade | 284 | 67.3 | 0.82 | 201 / 2.16 | 83 / -2.41 | 0 | - | - |
+| orb long | not absorbed + sess_vw >= 50% | 213 | 65.7 | -1.25 | 151 / 0.55 | 62 / -5.64 | 71 | 71.8 | 7.06 |
+| orb long | not absorbed + flow_corr >= 0 | 267 | 66.7 | -0.06 | 190 / 2.55 | 77 / -6.49 | 17 | 76.5 | 14.71 |
+| orb long | all three | 210 | 65.7 | -1.27 | 149 / 0.89 | 61 / -6.55 | 74 | 71.6 | 6.77 |
+| orb short | none | 322 | 67.4 | 2.36 | 223 / 4.25 | 99 / -1.88 | 0 | - | - |
+| orb short | not absorbed | 304 | 68.1 | 3.49 | 212 / 4.71 | 92 / 0.69 | 18 | 55.6 | -16.67 |
+| orb short | flow_corr >= 0 | 316 | 67.4 | 2.42 | 218 / 3.91 | 98 / -0.88 | 6 | 66.7 | -0.64 |
+| orb short | flow_corr >= 0.2 | 300 | 68.3 | 3.88 | 210 / 4.29 | 90 / 2.93 | 22 | 54.5 | -18.36 |
+| orb short | sess_vw >= 50% | 249 | 67.5 | 2.86 | 173 / 5.77 | 76 / -3.77 | 73 | 67.1 | 0.68 |
+| orb short | vw30 with trade | 232 | 68.1 | 3.94 | 158 / 9.19 | 74 / -7.25 | 90 | 65.6 | -1.71 |
+| orb short | session CVD with trade | 322 | 67.4 | 2.36 | 223 / 4.25 | 99 / -1.88 | 0 | - | - |
+| orb short | not absorbed + sess_vw >= 50% | 232 | 68.5 | 4.57 | 163 / 6.73 | 69 / -0.53 | 90 | 64.4 | -3.33 |
+| orb short | not absorbed + flow_corr >= 0 | 298 | 68.1 | 3.57 | 207 / 4.35 | 91 / 1.8 | 24 | 58.3 | -12.66 |
+| orb short | all three | 227 | 68.7 | 4.91 | 159 / 6.61 | 68 / 0.94 | 95 | 64.2 | -3.72 |
+| absorption long | none | 357 | 65.5 | -1.75 | 217 / 3.61 | 140 / -10.05 | 0 | - | - |
+| absorption long | not absorbed | 195 | 68.7 | 2.71 | 128 / 8.48 | 67 / -8.32 | 162 | 61.7 | -7.11 |
+| absorption long | flow_corr >= 0 | 341 | 64.8 | -2.86 | 207 / 3.54 | 134 / -12.74 | 16 | 81.2 | 21.94 |
+| absorption long | flow_corr >= 0.2 | 319 | 64.9 | -2.63 | 196 / 4.18 | 123 / -13.48 | 38 | 71.1 | 5.64 |
+| absorption long | sess_vw >= 50% | 42 | 61.9 | -7.14 | 25 / 2.0 | 17 / -20.59 | 315 | 66.0 | -1.03 |
+| absorption long | vw30 with trade | 44 | 63.6 | -4.74 | 27 / 5.56 | 17 / -21.09 | 313 | 65.8 | -1.33 |
+| absorption long | session CVD with trade | 213 | 64.8 | -2.79 | 131 / 4.3 | 82 / -14.13 | 144 | 66.7 | -0.2 |
+| absorption long | not absorbed + sess_vw >= 50% | 19 | 68.4 | 2.63 | 13 / 15.38 | 6 / -25.0 | 338 | 65.4 | -1.99 |
+| absorption long | not absorbed + flow_corr >= 0 | 189 | 68.3 | 2.0 | 123 / 8.01 | 66 / -9.21 | 168 | 62.5 | -5.96 |
+| absorption long | all three | 18 | 66.7 | 0.0 | 12 / 12.5 | 6 / -25.0 | 339 | 65.5 | -1.84 |
+| absorption short | none | 277 | 67.5 | 2.52 | 188 / 6.92 | 89 / -6.76 | 0 | - | - |
+| absorption short | not absorbed | 168 | 64.9 | -1.01 | 115 / 5.06 | 53 / -14.17 | 109 | 71.6 | 7.96 |
+| absorption short | flow_corr >= 0 | 264 | 67.0 | 1.89 | 183 / 6.56 | 81 / -8.66 | 13 | 76.9 | 15.38 |
+| absorption short | flow_corr >= 0.2 | 235 | 66.8 | 1.81 | 162 / 7.41 | 73 / -10.63 | 42 | 71.4 | 6.54 |
+| absorption short | sess_vw >= 50% | 32 | 71.9 | 13.39 | 18 / 34.91 | 14 / -14.29 | 245 | 66.9 | 1.11 |
+| absorption short | vw30 with trade | 30 | 73.3 | 13.88 | 14 / 15.47 | 16 / 12.5 | 247 | 66.8 | 1.14 |
+| absorption short | session CVD with trade | 166 | 69.3 | 4.64 | 103 / 10.4 | 63 / -4.76 | 111 | 64.9 | -0.64 |
+| absorption short | not absorbed + sess_vw >= 50% | 21 | 66.7 | 5.75 | 11 / 33.71 | 10 / -25.0 | 256 | 67.6 | 2.26 |
+| absorption short | not absorbed + flow_corr >= 0 | 163 | 64.4 | -1.65 | 112 / 5.2 | 51 / -16.69 | 114 | 71.9 | 8.49 |
+| absorption short | all three | 20 | 65.0 | 3.54 | 11 / 33.71 | 9 / -33.33 | 257 | 67.7 | 2.44 |
+| levelbreak long | none | 835 | 65.5 | 1.32 | 569 / 0.86 | 266 / 2.31 | 0 | - | - |
+| levelbreak long | not absorbed | 835 | 65.5 | 1.32 | 569 / 0.86 | 266 / 2.31 | 0 | - | - |
+| levelbreak long | flow_corr >= 0 | 818 | 65.9 | 1.88 | 559 / 1.2 | 259 / 3.34 | 17 | 47.1 | -25.47 |
+| levelbreak long | flow_corr >= 0.2 | 787 | 65.7 | 1.45 | 540 / 1.13 | 247 / 2.15 | 48 | 62.5 | -0.85 |
+| levelbreak long | sess_vw >= 50% | 612 | 64.9 | -0.01 | 417 / -1.56 | 195 / 3.31 | 223 | 67.3 | 4.96 |
+| levelbreak long | vw30 with trade | 675 | 66.7 | 2.96 | 453 / 2.53 | 222 / 3.85 | 160 | 60.6 | -5.61 |
+| levelbreak long | session CVD with trade | 568 | 65.5 | 0.49 | 387 / -0.37 | 181 / 2.34 | 267 | 65.5 | 3.08 |
+| levelbreak long | not absorbed + sess_vw >= 50% | 612 | 64.9 | -0.01 | 417 / -1.56 | 195 / 3.31 | 223 | 67.3 | 4.96 |
+| levelbreak long | not absorbed + flow_corr >= 0 | 818 | 65.9 | 1.88 | 559 / 1.2 | 259 / 3.34 | 17 | 47.1 | -25.47 |
+| levelbreak long | all three | 602 | 65.3 | 0.66 | 411 / -0.85 | 191 / 3.91 | 233 | 66.1 | 3.03 |
+| levelbreak short | none | 902 | 65.9 | 1.62 | 627 / -1.17 | 275 / 7.98 | 0 | - | - |
+| levelbreak short | not absorbed | 902 | 65.9 | 1.62 | 627 / -1.17 | 275 / 7.98 | 0 | - | - |
+| levelbreak short | flow_corr >= 0 | 885 | 66.0 | 1.81 | 613 / -0.87 | 272 / 7.83 | 17 | 58.8 | -8.1 |
+| levelbreak short | flow_corr >= 0.2 | 843 | 67.0 | 3.07 | 585 / 0.57 | 258 / 8.75 | 59 | 49.2 | -19.14 |
+| levelbreak short | sess_vw >= 50% | 690 | 65.5 | 0.99 | 473 / 0.51 | 217 / 2.04 | 212 | 67.0 | 3.66 |
+| levelbreak short | vw30 with trade | 735 | 65.6 | 1.22 | 510 / 0.19 | 225 / 3.56 | 167 | 67.1 | 3.37 |
+| levelbreak short | session CVD with trade | 626 | 66.6 | 2.94 | 439 / 0.69 | 187 / 8.24 | 276 | 64.1 | -1.39 |
+| levelbreak short | not absorbed + sess_vw >= 50% | 690 | 65.5 | 0.99 | 473 / 0.51 | 217 / 2.04 | 212 | 67.0 | 3.66 |
+| levelbreak short | not absorbed + flow_corr >= 0 | 885 | 66.0 | 1.81 | 613 / -0.87 | 272 / 7.83 | 17 | 58.8 | -8.1 |
+| levelbreak short | all three | 675 | 65.8 | 1.37 | 461 / 1.17 | 214 / 1.78 | 227 | 66.1 | 2.37 |
+| flushbase long | none | 2056 | 67.0 | 0.55 | 1391 / 0.86 | 665 / -0.08 | 0 | - | - |
+| flushbase long | not absorbed | 1896 | 66.8 | 0.34 | 1293 / 0.84 | 603 / -0.75 | 160 | 68.8 | 3.14 |
+| flushbase long | flow_corr >= 0 | 1979 | 66.7 | 0.14 | 1343 / 0.44 | 636 / -0.47 | 77 | 74.0 | 11.09 |
+| flushbase long | flow_corr >= 0.2 | 1860 | 66.5 | -0.14 | 1266 / -0.44 | 594 / 0.51 | 196 | 71.4 | 7.15 |
+| flushbase long | sess_vw >= 50% | 117 | 70.9 | 6.41 | 77 / 3.25 | 40 / 12.51 | 1939 | 66.7 | 0.2 |
+| flushbase long | vw30 with trade | 112 | 75.9 | 13.84 | 85 / 12.94 | 27 / 16.67 | 1944 | 66.5 | -0.21 |
+| flushbase long | session CVD with trade | 658 | 65.3 | -1.79 | 414 / -1.89 | 244 / -1.64 | 1398 | 67.7 | 1.66 |
+| flushbase long | not absorbed + sess_vw >= 50% | 108 | 70.4 | 5.56 | 73 / 2.74 | 35 / 11.44 | 1948 | 66.8 | 0.28 |
+| flushbase long | not absorbed + flow_corr >= 0 | 1825 | 66.6 | -0.04 | 1248 / 0.51 | 577 / -1.22 | 231 | 70.1 | 5.22 |
+| flushbase long | all three | 104 | 70.2 | 5.29 | 71 / 3.52 | 33 / 9.1 | 1952 | 66.8 | 0.3 |
+| flushbase short | none | 1810 | 68.1 | 2.34 | 1240 / 0.72 | 570 / 5.87 | 0 | - | - |
+| flushbase short | not absorbed | 1706 | 67.9 | 1.98 | 1172 / 0.16 | 534 / 5.99 | 104 | 72.1 | 8.21 |
+| flushbase short | flow_corr >= 0 | 1749 | 67.9 | 1.93 | 1199 / 0.24 | 550 / 5.63 | 61 | 75.4 | 14.05 |
+| flushbase short | flow_corr >= 0.2 | 1657 | 67.4 | 1.2 | 1147 / -0.32 | 510 / 4.62 | 153 | 75.8 | 14.69 |
+| flushbase short | sess_vw >= 50% | 107 | 65.4 | -1.1 | 73 / -13.7 | 34 / 25.94 | 1703 | 68.3 | 2.56 |
+| flushbase short | vw30 with trade | 108 | 73.1 | 9.76 | 64 / -3.91 | 44 / 29.63 | 1702 | 67.8 | 1.87 |
+| flushbase short | session CVD with trade | 610 | 69.2 | 3.91 | 390 / 1.8 | 220 / 7.63 | 1200 | 67.6 | 1.55 |
+| flushbase short | not absorbed + sess_vw >= 50% | 99 | 62.6 | -5.23 | 67 / -19.4 | 32 / 24.43 | 1711 | 68.4 | 2.78 |
+| flushbase short | not absorbed + flow_corr >= 0 | 1652 | 67.6 | 1.47 | 1135 / -0.33 | 517 / 5.41 | 158 | 74.1 | 11.46 |
+| flushbase short | all three | 95 | 61.1 | -7.56 | 66 / -20.45 | 29 / 21.79 | 1715 | 68.5 | 2.89 |
+| retest_abs long | none | 404 | 65.1 | 0.05 | 275 / 2.78 | 129 / -5.78 | 0 | - | - |
+| retest_abs long | not absorbed | 380 | 64.7 | -0.35 | 258 / 2.58 | 122 / -6.55 | 24 | 70.8 | 6.41 |
+| retest_abs long | flow_corr >= 0 | 387 | 65.1 | 0.18 | 261 / 3.12 | 126 / -5.92 | 17 | 64.7 | -2.94 |
+| retest_abs long | flow_corr >= 0.2 | 355 | 65.4 | 0.51 | 241 / 2.6 | 114 / -3.91 | 49 | 63.3 | -3.29 |
+| retest_abs long | sess_vw >= 50% | 90 | 66.7 | 0.03 | 63 / 0.05 | 27 / 0.0 | 314 | 64.6 | 0.06 |
+| retest_abs long | vw30 with trade | 79 | 67.1 | 2.96 | 54 / -4.92 | 25 / 20.0 | 325 | 64.6 | -0.66 |
+| retest_abs long | session CVD with trade | 50 | 66.0 | 2.07 | 35 / -1.33 | 15 / 10.0 | 354 | 65.0 | -0.24 |
+| retest_abs long | not absorbed + sess_vw >= 50% | 87 | 67.8 | 1.76 | 60 / 2.55 | 27 / 0.0 | 317 | 64.4 | -0.42 |
+| retest_abs long | not absorbed + flow_corr >= 0 | 366 | 65.0 | 0.18 | 246 / 3.32 | 120 / -6.24 | 38 | 65.8 | -1.21 |
+| retest_abs long | all three | 82 | 68.3 | 2.47 | 56 / 4.52 | 26 / -1.92 | 322 | 64.3 | -0.57 |
+| retest_abs short | none | 451 | 64.3 | -3.24 | 298 / -2.11 | 153 / -5.45 | 0 | - | - |
+| retest_abs short | not absorbed | 417 | 64.5 | -2.86 | 277 / -1.73 | 140 / -5.09 | 34 | 61.8 | -7.95 |
+| retest_abs short | flow_corr >= 0 | 440 | 64.1 | -3.5 | 294 / -2.3 | 146 / -5.91 | 11 | 72.7 | 7.13 |
+| retest_abs short | flow_corr >= 0.2 | 415 | 63.9 | -3.83 | 280 / -2.78 | 135 / -6.02 | 36 | 69.4 | 3.57 |
+| retest_abs short | sess_vw >= 50% | 86 | 66.3 | -1.0 | 51 / -3.86 | 35 / 3.15 | 365 | 63.8 | -3.77 |
+| retest_abs short | vw30 with trade | 65 | 63.1 | -5.25 | 41 / -8.37 | 24 / 0.09 | 386 | 64.5 | -2.9 |
+| retest_abs short | session CVD with trade | 42 | 76.2 | 13.95 | 21 / 14.64 | 21 / 13.26 | 409 | 63.1 | -5.01 |
+| retest_abs short | not absorbed + sess_vw >= 50% | 79 | 65.8 | -1.72 | 48 / -4.1 | 31 / 1.95 | 372 | 64.0 | -3.56 |
+| retest_abs short | not absorbed + flow_corr >= 0 | 410 | 64.4 | -3.03 | 275 / -1.56 | 135 / -6.02 | 41 | 63.4 | -5.37 |
+| retest_abs short | all three | 77 | 64.9 | -3.07 | 48 / -4.1 | 29 / -1.36 | 374 | 64.2 | -3.28 |
+| retest_div long | none | 395 | 63.0 | -4.85 | 234 / -6.37 | 161 / -2.64 | 0 | - | - |
+| retest_div long | not absorbed | 244 | 63.1 | -5.25 | 155 / -5.23 | 89 / -5.27 | 151 | 62.9 | -4.22 |
+| retest_div long | flow_corr >= 0 | 375 | 62.9 | -4.98 | 224 / -5.54 | 151 / -4.14 | 20 | 65.0 | -2.5 |
+| retest_div long | flow_corr >= 0.2 | 344 | 61.6 | -6.89 | 212 / -6.58 | 132 / -7.4 | 51 | 72.5 | 8.91 |
+| retest_div long | sess_vw >= 50% | 100 | 52.0 | -19.77 | 57 / -15.36 | 43 / -25.62 | 295 | 66.8 | 0.2 |
+| retest_div long | vw30 with trade | 92 | 53.3 | -20.45 | 59 / -19.03 | 33 / -22.98 | 303 | 66.0 | -0.12 |
+| retest_div long | session CVD with trade | 287 | 62.0 | -6.47 | 163 / -8.09 | 124 / -4.34 | 108 | 65.7 | -0.56 |
+| retest_div long | not absorbed + sess_vw >= 50% | 57 | 49.1 | -25.15 | 33 / -17.44 | 24 / -35.75 | 338 | 65.4 | -1.43 |
+| retest_div long | not absorbed + flow_corr >= 0 | 232 | 62.9 | -5.52 | 148 / -4.81 | 84 / -6.78 | 163 | 63.2 | -3.91 |
+| retest_div long | all three | 56 | 48.2 | -26.49 | 32 / -19.55 | 24 / -35.75 | 339 | 65.5 | -1.28 |
+| retest_div short | none | 383 | 62.9 | -4.61 | 246 / -4.06 | 137 / -5.6 | 0 | - | - |
+| retest_div short | not absorbed | 279 | 62.7 | -4.94 | 184 / -4.95 | 95 / -4.93 | 104 | 63.5 | -3.71 |
+| retest_div short | flow_corr >= 0 | 364 | 62.4 | -5.4 | 238 / -5.24 | 126 / -5.69 | 19 | 73.7 | 10.53 |
+| retest_div short | flow_corr >= 0.2 | 339 | 63.7 | -3.37 | 225 / -3.35 | 114 / -3.42 | 44 | 56.8 | -14.13 |
+| retest_div short | sess_vw >= 50% | 89 | 61.8 | -6.17 | 54 / 2.46 | 35 / -19.48 | 294 | 63.3 | -4.13 |
+| retest_div short | vw30 with trade | 76 | 64.5 | -2.88 | 47 / 6.44 | 29 / -17.97 | 307 | 62.5 | -5.04 |
+| retest_div short | session CVD with trade | 280 | 62.9 | -4.15 | 176 / -4.22 | 104 / -4.03 | 103 | 63.1 | -5.85 |
+| retest_div short | not absorbed + sess_vw >= 50% | 61 | 67.2 | 0.63 | 38 / 7.12 | 23 / -10.08 | 322 | 62.1 | -5.6 |
+| retest_div short | not absorbed + flow_corr >= 0 | 270 | 62.2 | -5.66 | 179 / -5.64 | 91 / -5.69 | 113 | 64.6 | -2.09 |
+| retest_div short | all three | 60 | 66.7 | -0.19 | 38 / 7.12 | 22 / -12.81 | 323 | 62.2 | -5.43 |
+| cvdbase long | none | 3788 | 64.5 | -1.56 | 2461 / 0.61 | 1327 / -5.59 | 0 | - | - |
+| cvdbase long | not absorbed | 3788 | 64.5 | -1.56 | 2461 / 0.61 | 1327 / -5.59 | 0 | - | - |
+| cvdbase long | flow_corr >= 0 | 3631 | 64.3 | -1.87 | 2373 / 0.31 | 1258 / -5.97 | 157 | 69.4 | 5.6 |
+| cvdbase long | flow_corr >= 0.2 | 3343 | 64.1 | -2.19 | 2198 / 0.07 | 1145 / -6.54 | 445 | 67.6 | 3.17 |
+| cvdbase long | sess_vw >= 50% | 1848 | 64.8 | -1.77 | 1215 / -0.16 | 633 / -4.84 | 1940 | 64.2 | -1.37 |
+| cvdbase long | vw30 with trade | 1854 | 65.4 | -0.74 | 1209 / 0.79 | 645 / -3.61 | 1934 | 63.7 | -2.34 |
+| cvdbase long | session CVD with trade | 2496 | 65.6 | -0.35 | 1606 / 1.39 | 890 / -3.47 | 1292 | 62.4 | -3.91 |
+| cvdbase long | not absorbed + sess_vw >= 50% | 1848 | 64.8 | -1.77 | 1215 / -0.16 | 633 / -4.84 | 1940 | 64.2 | -1.37 |
+| cvdbase long | not absorbed + flow_corr >= 0 | 3631 | 64.3 | -1.87 | 2373 / 0.31 | 1258 / -5.97 | 157 | 69.4 | 5.6 |
+| cvdbase long | all three | 1774 | 64.8 | -1.8 | 1175 / -0.31 | 599 / -4.71 | 2014 | 64.3 | -1.35 |
+| cvdbase short | none | 3788 | 65.1 | -0.65 | 2626 / -1.35 | 1162 / 0.94 | 0 | - | - |
+| cvdbase short | not absorbed | 3788 | 65.1 | -0.65 | 2626 / -1.35 | 1162 / 0.94 | 0 | - | - |
+| cvdbase short | flow_corr >= 0 | 3601 | 65.1 | -0.6 | 2512 / -1.54 | 1089 / 1.56 | 187 | 64.7 | -1.61 |
+| cvdbase short | flow_corr >= 0.2 | 3332 | 65.5 | -0.04 | 2340 / -1.2 | 992 / 2.71 | 456 | 62.3 | -5.1 |
+| cvdbase short | sess_vw >= 50% | 2104 | 63.9 | -2.57 | 1446 / -2.89 | 658 / -1.87 | 1684 | 66.5 | 1.75 |
+| cvdbase short | vw30 with trade | 2055 | 65.0 | -1.11 | 1431 / -0.49 | 624 / -2.54 | 1733 | 65.2 | -0.1 |
+| cvdbase short | session CVD with trade | 2659 | 65.3 | -0.48 | 1828 / -0.68 | 831 / -0.02 | 1129 | 64.7 | -1.05 |
+| cvdbase short | not absorbed + sess_vw >= 50% | 2104 | 63.9 | -2.57 | 1446 / -2.89 | 658 / -1.87 | 1684 | 66.5 | 1.75 |
+| cvdbase short | not absorbed + flow_corr >= 0 | 3601 | 65.1 | -0.6 | 2512 / -1.54 | 1089 / 1.56 | 187 | 64.7 | -1.61 |
+| cvdbase short | all three | 2008 | 63.6 | -2.95 | 1387 / -3.12 | 621 / -2.58 | 1780 | 66.7 | 1.95 |
+
 Filters: mkt = QQQ on the trade's side of its VWAP; semis = same for SMH; inplay = first-5-minute volume >= 1.5x its 20-session average or a 2%+ gap; top3 = one of the day's 3 basket stocks with the highest first-5-minute relative volume. A gap through the stop fills at the open, so a few losses are bigger than the stop. Every trade in trades.json.gz; the older R-multiple grid is in backtest.json ("r_grid").

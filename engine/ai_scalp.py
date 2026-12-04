@@ -193,6 +193,12 @@ def signals(bb, delta, prev=None):
                     return name, max(H[first:i + 1]) + C[i] * 0.0002
         return None
 
+    cumv = []
+    _cv = 0.0
+    for v_ in Vo:
+        _cv += v_
+        cumv.append(_cv)
+
     def add(setup, side, i, stop, extra=None):
         e = C[i]
         risk = abs(e - stop) / e
@@ -205,7 +211,45 @@ def signals(bb, delta, prev=None):
         last[key] = M[i]
         out.append({"setup": setup, "side": side, "at": M[i] + 1, "entry": e, "stop": stop,
                     "stretch": round((e / vwap[i] - 1) * 100, 3), "r_ok": MIN_RISK <= risk <= MAX_RISK,
-                    **(extra or {})})
+                    **cvd_context(i, side), **(extra or {})})
+
+    def cvd_context(i, side):
+        """CVD read around the signal (4 Dec 2026, SNDK 3 Dec 10:46: a pullback SHORT fired while price climbed 1%
+        off its 10:38 low and CVD kept falling - sellers absorbed by passive buyers - and it ran to 100+).
+          ag_px   % price has moved AGAINST the trade off the last 10 minutes' extreme (short: up off the low)
+          ag_cvd  CVD change since that extreme, in the trade's direction, per share traded (>0 = CVD agreed
+                  with the trade while price went the other way)
+          absorbed  ag_px >= 0.3% and ag_cvd >= 0: the flow was with the trade but price would not follow
+          flow_corr  correlation of 1-minute price change and 1-minute delta over 15 minutes (does CVD move price?)
+          sess_vw    share of closes since 09:30 on the trade's side of VWAP
+          vw30       VWAP change over 30 minutes, in the trade's direction (%)
+          cvd_sess   session CVD in the trade's direction, per share traded since 09:30"""
+        w0 = max(0, i - 10)
+        if i - w0 < 3:
+            return {}
+        if side < 0:
+            j = min(range(w0, i), key=lambda k: L[k])
+            ag_px = (C[i] / L[j] - 1) * 100
+        else:
+            j = max(range(w0, i), key=lambda k: H[k])
+            ag_px = (1 - C[i] / H[j]) * 100
+        vwin = (cumv[i] - cumv[j]) or 1
+        ag_cvd = side * (cvd[i] - cvd[j]) / vwin
+        k0 = max(1, i - 14)
+        xs = [C[k] - C[k - 1] for k in range(k0, i + 1)]
+        ys = [D[k] for k in range(k0, i + 1)]
+        n = len(xs)
+        mx, my = sum(xs) / n, sum(ys) / n
+        sxy = sum((a - mx) * (b - my) for a, b in zip(xs, ys))
+        sxx = sum((a - mx) ** 2 for a in xs)
+        syy = sum((b - my) ** 2 for b in ys)
+        corr = sxy / (sxx * syy) ** 0.5 if sxx > 0 and syy > 0 else None
+        return {"ag_px": round(ag_px, 3), "ag_cvd": round(ag_cvd, 4),
+                "absorbed": ag_px >= 0.3 and ag_cvd >= 0,
+                "flow_corr": round(corr, 3) if corr is not None else None,
+                "sess_vw": round(sum(side * (C[k] - vwap[k]) > 0 for k in range(i + 1)) / (i + 1), 3),
+                "vw30": round(side * (vwap[i] / vwap[max(0, i - 30)] - 1) * 100, 3),
+                "cvd_sess": round(side * cvd[i] / (cumv[i] or 1), 4)}
 
     hiix, loix = [0] * len(bb), [0] * len(bb)        # index of the session high / low up to each bar
     for k in range(1, len(bb)):
@@ -521,6 +565,21 @@ FILTERS = {
     "mkt+top3": lambda r: r["mkt"] is True and r["top3"],
     "semis+inplay": lambda r: r["semi"] is True and r["inplay"],
 }
+# CVD context rules (4 Dec 2026, after the SNDK short of 3 Dec): each one is tested as a "skip the trade if ..." filter
+CTX_KEYS = ["ag_px", "ag_cvd", "absorbed", "flow_corr", "sess_vw", "vw30", "cvd_sess"]
+CTX = {
+    "none": lambda r: True,
+    "not absorbed": lambda r: not r.get("absorbed"),
+    "flow_corr >= 0": lambda r: r.get("flow_corr") is None or r["flow_corr"] >= 0,
+    "flow_corr >= 0.2": lambda r: r.get("flow_corr") is None or r["flow_corr"] >= 0.2,
+    "sess_vw >= 50%": lambda r: r.get("sess_vw") is None or r["sess_vw"] >= 0.5,
+    "vw30 with trade": lambda r: r.get("vw30") is None or r["vw30"] > 0,
+    "session CVD with trade": lambda r: r.get("cvd_sess") is None or r["cvd_sess"] > 0,
+    "not absorbed + sess_vw >= 50%": lambda r: not r.get("absorbed") and (r.get("sess_vw") is None or r["sess_vw"] >= 0.5),
+    "not absorbed + flow_corr >= 0": lambda r: not r.get("absorbed") and (r.get("flow_corr") is None or r["flow_corr"] >= 0),
+    "all three": lambda r: (not r.get("absorbed") and (r.get("sess_vw") is None or r["sess_vw"] >= 0.5)
+                            and (r.get("flow_corr") is None or r["flow_corr"] >= 0)),
+}
 
 
 def st(rows):
@@ -692,11 +751,43 @@ def build_report(trades, days, split, title):
             x = ust(mon.get((mo, s_), []))
             cells.append(f"{x.get('win', '-')} / {x.get('total_usd', 0):,.0f}" if x["n"] else "-")
         L.append(f"| {mo} | " + " | ".join(cells) + " |")
+    # ---- CVD context rules (4 Dec 2026)
+    ctx = {}
+    ccells = [("pullback short top3 (tier A)", lambda t: t["setup"] == "pullback" and t["side"] < 0 and t["top3"]),
+              ("levelbreak VWAP long (tier A)", lambda t: t["setup"] == "levelbreak" and t["side"] > 0
+               and t.get("level") == "VWAP"),
+              ("flushbase absorbed (tier A)", lambda t: t["setup"] == "flushbase" and t.get("cvd_rel") is not None
+               and t["cvd_rel"] <= -0.02)] + \
+        [(f"{x} {sd}", lambda t, x=x, v=v: t["setup"] == x and t["side"] == v)
+         for x in SETUPS for sd, v in (("long", 1), ("short", -1))]
+    L += ["", "## CVD context rules (4 Dec 2026, after the SNDK pullback short of 3 Dec)", "",
+          "Each rule SKIPS a signal. absorbed = price moved 0.3%+ against the trade off the last 10 minutes' "
+          "extreme while CVD went WITH the trade (short: price up off the low while CVD falls = sellers absorbed). "
+          "flow_corr = correlation of 1-minute price change with 1-minute delta over 15 min. sess_vw = share of "
+          "the session's closes on the trade's side of VWAP. vw30 = VWAP rising (long) / falling (short) over "
+          "30 min. A rule is worth keeping only if it lifts the avg $ in BOTH periods.", "",
+          "| Cell | Rule | Kept | Kept win % | Kept avg $ | First part kept / avg $ | Unseen kept / avg $ | "
+          "Skipped | Skipped win % | Skipped avg $ |", "|---|---|---|---|---|---|---|---|---|---|"]
+    for cname, f in ccells:
+        base = [t for t in trades if f(t)]
+        if len(base) < 20:
+            continue
+        for rn, rf in CTX.items():
+            kept = [t for t in base if rf(t)]
+            skip = [t for t in base if not rf(t)]
+            a, b = ust(pick([t for t in kept if t["d"] < split], "usd")), ust(pick([t for t in kept if t["d"] >= split], "usd"))
+            x, s_ = ust(pick(kept, "usd")), ust(pick(skip, "usd"))
+            ctx[f"{cname}|{rn}"] = {"kept": x, "is": a, "oos": b, "skipped": s_}
+            if not x["n"]:
+                continue
+            L.append(f"| {cname} | {rn} | {x['n']} | {x['win']} | {x['avg_usd']} | {a['n']} / {a.get('avg_usd', '-')} "
+                     f"| {b['n']} / {b.get('avg_usd', '-')} | {s_['n']} | {s_.get('win', '-')} | "
+                     f"{s_.get('avg_usd', '-')} |")
     L += ["", "Filters: mkt = QQQ on the trade's side of its VWAP; semis = same for SMH; inplay = first-5-minute "
           "volume >= 1.5x its 20-session average or a 2%+ gap; top3 = one of the day's 3 basket stocks with the "
           "highest first-5-minute relative volume. A gap through the stop fills at the open, so a few losses are "
           "bigger than the stop. Every trade in trades.json.gz; the older R-multiple grid is in backtest.json (\"r_grid\")."]
-    return {"grid": grid, "run": run, "r_grid": rgrid, "best": best, "split": split, "sessions": [days[0], days[-1]],
+    return {"grid": grid, "run": run, "r_grid": rgrid, "cvd_ctx": ctx, "best": best, "split": split, "sessions": [days[0], days[-1]],
             "rule": {"account": ACCOUNT, "leverage": LEVERAGE, "win_usd": WIN_USD, "stop_usd": STOP_USD}}, \
         "\n".join(L) + "\n"
 
@@ -775,6 +866,7 @@ def main() -> None:
                        "entry": round(sig["entry"], 4), "stop": round(sig["stop"], 4), "stretch": sig["stretch"],
                        "level": sig.get("level"), "base_pct": sig.get("base_pct"), "rho": sig.get("rho"),
                        "cvd_rel": sig.get("cvd_rel"), "drift": sig.get("drift"),
+                       **{k: sig.get(k) for k in CTX_KEYS},
                        "rvol": round(rvol, 2) if rvol else None, "gap": round(gap * 100, 2) if gap else None,
                        "inplay": bool((rvol and rvol >= 1.5) or (gap and abs(gap) >= 0.02)),
                        "top3": s in top3, "mkt": al("QQQ"), "semi": al("SMH"), "res": {}}
