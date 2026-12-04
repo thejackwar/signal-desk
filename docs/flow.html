@@ -126,6 +126,8 @@ table.dom td.add { animation: fadd .7s; } table.dom td.pull { animation: fpull .
 .tape .b { color: var(--up); } .tape .s { color: var(--dn); } .tape .n { color: var(--muted); }
 .tape .big { font-weight: 700; background: color-mix(in srgb, currentColor 14%, transparent); }
 .tape div span:nth-child(2), .tape div span:nth-child(3) { text-align: right; }
+.sg { display: grid; grid-template-columns: 74px 44px 1fr 1fr 1fr; gap: 6px; align-items: center; font: 12px var(--mono); padding: 5px 6px; border-radius: 7px; margin-bottom: 4px; background: var(--fill); }
+.sg b { font-family: var(--font); font-size: 12px; } .sg.sell b { color: #ef4444; } .sg.watch b { color: #F5B544; }
 .bigs { font: 12px var(--mono); max-height: 220px; overflow-y: auto; }
 .bigs div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 4px; border-bottom: 1px solid var(--hair-2); }
 .empty { color: var(--faint); font-size: 13px; padding: 6px 0; }
@@ -169,8 +171,8 @@ table.dom td.add { animation: fadd .7s; } table.dom td.pull { animation: fpull .
         <div class="legend">
           <span><i style="background:#22c55e"></i>VWAP/TWAP (green above, red below) <i style="background:#26c6da;margin-left:6px"></i>±1/2/3σ bands</span>
           <span><i style="background:#f23645"></i>previous day <i style="background:#a78bfa;margin-left:6px"></i>pre-market high/low <i style="background:#f59e0b;margin-left:6px"></i>VP point of control</span>
-          <span><i style="background:var(--up)"></i>buy volume / big buy ▲</span>
-          <span><i style="background:var(--dn)"></i>sell volume / big sell ▼</span>
+          <span><i style="background:var(--up)"></i>buy volume / big buy ●</span>
+          <span><i style="background:var(--dn)"></i>sell volume / big sell ●</span> <span><b style="color:#ef4444">▼ SELL</b> reversal · <b style="color:#F5B544">▲ bottom?</b> watch</span>
           <span>Lower pane: CVD candles (cumulative buys − sells, reset at the 09:30 open for stocks, 00:00 UTC for crypto) and each minute&#39;s delta</span>
         </div>
       </div>
@@ -195,6 +197,10 @@ table.dom td.add { animation: fadd .7s; } table.dom td.pull { animation: fpull .
         <div id="wins"></div>
       </div>
       <div class="card panel">
+        <h2>Reversal signals <span style="text-transform:none;letter-spacing:0;font-weight:500;font-size:12px">first 2 hours</span></h2>
+        <div id="sigs"><div class="empty">Waiting for data…</div></div>
+      </div>
+      <div class="card panel">
         <h2>Big orders <select id="bigMin" aria-label="Big order size"></select></h2>
         <div class="bigs" id="bigs"></div>
       </div>
@@ -205,6 +211,6 @@ table.dom td.add { animation: fadd .7s; } table.dom td.pull { animation: fpull .
     </div>
   </div>
 </div>
-<script type="module" src="flow.js?v=2"></script>
+<script type="module" src="flow.js?v=3"></script>
 </body>
 </html>
