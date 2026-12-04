@@ -48,6 +48,9 @@
 // Live ticker (for the Terminal): GET /?live=NVDA -> price, bid/ask, VWAP, opening ranges, today's buy/sell estimate,
 //   relative volume, options activity and the latest headlines for one stock, refreshed every few seconds (see liveTicker).
 //
+// Live tape (for the Live Flow page, flow.html): GET /?tape=NVDA[&since=<RFC 3339>][&bars=1] -> the trades since the
+//   last call, each marked buy or sell against the bid/ask, the current bid/ask, and (bars=1) today's 1-minute candles.
+//
 // Order flow (for the chart's CVD, big trades and session buy/sell; needs Algo Trader Plus):
 //   GET /?of=SNDK&from=<ms>&to=<ms>[&pt=<page token>][&lim=4000][&big=100000]
 //   -> { sym, off, n, last, pt, m: { "<minute>": [buyAt, sellAt, buyIn, sellIn, volume] }, big: [[t, price, size, side], ...] }
@@ -289,6 +292,7 @@ export default {
     if (url.searchParams.has("replay")) return replayBars(url.searchParams, env, ctx);
     if (url.searchParams.has("of")) return orderFlow(url.searchParams, env, ctx);
     if (url.searchParams.has("live")) return liveTicker(url.searchParams.get("live"), env, ctx);
+    if (url.searchParams.has("tape")) return liveTape(url.searchParams, env);
     let sym = (url.searchParams.get("symbol") || "").trim().toUpperCase().replace(/\./g, "-");
     if (["SPX", "^SPX", "^GSPC"].includes(sym)) sym = "SPY";       // index: no Alpaca data
     const coin = isStock(sym) ? null : coinOf(sym);
@@ -912,6 +916,79 @@ async function orderFlow(q, env, ctx) {
     const res = json(out, 200, { "Cache-Control": settled ? "max-age=86400" : "max-age=2" });
     if (cache && settled) ctx?.waitUntil?.(cache.put(key, res.clone()));
     return res;
+  } catch (e) {
+    return json({ error: String(e.message || e) }, 502);
+  }
+}
+
+// ------------------------------------------------------------------ live tape (the Live Flow page, flow.html)
+// GET /?tape=NVDA[&since=<RFC 3339 of the last trade the page has>][&bars=1]
+//   -> { sym, now, off, quote: { bp, bs, ap, as, t }, prev_close, trades: [[ms, price, size, side, at]], last,
+//        bars?: { date, rows: [[time, o, h, l, c, v, vw]] } }
+// Every SIP trade after `since` (at most the last 2 minutes; default the last 15 seconds), each split into buy (1) or
+// sell (-1) by the NBBO standing when it printed - the same rule as orderFlow (at = hit the bid / lifted the ask).
+// bars=1 adds the 1-minute candles of the latest session (pre-market included), times New York wall clock as if UTC.
+function classifyTrades(trades, qt, qb, qa) {
+  // trades: [{t (ms), p, s, c}] sorted; qt/qb/qa: quote times (ms), bids, asks, sorted. Returns [[t, p, s, side, at]].
+  const out = [];
+  let j = -1, lastP = null, tick = 0;
+  for (const tr of trades) {
+    if ((tr.c || []).some(x => OF_SKIP.has(x))) continue;
+    const t = tr.t, p = tr.p;
+    if (lastP !== null && p !== lastP) tick = p > lastP ? 1 : -1;
+    lastP = p;
+    while (j + 1 < qt.length && qt[j + 1] <= t) j++;
+    let side = tick, at = 0;
+    if (j >= 0) {
+      const b = qb[j], a = qa[j];
+      if (p >= a) { side = 1; at = 1; }
+      else if (p <= b) { side = -1; at = 1; }
+      else { const mid = (a + b) / 2; side = p > mid ? 1 : p < mid ? -1 : tick; }
+    }
+    out.push([Math.round(t * 1000) / 1000, p, tr.s, side, at]);
+  }
+  return out;
+}
+async function liveTape(q, env) {
+  let sym = (q.get("tape") || "").trim().toUpperCase().replace(/\./g, "-");
+  if (["SPX", "^SPX", "^GSPC"].includes(sym)) sym = "SPY";
+  if (!isStock(sym)) return json({ error: `${sym || "No ticker"}: live flow is available for S&P 500 stocks and SPY (and crypto on the page itself).` }, 400);
+  if (!env.ALPACA_KEY_ID || !env.ALPACA_SECRET_KEY) return json({ error: "The Alpaca keys are not set on the Worker." }, 500);
+  const aSym = sym.replace(/-/g, "."), now = Date.now(), iso = ms => new Date(ms).toISOString();
+  const sinceRaw = q.get("since") || "";
+  let since = sinceRaw ? tMs(sinceRaw) : now - 15e3;
+  if (!(since > 0) || since < now - 120e3) since = now - 120e3;
+  try {
+    const wantBars = q.get("bars") === "1";
+    const [snap, tj, mins] = await Promise.all([
+      alpacaJson(`${encodeURIComponent(aSym)}/snapshot`, { feed: "sip" }, env),
+      alpacaJson("trades", { symbols: aSym, start: sinceRaw && since >= now - 120e3 ? sinceRaw : iso(since), limit: "10000", feed: "sip", sort: "asc" }, env),
+      wantBars ? fetchSeries(aSym, "1Min", now - 4.5 * DAY, now, env) : null,
+    ]);
+    const raw = ((tj.trades || {})[aSym] || []).map(x => ({ t: tMs(x.t), p: x.p, s: x.s, c: x.c, iso: x.t }))
+      .filter(x => x.t > since);
+    const qu = snap.latestQuote || {};
+    const out = { sym, now, off: Math.round((nyWall(iso(now)) - Math.floor(now / 1000)) / 60) * 60,
+      quote: { bp: qu.bp, bs: qu.bs, ap: qu.ap, as: qu.as, t: qu.t },
+      prev_close: snap.prevDailyBar?.c ?? null, trades: [], last: raw.length ? raw[raw.length - 1].iso : (sinceRaw || iso(since)),
+      more: !!tj.next_page_token };
+    if (raw.length) {
+      const qt = [], qb = [], qa = [];
+      const qp = { symbols: aSym, start: iso(Math.floor(raw[0].t) - 3000), end: iso(Math.ceil(raw[raw.length - 1].t) + 1), limit: "10000", feed: "sip", sort: "asc" };
+      for (let page = 0; page < 4; page++) {
+        const qj = await alpacaJson("quotes", qp, env);
+        for (const x of (qj.quotes || {})[aSym] || []) if (x.bp > 0 && x.ap > 0 && x.ap >= x.bp) { qt.push(tMs(x.t)); qb.push(x.bp); qa.push(x.ap); }
+        if (!qj.next_page_token) break;
+        qp.page_token = qj.next_page_token;
+      }
+      out.trades = classifyTrades(raw, qt, qb, qa);
+    }
+    if (mins && mins.length) {
+      const rows = mins.map(b => [nyWall(b.t), b.o, b.h, b.l, b.c, b.v, b.vw]);
+      const date = new Date(rows[rows.length - 1][0] * 1000).toISOString().slice(0, 10);
+      out.bars = { date, rows: rows.filter(r => new Date(r[0] * 1000).toISOString().slice(0, 10) === date) };
+    }
+    return json(out, 200, { "Cache-Control": "no-store" });
   } catch (e) {
     return json({ error: String(e.message || e) }, 502);
   }
