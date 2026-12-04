@@ -349,7 +349,8 @@ class Scanner:
                      "levelbreak": f"Level held, then breakout ({a.get('level', 'level')})",
                      "flushbase": "Flush, base, then breakout", "retest_abs": "Retest of the high/low, CVD absorbed",
                      "retest_div": "Retest of the high/low, CVD divergence",
-                     "cvdbase": "Flat base with CVD building, then breakout"}[a["setup"]]
+                     "cvdbase": "Flat base with CVD building, then breakout",
+                     "vwapcvd": "VWAP bounce + CVD turn"}.get(a["setup"], a["setup"])
             if a["tier"] == "A" or PUSH_ALL or (a.get("watch") and WATCH_PUSH):
                 w, st_ = round(a["pos"] * WIN_PCT), round(a["pos"] * STOP_PCT)
                 head = ("BOTH POSITIONS BUSY - " if a["tier"] == "A" and not a.get("taken") else "") + \

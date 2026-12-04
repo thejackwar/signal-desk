@@ -68,7 +68,7 @@ button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:
 {
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const el = id => document.getElementById(id);
-const SETUP = {pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme", levelbreak: "Level held, then breakout", flushbase: "Flush, base, then breakout", retest_abs: "Retest + CVD absorbed", retest_div: "Retest + CVD divergence", cvdbase: "Flat base, CVD building"};
+const SETUP = {pullback: "Pullback to VWAP + CVD turn", orb: "Opening-range breakout + CVD", absorption: "Absorption at a new extreme", levelbreak: "Level held, then breakout", flushbase: "Flush, base, then breakout", retest_abs: "Retest + CVD absorbed", retest_div: "Retest + CVD divergence", cvdbase: "Flat base, CVD building", vwapcvd: "VWAP bounce + CVD turn"};
 let lastN = -1;
 let DAY = "";
 const chartUrl = x => `chart.html?${new URLSearchParams({ v: 33, sc: x.date || DAY, t: x.s, at: x.at, side: x.side === "LONG" ? 1 : -1 })}#${encodeURIComponent(x.s)}/1m`;

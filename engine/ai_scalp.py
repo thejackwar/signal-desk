@@ -72,7 +72,15 @@ if UNIVERSE == "sp500":
     OUT = OUT / "sp500"
 FROM = os.environ.get("WINDOW_FROM", "2026-05-28")          # first session with CVD in the cache
 WARM = 20                                                    # sessions before FROM for relative volume
-SETUPS = ["pullback", "orb", "absorption", "levelbreak", "flushbase", "retest_abs", "retest_div", "cvdbase"]
+SETUPS = ["pullback", "orb", "absorption", "levelbreak", "flushbase", "retest_abs", "retest_div", "cvdbase", "vwapcvd"]
+# vwapcvd (4 Dec 2026, Giacomo's SNDK 3 Dec: price pulled back to VWAP, CVD turned up, ride it until CVD stops rising ~101):
+#   LONG: most of the session so far (VB_SESS of the closes before the pullback) above VWAP; in the last VB_LOOK minutes
+#   price came down to VWAP (a low within VB_NEAR of it, at most VB_UNDER under it) and closed at or under it in the last
+#   3 minutes; now CVD makes a new high since its lowest point in that window, on a buying minute, and price closes back
+#   above VWAP. Stop under the pullback's low. SHORT = mirror (session under VWAP, rally to it, CVD turns down).
+#   rho = CVD gained since its low / shares traded since then (how hard buyers came in), tested as a threshold.
+#   Exits (simulate_cvd): CVD "stops rising" = it gives back a share of its gain since the entry (cvd_dd*) or makes no
+#   new high for N minutes (cvd_nh*); the stop under the pullback low always applies.
 # cvdbase (2 Dec 2026, his NVDA 10:20-10:35 on 1 Dec): price goes sideways in a tight base for CB_W minutes while CVD
 #   climbs (buyers absorbed by sellers / accumulation), then a close above the base on buying. Short = mirror (CVD
 #   falling in a flat base, break below). Each signal carries the base height (% of price) and rho = CVD change over
@@ -112,6 +120,9 @@ SIZE = ACCOUNT * LEVERAGE
 EOD = 955
 # target variants tested on every signal (1 Dec 2026): win at +0.75% / +1.0% instead of +0.5%, same 1% stop
 TARGETS = {"usd_t75": 75.0, "usd_t100": 100.0}
+VB_LOOK, VB_SESS, VB_NEAR, VB_UNDER = 20, 0.6, 0.002, 0.015
+CVD_EXITS = {"cvd_dd25": ("dd", 0.25), "cvd_dd40": ("dd", 0.40), "cvd_dd60": ("dd", 0.60),
+             "cvd_nh10": ("nh", 10), "cvd_nh20": ("nh", 20)}
 
 
 # ===================================================================== per-minute series
@@ -335,6 +346,26 @@ def signals(bb, delta, prev=None):
                     beyond = (cvd[r] >= cvd[a]) if side < 0 else (cvd[r] <= cvd[a])
                     stp = (max(H[a], H[r]) + C[i] * 0.0002) if side < 0 else (min(L[a], L[r]) - C[i] * 0.0002)
                     add("retest_abs" if beyond else "retest_div", side, i, stp)
+        # --- VWAP bounce with a CVD turn (vwapcvd)
+        if i >= VB_LOOK + 10 and m >= 585:
+            w0 = i - VB_LOOK
+            for side in (1, -1):
+                pre = sum(side * (C[k] - vwap[k]) > 0 for k in range(w0)) / w0
+                if pre < VB_SESS:
+                    continue
+                near = (min(L[k] / vwap[k] for k in range(w0, i)) - 1) if side > 0 else (1 - max(H[k] / vwap[k] for k in range(w0, i)))
+                if near > VB_NEAR or near < -VB_UNDER:            # never came to VWAP, or went too far through it
+                    continue
+                if not (side * (C[i] - vwap[i]) > 0 and min(side * (C[k] - vwap[k]) for k in range(i - 3, i)) <= 0):
+                    continue
+                j = min(range(w0, i), key=lambda k: side * cvd[k])
+                if not (side * D[i] > 0 and side * cvd[i] > max(side * cvd[k] for k in range(j, i))):
+                    continue
+                vj = sum(Vo[j + 1:i + 1]) or 1
+                ext = min(L[w0:i + 1]) if side > 0 else max(H[w0:i + 1])
+                add("vwapcvd", side, i, ext - side * C[i] * 0.0002,
+                    {"rho": round(side * (cvd[i] - cvd[j]) / vj, 3), "under": round(-near * 100, 3), "pre": round(pre, 3),
+                     "turn": side * (cvd[i] - cvd[j])})
         # --- CVD base: flat price, CVD climbing (falling), then the break
         if i > CB_W:
             lo_b, hi_b = min(L[i - CB_W:i]), max(H[i - CB_W:i])
@@ -367,6 +398,53 @@ def signals(bb, delta, prev=None):
             if hot and C[i] < orl <= C[i - 1] and cvd[i] < 0 and cvd[i] <= prev_min:
                 add("orb", -1, i, max(H[i], H[i - 1]) + tick)
     return out
+
+
+def simulate_cvd(sig, bb, delta, rule: str, end=EOD):
+    """Hold until CVD stops rising (falling for a short): rule from CVD_EXITS. dd = exit at the close of the first minute
+    CVD has given back `x` of its gain since the entry (a CVD that never gains exits on its first down minute); nh = exit
+    when CVD has made no new high for `x` minutes. The stop under the pullback low always applies (a gap fills at the open).
+    Where the CVD data ends (11:30 or 13:00 New York) the trade closes at that minute's close ("cvd_end"); else 15:55."""
+    kind, x = CVD_EXITS[rule]
+    # dd: "gain" is measured from the entry, but never smaller than the CVD turn that triggered it, so one small
+    # down minute right after the entry doesn't end the trade; giving back that much means the turn failed
+    side, e, at, stop = sig["side"], sig["entry"], sig["at"], sig["stop"]
+    if not delta:
+        return None
+    cvd_end = max(delta)
+    cum, cv = 0.0, {}
+    for b in bb:
+        cum += delta.get(b[0], 0.0)
+        cv[b[0]] = cum
+    c0 = cv.get(at - 1)
+    if c0 is None:
+        return None
+    peak, last_new, px, why, mins = side * c0, at - 1, None, "time", 0
+    for b in bb:
+        m, o, h, l, c = b[0], b[1], b[2], b[3], b[4]
+        if m < at:
+            continue
+        mins = m - at + 1
+        if (side > 0 and l <= stop) or (side < 0 and h >= stop):
+            px, why = ((o if (side > 0 and o < stop) or (side < 0 and o > stop) else stop)), "stop"
+            break
+        if m > cvd_end:
+            px, why = c, "cvd_end"
+            break
+        v = side * cv[m]
+        if v > peak:
+            peak, last_new = v, m
+        gain = max(peak - side * c0, sig.get("turn") or 0.0)   # at least the CVD turn that started the trade
+        if (kind == "dd" and peak - v > 0 and peak - v >= x * gain) or (kind == "nh" and m - last_new >= x):
+            px, why = c, "cvd"
+            break
+        if m >= end:
+            px, why = c, "time"
+            break
+    if px is None:
+        px = bb[-1][4]
+    pct = side * (px / e - 1) * 100
+    return {"pct": round(pct, 4), "usd": round(pct / 100 * SIZE, 2), "why": why, "min": mins}
 
 
 def simulate_usd(sig, bb, win_usd=None, stop_usd=None, end=EOD):
@@ -783,11 +861,51 @@ def build_report(trades, days, split, title):
             L.append(f"| {cname} | {rn} | {x['n']} | {x['win']} | {x['avg_usd']} | {a['n']} / {a.get('avg_usd', '-')} "
                      f"| {b['n']} / {b.get('avg_usd', '-')} | {s_['n']} | {s_.get('win', '-')} | "
                      f"{s_.get('avg_usd', '-')} |")
+    # ---- VWAP bounce + CVD turn (4 Dec 2026)
+    vb = [t for t in trades if t["setup"] == "vwapcvd"]
+    vbo = {}
+    if vb:
+        days_n = len({t["d"] for t in trades}) or 1
+        names = {"usd": "+$50 / -$100 (house rule)", "cvd_dd25": "until CVD gives back 25% of its gain", "cvd_dd40": "... 40%",
+                 "cvd_dd60": "... 60%", "cvd_nh10": "until no new CVD high for 10 min", "cvd_nh20": "... 20 min"}
+        L += ["", "## VWAP bounce + CVD turn (Giacomo's SNDK, 3 Dec 2026)", "",
+              f"{len(vb)} signals in {days_n} sessions ({len(vb) / days_n:.1f} a day across the basket). $ at ${SIZE:,.0f} a trade, "
+              "no costs. Exits by CVD hold until CVD stops rising (or the stop under the pullback low; CVD data ends at "
+              f"{'13:00' if _EL else '11:30'} New York, where open trades close).", "",
+              "| Side | Exit | Trades | Win % | Avg $ | Total $ | Avg % | Avg min | First part avg $ | Unseen trades | Unseen avg $ | Stopped % |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        for sd, sv in (("long", 1), ("short", -1), ("both", 0)):
+            rows_ = [t for t in vb if not sv or t["side"] == sv]
+            for rule, rn in names.items():
+                a_, b_ = ust(pick([t for t in rows_ if t["d"] < split], rule)), ust(pick([t for t in rows_ if t["d"] >= split], rule))
+                x = ust(pick(rows_, rule))
+                vbo[f"{sd}|{rule}"] = {"all": x, "is": a_, "oos": b_}
+                if not x["n"]:
+                    continue
+                stopped = sum(1 for t in rows_ if rule in t["res"] and t["res"][rule]["why"] == "stop") / x["n"] * 100
+                avgp = sum(t["res"][rule]["pct"] for t in rows_ if rule in t["res"]) / x["n"]
+                L.append(f"| {sd} | {rn} | {x['n']} | {x['win']} | {x['avg_usd']} | {x['total_usd']:,.0f} | {avgp:.3f} | {x['avg_min']} | "
+                         f"{a_.get('avg_usd', '-')} | {b_['n']} | {b_.get('avg_usd', '-')} | {stopped:.0f} |")
+        L += ["", "Stronger CVD turn (rho = CVD gained since its low / shares traded since), exit until CVD gives back 40%:", "",
+              "| rho at least | Trades | Win % | Avg $ | First part avg $ | Unseen avg $ |", "|---|---|---|---|---|---|"]
+        for th in (0, 0.02, 0.05, 0.1, 0.15):
+            rows_ = [t for t in vb if (t.get("rho") or 0) >= th]
+            x, a_, b_ = ust(pick(rows_, "cvd_dd40")), ust(pick([t for t in rows_ if t["d"] < split], "cvd_dd40")), ust(pick([t for t in rows_ if t["d"] >= split], "cvd_dd40"))
+            vbo[f"rho{th}"] = {"all": x, "is": a_, "oos": b_}
+            if x["n"]:
+                L.append(f"| {th} | {x['n']} | {x['win']} | {x['avg_usd']} | {a_.get('avg_usd', '-')} | {b_.get('avg_usd', '-')} |")
+        L += ["", "Market filter (QQQ on the trade's side of its VWAP), exit until CVD gives back 40%:", "",
+              "| Filter | Trades | Win % | Avg $ | First part avg $ | Unseen avg $ |", "|---|---|---|---|---|---|"]
+        for fn, f in (("all", lambda t: True), ("QQQ with the trade", lambda t: t["mkt"] is True), ("top-3 rel. volume", lambda t: t["top3"])):
+            rows_ = [t for t in vb if f(t)]
+            x, a_, b_ = ust(pick(rows_, "cvd_dd40")), ust(pick([t for t in rows_ if t["d"] < split], "cvd_dd40")), ust(pick([t for t in rows_ if t["d"] >= split], "cvd_dd40"))
+            if x["n"]:
+                L.append(f"| {fn} | {x['n']} | {x['win']} | {x['avg_usd']} | {a_.get('avg_usd', '-')} | {b_.get('avg_usd', '-')} |")
     L += ["", "Filters: mkt = QQQ on the trade's side of its VWAP; semis = same for SMH; inplay = first-5-minute "
           "volume >= 1.5x its 20-session average or a 2%+ gap; top3 = one of the day's 3 basket stocks with the "
           "highest first-5-minute relative volume. A gap through the stop fills at the open, so a few losses are "
           "bigger than the stop. Every trade in trades.json.gz; the older R-multiple grid is in backtest.json (\"r_grid\")."]
-    return {"grid": grid, "run": run, "r_grid": rgrid, "cvd_ctx": ctx, "best": best, "split": split, "sessions": [days[0], days[-1]],
+    return {"grid": grid, "run": run, "r_grid": rgrid, "cvd_ctx": ctx, "vwapcvd": vbo, "best": best, "split": split, "sessions": [days[0], days[-1]],
             "rule": {"account": ACCOUNT, "leverage": LEVERAGE, "win_usd": WIN_USD, "stop_usd": STOP_USD}}, \
         "\n".join(L) + "\n"
 
@@ -865,7 +983,7 @@ def main() -> None:
                 row = {"s": s, "d": d, "setup": sig["setup"], "side": sig["side"], "at": sig["at"],
                        "entry": round(sig["entry"], 4), "stop": round(sig["stop"], 4), "stretch": sig["stretch"],
                        "level": sig.get("level"), "base_pct": sig.get("base_pct"), "rho": sig.get("rho"),
-                       "cvd_rel": sig.get("cvd_rel"), "drift": sig.get("drift"),
+                       "cvd_rel": sig.get("cvd_rel"), "drift": sig.get("drift"), "under": sig.get("under"), "pre": sig.get("pre"),
                        **{k: sig.get(k) for k in CTX_KEYS},
                        "rvol": round(rvol, 2) if rvol else None, "gap": round(gap * 100, 2) if gap else None,
                        "inplay": bool((rvol and rvol >= 1.5) or (gap and abs(gap) >= 0.02)),
@@ -877,6 +995,11 @@ def main() -> None:
                     r = simulate_usd(sig, bb, win_usd=tgt)
                     if r:
                         row["res"][k] = r
+                if sig["setup"] == "vwapcvd":
+                    for rule in CVD_EXITS:
+                        r = simulate_cvd(sig, bb, cv, rule)
+                        if r:
+                            row["res"][rule] = r
                 lv = levels_for(sig, bb, prev_bars.get(s))
                 for rule in ([] if LIGHT else RUN_RULES):
                     r = simulate_run(sig, bb, cv, lv, rule)
