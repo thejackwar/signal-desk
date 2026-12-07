@@ -1,6 +1,6 @@
 {
  "date": "2026-12-07",
- "status": "done for today (settled after the close)",
+ "status": "settled",
  "updated": "12:00:00",
  "basket": [
   "NVDA",
@@ -539,8 +539,9 @@
    "rvol": 1.27,
    "top3": false,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "13:53"
   },
   {
    "s": "VST",
@@ -566,8 +567,9 @@
    "rvol": 1.27,
    "top3": false,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "13:53"
   },
   {
    "s": "QCOM",
@@ -1464,8 +1466,9 @@
    "rvol": 0.51,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:04"
   },
   {
    "s": "CRWD",
@@ -1723,8 +1726,9 @@
    "rvol": 0.56,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "CLOSED 15:55",
+   "usd": -32.55,
+   "closed": "15:55"
   },
   {
    "s": "MU",
@@ -1895,8 +1899,9 @@
    "rvol": 0.81,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "CLOSED 15:55",
+   "usd": -44.33,
+   "closed": "15:55"
   },
   {
    "s": "ORCL",
@@ -2677,8 +2682,9 @@
    "rvol": 0.5,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "14:45"
   },
   {
    "s": "VRT",
@@ -3139,8 +3145,9 @@
    "rvol": 0.51,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:31"
   },
   {
    "s": "NOW",
@@ -3195,8 +3202,9 @@
    "rvol": 1.09,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:31"
   },
   {
    "s": "HPE",
@@ -3280,8 +3288,9 @@
    "rvol": 0.56,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "CLOSED 15:55",
+   "usd": 11.55,
+   "closed": "15:55"
   },
   {
    "s": "KLAC",
@@ -3424,8 +3433,9 @@
    "rvol": 1.21,
    "top3": false,
    "detected": 0.64,
-   "result": "open",
-   "usd": null
+   "result": "CLOSED 15:55",
+   "usd": -37.84,
+   "closed": "15:55"
   },
   {
    "s": "COHR",
@@ -3509,8 +3519,9 @@
    "rvol": 1.21,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "13:59"
   },
   {
    "s": "GOOGL",
@@ -3536,8 +3547,9 @@
    "rvol": 0.81,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "CLOSED 15:55",
+   "usd": -36.63,
+   "closed": "15:55"
   },
   {
    "s": "AMZN",
@@ -3563,8 +3575,9 @@
    "rvol": 0.56,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "14:38"
   },
   {
    "s": "WDC",
@@ -3648,8 +3661,9 @@
    "rvol": 0.51,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:23"
   },
   {
    "s": "MSFT",
@@ -3675,8 +3689,9 @@
    "rvol": 1.09,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "15:30"
   },
   {
    "s": "SMCI",
@@ -3702,8 +3717,9 @@
    "rvol": 0.72,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:30"
   },
   {
    "s": "TSLA",
@@ -3729,8 +3745,9 @@
    "rvol": 3.29,
    "top3": true,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "15:15"
   },
   {
    "s": "NOW",
@@ -3756,8 +3773,9 @@
    "rvol": 1.37,
    "top3": true,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.09,
+   "closed": "12:38"
   },
   {
    "s": "HPE",
@@ -3783,8 +3801,9 @@
    "rvol": 0.62,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "14:35"
   },
   {
    "s": "ORCL",
@@ -3869,9 +3888,10 @@
    "rvol": 1.53,
    "top3": true,
    "detected": 0.41,
-   "result": "open",
-   "usd": null,
-   "taken": false
+   "result": "WIN",
+   "usd": 25.0,
+   "taken": false,
+   "closed": "12:28"
   },
   {
    "s": "DELL",
@@ -3984,8 +4004,9 @@
    "rvol": 0.64,
    "top3": false,
    "detected": 0.41,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "13:45"
   }
  ],
  "plan": {
