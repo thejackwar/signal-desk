@@ -1,7 +1,7 @@
 {
  "date": "2026-12-07",
  "status": "watching",
- "updated": "09:26:01",
+ "updated": "09:35:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -36,7 +36,20 @@
   "HPE",
   "NOW"
  ],
- "top3": [],
+ "top3": [
+  {
+   "s": "TSLA",
+   "rvol": 3.29
+  },
+  {
+   "s": "ORCL",
+   "rvol": 1.53
+  },
+  {
+   "s": "NOW",
+   "rvol": 1.37
+  }
+ ],
  "alerts": [],
  "plan": {
   "account": 2000.0,
