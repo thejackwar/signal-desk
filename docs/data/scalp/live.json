@@ -1,7 +1,7 @@
 {
  "date": "2026-12-07",
  "status": "watching",
- "updated": "10:36:00",
+ "updated": "10:40:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -249,8 +249,10 @@
    "rvol": 1.09,
    "top3": false,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "10:38",
+   "closed_at": 638
   },
   {
    "s": "TSLA",
@@ -1055,9 +1057,11 @@
    "rvol": 1.37,
    "top3": true,
    "detected": 0.37,
-   "result": "open",
-   "usd": null,
-   "taken": true
+   "result": "WIN",
+   "usd": 25.0,
+   "taken": true,
+   "closed": "10:38",
+   "closed_at": 638
   },
   {
    "s": "MRVL",
@@ -2043,8 +2047,10 @@
    "rvol": 0.5,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:40",
+   "closed_at": 640
   },
   {
    "s": "AMAT",
@@ -2233,8 +2239,10 @@
    "rvol": 0.59,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "10:38",
+   "closed_at": 638
   },
   {
    "s": "MSFT",
