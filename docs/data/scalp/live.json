@@ -1,7 +1,7 @@
 {
  "date": "2026-12-07",
  "status": "watching",
- "updated": "09:59:00",
+ "updated": "10:00:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -276,8 +276,10 @@
    "rvol": 3.29,
    "top3": true,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "10:00",
+   "closed_at": 600
   },
   {
    "s": "LRCX",
