@@ -1,7 +1,7 @@
 {
  "date": "2026-12-08",
  "status": "watching",
- "updated": "11:50:00",
+ "updated": "11:55:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -4111,8 +4111,10 @@
    "rvol": 0.43,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:55",
+   "closed_at": 715
   },
   {
    "s": "APP",
@@ -4310,9 +4312,11 @@
    "rvol": 1.67,
    "top3": true,
    "detected": 0.37,
-   "result": "open",
-   "usd": null,
-   "taken": true
+   "result": "LOSS",
+   "usd": -50.0,
+   "taken": true,
+   "closed": "11:55",
+   "closed_at": 715
   },
   {
    "s": "SNDK",
@@ -5591,8 +5595,10 @@
    "rvol": 0.45,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:55",
+   "closed_at": 715
   },
   {
    "s": "QCOM",
@@ -5618,8 +5624,10 @@
    "rvol": 0.5,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:54",
+   "closed_at": 714
   },
   {
    "s": "CEG",
