@@ -1,7 +1,7 @@
 {
  "date": "2026-12-08",
  "status": "watching",
- "updated": "11:35:00",
+ "updated": "11:40:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -1438,8 +1438,10 @@
    "rvol": 1.77,
    "top3": true,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "PLTR",
@@ -2730,8 +2732,10 @@
    "rvol": 0.67,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:36",
+   "closed_at": 696
   },
   {
    "s": "HPE",
@@ -2757,8 +2761,10 @@
    "rvol": 0.67,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:36",
+   "closed_at": 696
   },
   {
    "s": "MU",
@@ -3989,8 +3995,10 @@
    "rvol": 0.31,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:38",
+   "closed_at": 698
   },
   {
    "s": "MSFT",
@@ -4444,8 +4452,10 @@
    "rvol": 0.31,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:38",
+   "closed_at": 698
   },
   {
    "s": "CRWD",
@@ -4612,8 +4622,10 @@
    "rvol": 0.67,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:36",
+   "closed_at": 696
   },
   {
    "s": "WDC",
@@ -5008,8 +5020,10 @@
    "rvol": 0.37,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:40",
+   "closed_at": 700
   },
   {
    "s": "INTC",
@@ -5396,8 +5410,10 @@
    "rvol": 0.67,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:36",
+   "closed_at": 696
   },
   {
    "s": "META",
