@@ -1,7 +1,7 @@
 {
  "date": "2026-12-08",
- "status": "watching",
- "updated": "11:55:00",
+ "status": "done for today (settled after the close)",
+ "updated": "12:00:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -4487,8 +4487,10 @@
    "rvol": 0.6,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:57",
+   "closed_at": 717
   },
   {
    "s": "VRT",
@@ -4746,8 +4748,10 @@
    "rvol": 0.4,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:56",
+   "closed_at": 716
   },
   {
    "s": "LRCX",
@@ -5115,8 +5119,10 @@
    "rvol": 0.6,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:57",
+   "closed_at": 717
   },
   {
    "s": "DELL",
