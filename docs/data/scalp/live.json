@@ -1,7 +1,7 @@
 {
  "date": "2026-12-09",
  "status": "watching",
- "updated": "11:16:00",
+ "updated": "11:19:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3631,8 +3631,10 @@
    "rvol": 0.84,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:18",
+   "closed_at": 678
   },
   {
    "s": "AVGO",
@@ -3712,8 +3714,10 @@
    "rvol": 0.71,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:18",
+   "closed_at": 678
   },
   {
    "s": "COHR",
@@ -3739,8 +3743,10 @@
    "rvol": 0.47,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:17",
+   "closed_at": 677
   },
   {
    "s": "GOOGL",
@@ -3847,8 +3853,10 @@
    "rvol": 0.6,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:17",
+   "closed_at": 677
   },
   {
    "s": "STX",
@@ -3982,8 +3990,10 @@
    "rvol": 0.42,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:18",
+   "closed_at": 678
   },
   {
    "s": "GOOGL",
@@ -4279,8 +4289,10 @@
    "rvol": 0.6,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:18",
+   "closed_at": 678
   },
   {
    "s": "MU",
@@ -4305,6 +4317,33 @@
    "level": null,
    "rvol": 1.19,
    "top3": true,
+   "detected": 0.39,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "ANET",
+   "tier": "B",
+   "setup": "cvdbase",
+   "side": "LONG",
+   "time": "11:19",
+   "at": 679,
+   "entry": 195.72,
+   "target": 196.69,
+   "stop": 193.76,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.503,
+   "vw30": -0.073,
+   "structure_stop": 194.43,
+   "vwap_pct": 1.052,
+   "level": null,
+   "rvol": 0.29,
+   "top3": false,
    "detected": 0.39,
    "result": "open",
    "usd": null
