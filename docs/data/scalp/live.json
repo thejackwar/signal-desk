@@ -1,7 +1,7 @@
 {
  "date": "2026-12-09",
  "status": "watching",
- "updated": "10:21:00",
+ "updated": "10:22:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -1254,8 +1254,10 @@
    "rvol": 1.13,
    "top3": true,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:22",
+   "closed_at": 622
   },
   {
    "s": "HPE",
@@ -1391,8 +1393,10 @@
    "rvol": 0.55,
    "top3": false,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:22",
+   "closed_at": 622
   },
   {
    "s": "AMZN",
@@ -1997,8 +2001,10 @@
    "rvol": 0.6,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:22",
+   "closed_at": 622
   },
   {
    "s": "DELL",
@@ -2238,6 +2244,33 @@
    "vwap_pct": -0.095,
    "level": null,
    "rvol": 0.55,
+   "top3": false,
+   "detected": 0.37,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "HPE",
+   "tier": "B",
+   "setup": "cvdbase",
+   "side": "SHORT",
+   "time": "10:22",
+   "at": 622,
+   "entry": 47.8,
+   "target": 47.56,
+   "stop": 48.28,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.475,
+   "vw30": -0.358,
+   "structure_stop": 48.19,
+   "vwap_pct": 0.669,
+   "level": null,
+   "rvol": 0.9,
    "top3": false,
    "detected": 0.37,
    "result": "open",
