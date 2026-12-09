@@ -1,7 +1,7 @@
 {
  "date": "2026-12-09",
  "status": "watching",
- "updated": "11:45:00",
+ "updated": "11:50:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -831,8 +831,10 @@
    "rvol": 0.47,
    "top3": false,
    "detected": 0.47,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:50",
+   "closed_at": 710
   },
   {
    "s": "HPE",
@@ -2919,8 +2921,10 @@
    "rvol": 0.47,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:50",
+   "closed_at": 710
   },
   {
    "s": "SNDK",
@@ -3970,8 +3974,10 @@
    "rvol": 0.53,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:50",
+   "closed_at": 710
   },
   {
    "s": "VST",
@@ -4441,8 +4447,10 @@
    "rvol": 0.84,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:50",
+   "closed_at": 710
   },
   {
    "s": "KLAC",
@@ -4549,8 +4557,10 @@
    "rvol": 0.46,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:50",
+   "closed_at": 710
   },
   {
    "s": "VST",
