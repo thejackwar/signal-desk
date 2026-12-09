@@ -1,7 +1,7 @@
 {
  "date": "2026-12-09",
  "status": "watching",
- "updated": "10:49:00",
+ "updated": "10:50:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -1086,8 +1086,10 @@
    "rvol": 0.58,
    "top3": false,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.04,
+   "closed": "10:50",
+   "closed_at": 650
   },
   {
    "s": "WDC",
