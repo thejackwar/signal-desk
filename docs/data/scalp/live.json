@@ -1,7 +1,7 @@
 {
  "date": "2026-12-10",
  "status": "watching",
- "updated": "10:08:00",
+ "updated": "10:10:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -539,8 +539,10 @@
    "rvol": 0.35,
    "top3": false,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:09",
+   "closed_at": 609
   },
   {
    "s": "GLW",
