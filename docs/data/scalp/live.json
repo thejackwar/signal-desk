@@ -1,7 +1,7 @@
 {
  "date": "2026-12-10",
  "status": "watching",
- "updated": "11:45:00",
+ "updated": "11:50:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3004,8 +3004,10 @@
    "rvol": 0.41,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:48",
+   "closed_at": 708
   },
   {
    "s": "DELL",
@@ -4508,8 +4510,10 @@
    "rvol": 0.68,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:46",
+   "closed_at": 706
   },
   {
    "s": "TSLA",
@@ -4983,8 +4987,10 @@
    "rvol": 2.2,
    "top3": true,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:48",
+   "closed_at": 708
   },
   {
    "s": "SMCI",
@@ -5263,8 +5269,10 @@
    "rvol": 0.41,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:46",
+   "closed_at": 706
   },
   {
    "s": "CEG",
@@ -5400,8 +5408,10 @@
    "rvol": 0.62,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:48",
+   "closed_at": 708
   }
  ],
  "plan": {
