@@ -1,7 +1,7 @@
 {
  "date": "2026-12-10",
  "status": "watching",
- "updated": "11:35:00",
+ "updated": "11:40:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -2685,8 +2685,10 @@
    "rvol": 0.57,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "CEG",
@@ -2944,8 +2946,10 @@
    "rvol": 0.54,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "AMAT",
@@ -4419,8 +4423,10 @@
    "rvol": 0.47,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "SNDK",
@@ -4610,8 +4616,10 @@
    "rvol": 0.62,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "GLW",
@@ -4637,8 +4645,10 @@
    "rvol": 0.62,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "VRT",
@@ -4778,8 +4788,10 @@
    "rvol": 0.63,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "SNDK",
@@ -4886,8 +4898,10 @@
    "rvol": 0.63,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "PLTR",
@@ -5023,8 +5037,10 @@
    "rvol": 0.63,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "CRWD",
@@ -5050,8 +5066,10 @@
    "rvol": 0.35,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "COHR",
@@ -5322,8 +5340,10 @@
    "rvol": 0.68,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:37",
+   "closed_at": 697
   },
   {
    "s": "MSFT",
