@@ -440,10 +440,24 @@
    "cvd_k": 244.3,
    "vwap": 190.18,
    "levels": "VWAP 190.18 (-0.1%), Prev high 189.35 (-0.5%), Prev close 188.48 (-1.0%), Prev VAH 188.46 (-1.0%)"
+  },
+  {
+   "s": "AAPL",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:59",
+   "entry": 350.66,
+   "stop": 351.96,
+   "flush_pct": 1.08,
+   "risk_pct": 0.37,
+   "vol_x": 0.6,
+   "cvd_k": -41.1,
+   "vwap": 350.07,
+   "levels": "Half gap 350.35 (-0.1%), Prev VAL 350.28 (-0.1%), VWAP 350.07 (-0.2%), Prev low 348.14 (-0.7%)"
   }
  ],
  "status": "watching",
- "updated": "09:58:06",
+ "updated": "09:59:05",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
