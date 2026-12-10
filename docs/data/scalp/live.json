@@ -1,6 +1,6 @@
 {
  "date": "2026-12-10",
- "status": "done for today (settled after the close)",
+ "status": "settled",
  "updated": "12:00:00",
  "basket": [
   "NVDA",
@@ -4541,8 +4541,9 @@
    "rvol": 0.54,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:15"
   },
   {
    "s": "AMAT",
@@ -4568,8 +4569,9 @@
    "rvol": 0.67,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "13:01"
   },
   {
    "s": "ANET",
@@ -4740,8 +4742,9 @@
    "rvol": 0.38,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "13:02"
   },
   {
    "s": "VRT",
@@ -4941,8 +4944,9 @@
    "rvol": 0.81,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "13:03"
   },
   {
    "s": "HPE",
@@ -4968,8 +4972,9 @@
    "rvol": 0.6,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:39"
   },
   {
    "s": "AVGO",
@@ -5140,8 +5145,9 @@
    "rvol": 0.6,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:29"
   },
   {
    "s": "AMD",
@@ -5399,8 +5405,9 @@
    "rvol": 0.64,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:31"
   },
   {
    "s": "GLW",
