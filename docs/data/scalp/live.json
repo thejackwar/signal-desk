@@ -1,7 +1,7 @@
 {
  "date": "2026-12-10",
  "status": "watching",
- "updated": "10:24:00",
+ "updated": "10:25:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -1148,8 +1148,10 @@
    "rvol": 0.64,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:25",
+   "closed_at": 625
   },
   {
    "s": "TSLA",
@@ -1807,8 +1809,10 @@
    "rvol": 0.71,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:25",
+   "closed_at": 625
   },
   {
    "s": "CRWD",
@@ -2263,8 +2267,10 @@
    "rvol": 0.68,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:25",
+   "closed_at": 625
   },
   {
    "s": "QCOM",
@@ -2290,8 +2296,10 @@
    "rvol": 0.73,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:25",
+   "closed_at": 625
   },
   {
    "s": "KLAC",
@@ -2371,8 +2379,10 @@
    "rvol": 0.81,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:25",
+   "closed_at": 625
   },
   {
    "s": "WDC",
@@ -2506,6 +2516,60 @@
    "rvol": 0.57,
    "top3": false,
    "detected": 0.37,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "GOOGL",
+   "tier": "B",
+   "setup": "levelbreak",
+   "side": "SHORT",
+   "time": "10:25",
+   "at": 625,
+   "entry": 277.07,
+   "target": 275.69,
+   "stop": 279.84,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": false,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.76,
+   "vw30": 0.513,
+   "structure_stop": 281.05,
+   "vwap_pct": -0.59,
+   "level": "VWAP",
+   "rvol": 0.71,
+   "top3": false,
+   "detected": 0.38,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "AMZN",
+   "tier": "B",
+   "setup": "pullback",
+   "side": "SHORT",
+   "time": "10:25",
+   "at": 625,
+   "entry": 254.59,
+   "target": 253.31,
+   "stop": 257.13,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": false,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.803,
+   "vw30": 0.281,
+   "structure_stop": 255.78,
+   "vwap_pct": -0.385,
+   "level": null,
+   "rvol": 0.57,
+   "top3": false,
+   "detected": 0.38,
    "result": "open",
    "usd": null
   }
