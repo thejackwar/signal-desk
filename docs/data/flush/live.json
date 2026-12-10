@@ -216,10 +216,52 @@
    "cvd_k": 9.6,
    "vwap": 247.32,
    "levels": "Prev low 245.34 (-0.3%)"
+  },
+  {
+   "s": "BRK.B",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:46",
+   "entry": 569.59,
+   "stop": 572.84,
+   "flush_pct": 0.74,
+   "risk_pct": 0.57,
+   "vol_x": 0.7,
+   "cvd_k": -27.2,
+   "vwap": 570.56,
+   "levels": "Prev VAL 568.98 (-0.1%), Prev low 568.20 (-0.2%)"
+  },
+  {
+   "s": "GS",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:46",
+   "entry": 819.36,
+   "stop": 825.23,
+   "flush_pct": 2.7,
+   "risk_pct": 0.71,
+   "vol_x": 0.7,
+   "cvd_k": 4.7,
+   "vwap": 815.0,
+   "levels": "Prev close 816.47 (-0.4%), Prev POC 815.90 (-0.4%), VWAP 815.00 (-0.5%), Prev VAL 810.98 (-1.0%)"
+  },
+  {
+   "s": "BAC",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:46",
+   "entry": 46.55,
+   "stop": 46.93,
+   "flush_pct": 2.25,
+   "risk_pct": 0.82,
+   "vol_x": 1.4,
+   "cvd_k": 37.4,
+   "vwap": 46.4,
+   "levels": "Prev close 46.43 (-0.3%), VWAP 46.40 (-0.3%), Prev VAL 46.24 (-0.7%), Prev POC 46.24 (-0.7%)"
   }
  ],
  "status": "watching",
- "updated": "09:45:08",
+ "updated": "09:46:11",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
