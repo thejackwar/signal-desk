@@ -1,7 +1,7 @@
 {
  "date": "2026-12-11",
  "status": "watching",
- "updated": "09:26:01",
+ "updated": "09:35:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -36,7 +36,20 @@
   "HPE",
   "NOW"
  ],
- "top3": [],
+ "top3": [
+  {
+   "s": "DELL",
+   "rvol": 2.13
+  },
+  {
+   "s": "AVGO",
+   "rvol": 1.61
+  },
+  {
+   "s": "META",
+   "rvol": 1.42
+  }
+ ],
  "alerts": [],
  "plan": {
   "account": 2000.0,
