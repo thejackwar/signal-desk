@@ -1,7 +1,7 @@
 {
  "date": "2026-12-11",
  "status": "watching",
- "updated": "11:18:00",
+ "updated": "11:19:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3897,8 +3897,10 @@
    "rvol": 0.61,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:19",
+   "closed_at": 679
   },
   {
    "s": "MU",
@@ -3924,8 +3926,10 @@
    "rvol": 1.15,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:19",
+   "closed_at": 679
   },
   {
    "s": "MU",
@@ -3951,8 +3955,10 @@
    "rvol": 1.15,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:19",
+   "closed_at": 679
   },
   {
    "s": "META",
@@ -4471,6 +4477,33 @@
    "vwap_pct": -0.415,
    "level": null,
    "rvol": 0.56,
+   "top3": false,
+   "detected": 0.41,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "GLW",
+   "tier": "B",
+   "setup": "levelbreak",
+   "side": "LONG",
+   "time": "11:19",
+   "at": 679,
+   "entry": 101.61,
+   "target": 102.12,
+   "stop": 100.6,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": false,
+   "cvd_rel": null,
+   "ctx_skip": "VWAP not rising (30 min)",
+   "absorbed": false,
+   "flow_corr": 0.102,
+   "vw30": -0.317,
+   "structure_stop": 100.07,
+   "vwap_pct": 1.395,
+   "level": "VWAP",
+   "rvol": 0.66,
    "top3": false,
    "detected": 0.41,
    "result": "open",
