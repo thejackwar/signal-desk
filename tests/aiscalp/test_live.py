@@ -84,3 +84,21 @@ assert bars[0][1:5] == (100.02, 100.02, 100.00, 100.01), bars
 assert bars[0][5] == 1460, bars
 assert L.merged([(570, 1, 1, 1, 1, 1, 1)], bars)[1][0] == 571
 print("stream book: candles and CVD as expected")
+
+# ---- 3) feed health: a trade for a minute already decided is counted as late
+b.decided = 572
+b.trade("NVDA", 100.02, 40, ["@"], 571)
+b.trade("NVDA", 100.02, 40, ["@"], 572)
+assert (b.late_n, b.late_vol, b.late_min) == (1, 40, {571}), (b.late_n, b.late_vol, b.late_min)
+
+# ---- 4) the after-close settle never turns a replay into that day's live record
+import json as _json, tempfile
+tmp = Path(tempfile.mkdtemp())
+L.LIVE, L.HIST = tmp / "live.json", tmp / "history.json"
+L.LIVE.write_text(_json.dumps({"date": "2026-12-03", "status": "replay of 2026-12-03 (a past morning, as a preview)",
+                               "alerts": [{"s": "NVDA"}]}))
+L.HIST.write_text("[]")
+with contextlib.redirect_stdout(io.StringIO()):
+    L.resolve()
+assert _json.loads(L.HIST.read_text()) == [], "a replay was settled into history"
+print("feed health and replay guard: as expected")

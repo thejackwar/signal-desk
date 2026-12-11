@@ -53,6 +53,8 @@ STREAM = os.environ.get("ALPACA_STREAM", "wss://stream.data.alpaca.markets/v2/si
 OUT_DIR = V.ROOT / "docs" / "data" / "scalp"
 LIVE, HIST = OUT_DIR / "live.json", OUT_DIR / "history.json"
 BARS_DIR = OUT_DIR / "bars"                    # bars/<date>.json: each alerted stock's 1-minute candles, for the chart
+CVD_DIR = OUT_DIR / "cvd"                      # cvd/<date>.json: the live stream's per-minute CVD delta (4 Dec 2026),
+                                               # so a replay of that day can show where live and REST data differ
 BASKET = A.BASKET
 ENTRY_UNTIL = A.LAST + 1                      # 690 = 11:30, last entry
 TRACK_UNTIL = int(os.environ.get("TRACK_UNTIL", "720"))   # follow outcomes live to 12:00, then --resolve
@@ -88,6 +90,11 @@ class Book:
         self.bars: dict[str, dict[int, list]] = defaultdict(dict)  # m -> [o, h, l, c, v, pv]
         self.delta: dict[str, dict[int, float]] = defaultdict(lambda: defaultdict(float))
         self.n = 0
+        # feed health (4 Dec 2026): trades of a minute that arrived after that minute was already decided, i.e.
+        # the rules ran on incomplete CVD / candles; and the largest delay between a trade print and its arrival
+        self.decided = 0
+        self.late_n, self.late_vol, self.late_min = 0, 0.0, set()
+        self.lag_max = 0.0
 
     def minute(self, t: str) -> int:
         return V._sec(t) // 60_000_000_000 - self.off
@@ -100,6 +107,10 @@ class Book:
         self.n += 1
         if not 570 <= m < 960:
             return
+        if m < self.decided:
+            self.late_n += 1
+            self.late_vol += size
+            self.late_min.add(m)
         cs = set(conds or ())
         if not (cs & V.SKIP_COND) and s in self.ask:
             side = 1 if p >= self.ask[s] else -1 if p <= self.bid[s] else 0
@@ -369,6 +380,10 @@ class Scanner:
 
     def save(self, push_git: bool) -> None:
         self.state["updated"] = ny_now().strftime("%H:%M:%S") if not self.replay else "replay"
+        if not self.replay:
+            b = self.book
+            self.state["feed"] = {"late_trades": b.late_n, "late_volume": int(b.late_vol),
+                                  "late_minutes": len(b.late_min), "max_lag_s": round(b.lag_max, 2)}
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         LIVE.write_text(json.dumps(self.state, indent=1))
         syms = {a["s"] for a in self.state["alerts"]}
@@ -457,7 +472,12 @@ async def live(sc: Scanner) -> None:
                     connected_from.append(mnow)
                     tries = 0
                     async for raw in ws:
-                        for x in json.loads(raw):
+                        msgs = json.loads(raw)
+                        for x in reversed(msgs):                      # arrival delay of the newest trade
+                            if x.get("T") == "t":
+                                book.lag_max = max(book.lag_max, time.time() - V._sec(x["t"]) / 1e9)
+                                break
+                        for x in msgs:
                             T = x.get("T")
                             if T == "q":
                                 book.quote(x["S"], x.get("bp"), x.get("ap"))
@@ -501,6 +521,7 @@ async def live(sc: Scanner) -> None:
             if m == 574:
                 await loop.run_in_executor(None, sc.refresh_rest, 575)   # exact first-5-minute volume
             new = sc.decide(m)
+            book.decided = m + 1
             sc.track(m + 1)
             sc.emit(m, new, t_close)
             if new or m % 5 == 4:
@@ -509,6 +530,7 @@ async def live(sc: Scanner) -> None:
                 print(f"  {hm(m + 1)} {book.n:,} trades so far", flush=True)
             loop.run_in_executor(None, sc.refresh_rest, m + 1)          # Alpaca's bars for the closed minutes
         sc.state["status"] = "done for today (settled after the close)"
+        save_live_cvd(sc)
         sc.save(True)
 
     rd = asyncio.create_task(reader())
@@ -519,6 +541,49 @@ async def live(sc: Scanner) -> None:
 
 
 # ===================================================================== replay / resolve / check
+def save_live_cvd(sc: Scanner) -> None:
+    """The stream's per-minute CVD delta 09:30-11:30 for every stock (what the live rules actually saw)."""
+    try:
+        CVD_DIR.mkdir(parents=True, exist_ok=True)
+        js = {s: {str(m): round(v) for m, v in sorted(sc.day(s, ENTRY_UNTIL)[1].items()) if 570 <= m < ENTRY_UNTIL}
+              for s in BASKET}
+        (CVD_DIR / f"{sc.d}.json").write_text(json.dumps(js, separators=(",", ":")))
+    except Exception as e:                                            # noqa: BLE001
+        print(f"  live CVD not saved: {e}", flush=True)
+
+
+def compare_live(sc: Scanner) -> None:
+    """Replay of a day that ran live: how the live alerts and the live CVD differ from the REST rebuild."""
+    k = lambda a: (a["s"], a["setup"], a["side"], a["at"])                       # noqa: E731
+    if HIST.exists():
+        live = [h for h in json.loads(HIST.read_text()) if h.get("date") == sc.d]
+        if live:
+            L_, R_ = {k(a) for a in live}, {k(a) for a in sc.state["alerts"]}
+            LA, RA = {k(a) for a in live if a["tier"] == "A"}, {k(a) for a in sc.state["alerts"] if a["tier"] == "A"}
+            print(f"live vs replay alerts: live {len(L_)}, replay {len(R_)}, both {len(L_ & R_)}; tier A: live "
+                  f"{len(LA)}, replay {len(RA)}, both {len(LA & RA)}; only live {sorted(LA - RA)}, "
+                  f"only replay {sorted(RA - LA)}", flush=True)
+    f = CVD_DIR / f"{sc.d}.json"
+    if f.exists():
+        lv = json.loads(f.read_text())
+        agree = tot = 0
+        worst = []
+        for s in BASKET:
+            a, b = lv.get(s, {}), sc.cvd_fix.get(s, {})
+            n = same = 0
+            for m in range(570, ENTRY_UNTIL):
+                x, y = a.get(str(m), 0), b.get(m, 0.0)
+                if x or y:
+                    n += 1
+                    same += (x > 0) == (y > 0)
+            agree, tot = agree + same, tot + n
+            if n:
+                worst.append((same / n, s))
+        if tot:
+            print(f"live vs REST CVD: per-minute delta has the same sign {100 * agree / tot:.1f}% of the time; "
+                  f"worst {', '.join(f'{s} {100 * r:.0f}%' for r, s in sorted(worst)[:5])}", flush=True)
+
+
 def replay(d: str) -> Scanner:
     """A past morning at full speed: REST bars + CVD (cache if present), minute by minute through decide()."""
     os.environ["NO_PUSH"] = "1"
@@ -555,6 +620,7 @@ def replay(d: str) -> Scanner:
             js[s] = [[b[0], b[1], b[2], b[3], b[4], int(b[5]), round(w, 3), round(c)] for b, w, c in zip(bb, vw, cv)]
         (st_dir / f"{d}.json").write_text(json.dumps(js, separators=(",", ":")))
     sc.state["status"] = f"replay of {d} (a past morning, as a preview)"
+    compare_live(sc)
     if not full:
         print(f"{d}: no bars - not a trading day?", flush=True)
     # parity with the backtest: the same signals as ai_scalp on the whole day
@@ -572,6 +638,11 @@ def resolve() -> None:
         print("no live.json")
         return
     st = json.loads(LIVE.read_text())
+    if str(st.get("status", "")).startswith("replay"):
+        # 4 Dec 2026: live.json holds a replay (no live run today); settling it would overwrite that date's real
+        # live record in history.json with the replay's alerts
+        print(f"live.json is a {st['status']}: nothing live to settle", flush=True)
+        return
     d = st["date"]
     full = bars_range(BASKET, d, "09:30", "16:00")
     for a in st["alerts"]:

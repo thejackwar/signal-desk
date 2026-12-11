@@ -125,7 +125,8 @@ async function load() {
   openBar(ny, isToday);
   el("st").innerHTML = `<span class="dot${live ? " on" : ""}"></span>${esc(niceDay(DAY))}: ${live ? "streaming now"
     : replay ? '<span class="tag A">REPLAY</span> a past morning, shown as a preview' : isToday ? esc(js.status) : "past session (" + esc(js.status) + ")"}`;
-  el("upd").textContent = !replay && js.updated ? (isToday ? "page data " : "last update ") + js.updated + " New York" : "";
+  el("upd").textContent = (!replay && js.updated ? (isToday ? "page data " : "last update ") + js.updated + " New York" : "")
+    + (js.feed ? ` · data: ${js.feed.late_trades ? js.feed.late_trades.toLocaleString() + " late trades in " + js.feed.late_minutes + " min" : "no late trades"}, max delay ${js.feed.max_lag_s}s` : "");
   el("hA").textContent = isToday ? "Tier A today" : `Tier A on ${when}${replay ? " (replay)" : ""}`;
   el("top3").innerHTML = (js.top3 || []).length ? `<div class="chips"><span style="border:0;padding-left:0;color:var(--soft)">${isToday ? "Today's top 3" : "Top 3 on " + esc(when)} (relative volume):</span>${js.top3.map(t => `<span><b>${esc(t.s)}</b> ${esc(t.rvol)}×</span>`).join("")}</div>` : "";
   const al = js.alerts || [];
