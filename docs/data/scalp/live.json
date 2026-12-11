@@ -1,7 +1,7 @@
 {
  "date": "2026-12-11",
  "status": "watching",
- "updated": "11:23:00",
+ "updated": "11:24:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3366,8 +3366,10 @@
    "rvol": 2.13,
    "top3": true,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:24",
+   "closed_at": 684
   },
   {
    "s": "CEG",
@@ -3619,8 +3621,10 @@
    "rvol": 0.36,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:24",
+   "closed_at": 684
   },
   {
    "s": "VRT",
@@ -3704,8 +3708,10 @@
    "rvol": 0.47,
    "top3": false,
    "detected": 0.4,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:24",
+   "closed_at": 684
   },
   {
    "s": "GLW",
@@ -4018,8 +4024,10 @@
    "rvol": 0.51,
    "top3": false,
    "detected": 0.41,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:24",
+   "closed_at": 684
   },
   {
    "s": "AMAT",
@@ -4246,8 +4254,10 @@
    "rvol": 0.37,
    "top3": false,
    "detected": 0.41,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:24",
+   "closed_at": 684
   },
   {
    "s": "CRWD",
@@ -4327,8 +4337,10 @@
    "rvol": 0.66,
    "top3": false,
    "detected": 0.41,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:24",
+   "closed_at": 684
   },
   {
    "s": "NOW",
@@ -4495,8 +4507,10 @@
    "rvol": 0.56,
    "top3": false,
    "detected": 0.41,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:24",
+   "closed_at": 684
   },
   {
    "s": "GLW",
@@ -4823,6 +4837,60 @@
    "rvol": 0.43,
    "top3": false,
    "detected": 0.42,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "TSLA",
+   "tier": "B",
+   "setup": "cvdbase",
+   "side": "LONG",
+   "time": "11:24",
+   "at": 684,
+   "entry": 347.06,
+   "target": 348.8,
+   "stop": 343.59,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.729,
+   "vw30": -0.328,
+   "structure_stop": 344.26,
+   "vwap_pct": 0.276,
+   "level": null,
+   "rvol": 0.56,
+   "top3": false,
+   "detected": 0.41,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "NOW",
+   "tier": "B",
+   "setup": "cvdbase",
+   "side": "LONG",
+   "time": "11:24",
+   "at": 684,
+   "entry": 77.92,
+   "target": 78.31,
+   "stop": 77.14,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.557,
+   "vw30": -0.181,
+   "structure_stop": 77.18,
+   "vwap_pct": 0.145,
+   "level": null,
+   "rvol": 1.28,
+   "top3": false,
+   "detected": 0.41,
    "result": "open",
    "usd": null
   }
