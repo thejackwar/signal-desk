@@ -1,7 +1,7 @@
 {
  "date": "2026-12-11",
  "status": "watching",
- "updated": "11:24:00",
+ "updated": "11:25:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3996,9 +3996,11 @@
    "rvol": 1.42,
    "top3": true,
    "detected": 0.4,
-   "result": "open",
-   "usd": null,
-   "taken": true
+   "result": "WIN",
+   "usd": 25.0,
+   "taken": true,
+   "closed": "11:25",
+   "closed_at": 685
   },
   {
    "s": "SMCI",
@@ -4890,6 +4892,33 @@
    "level": null,
    "rvol": 1.28,
    "top3": false,
+   "detected": 0.41,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "META",
+   "tier": "B",
+   "setup": "cvdbase",
+   "side": "LONG",
+   "time": "11:25",
+   "at": 685,
+   "entry": 682.35,
+   "target": 685.76,
+   "stop": 675.52,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.682,
+   "vw30": 0.094,
+   "structure_stop": 678.28,
+   "vwap_pct": 1.523,
+   "level": null,
+   "rvol": 1.42,
+   "top3": true,
    "detected": 0.41,
    "result": "open",
    "usd": null
