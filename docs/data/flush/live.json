@@ -524,10 +524,24 @@
    "cvd_k": -10.5,
    "vwap": 1059.81,
    "levels": "VWAP 1059.81 (+0.0%), Prev low 1061.97 (+0.2%), Prev VAL 1066.36 (+0.6%), Prev close 1067.20 (+0.7%)"
+  },
+  {
+   "s": "AMD",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "11:39",
+   "entry": 421.21,
+   "stop": 424.61,
+   "flush_pct": 3.99,
+   "risk_pct": 0.8,
+   "vol_x": 0.5,
+   "cvd_k": 30.7,
+   "vwap": 413.14,
+   "levels": "VWAP 413.14 (-1.9%), Half gap 407.66 (-3.2%), Prev POC 407.60 (-3.2%), Prev close 407.02 (-3.4%)"
   }
  ],
  "status": "watching",
- "updated": "11:35:07",
+ "updated": "11:39:07",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
