@@ -1,117 +1,117 @@
 {
- "date": "2026-12-10",
+ "date": "2026-12-11",
  "watching": [
   {
    "s": "NVDA",
-   "adv": 56.01
+   "adv": 54.75
   },
   {
    "s": "MU",
-   "adv": 25.7
+   "adv": 25.87
   },
   {
    "s": "AMD",
-   "adv": 18.66
+   "adv": 17.93
   },
   {
    "s": "AAPL",
-   "adv": 14.57
+   "adv": 14.64
   },
   {
    "s": "TSLA",
-   "adv": 13.55
+   "adv": 13.57
   },
   {
    "s": "MSFT",
-   "adv": 13.41
-  },
-  {
-   "s": "SNDK",
-   "adv": 11.36
+   "adv": 13.22
   },
   {
    "s": "AMZN",
-   "adv": 11.05
+   "adv": 10.99
+  },
+  {
+   "s": "SNDK",
+   "adv": 10.97
   },
   {
    "s": "GOOGL",
-   "adv": 10.45
+   "adv": 10.55
   },
   {
    "s": "AVGO",
-   "adv": 9.95
+   "adv": 10.29
   },
   {
    "s": "META",
-   "adv": 9.15
+   "adv": 9.14
   },
   {
    "s": "GOOG",
-   "adv": 6.69
+   "adv": 6.76
   },
   {
    "s": "INTC",
-   "adv": 6.4
+   "adv": 6.23
   },
   {
    "s": "MRVL",
-   "adv": 4.38
+   "adv": 4.25
   },
   {
    "s": "LLY",
-   "adv": 4.11
+   "adv": 4.17
   },
   {
    "s": "PANW",
-   "adv": 3.66
-  },
-  {
-   "s": "DELL",
-   "adv": 3.38
+   "adv": 3.72
   },
   {
    "s": "PLTR",
-   "adv": 3.31
+   "adv": 3.33
   },
   {
-   "s": "BE",
+   "s": "DELL",
    "adv": 3.31
   },
   {
    "s": "ORCL",
-   "adv": 3.3
+   "adv": 3.22
+  },
+  {
+   "s": "BE",
+   "adv": 3.22
   },
   {
    "s": "CRWD",
-   "adv": 3.08
+   "adv": 3.11
   },
   {
    "s": "WMT",
-   "adv": 3.03
-  },
-  {
-   "s": "GEV",
-   "adv": 2.81
+   "adv": 3.02
   },
   {
    "s": "UNH",
+   "adv": 2.84
+  },
+  {
+   "s": "GEV",
    "adv": 2.79
   },
   {
    "s": "COST",
-   "adv": 2.76
+   "adv": 2.78
   },
   {
    "s": "AMAT",
-   "adv": 2.74
+   "adv": 2.73
   },
   {
    "s": "V",
-   "adv": 2.7
+   "adv": 2.71
   },
   {
    "s": "BRK.B",
-   "adv": 2.64
+   "adv": 2.63
   },
   {
    "s": "LRCX",
@@ -119,513 +119,92 @@
   },
   {
    "s": "CSCO",
-   "adv": 2.5
+   "adv": 2.56
   },
   {
    "s": "LITE",
-   "adv": 2.49
-  },
-  {
-   "s": "TXN",
-   "adv": 2.24
+   "adv": 2.38
   },
   {
    "s": "JPM",
-   "adv": 2.23
+   "adv": 2.29
   },
   {
    "s": "JNJ",
-   "adv": 2.22
-  },
-  {
-   "s": "STX",
-   "adv": 2.22
-  },
-  {
-   "s": "XOM",
-   "adv": 2.21
+   "adv": 2.25
   },
   {
    "s": "NFLX",
-   "adv": 2.2
+   "adv": 2.21
+  },
+  {
+   "s": "TXN",
+   "adv": 2.21
+  },
+  {
+   "s": "XOM",
+   "adv": 2.19
   },
   {
    "s": "GS",
+   "adv": 2.12
+  },
+  {
+   "s": "STX",
    "adv": 2.11
   },
   {
    "s": "MRNA",
-   "adv": 2.06
+   "adv": 2.03
   },
   {
    "s": "QCOM",
-   "adv": 2.04
-  },
-  {
-   "s": "COHR",
-   "adv": 2.02
-  },
-  {
-   "s": "ADI",
    "adv": 1.99
   },
   {
-   "s": "WDC",
+   "s": "ADI",
    "adv": 1.98
   },
   {
    "s": "KO",
-   "adv": 1.95
+   "adv": 1.97
+  },
+  {
+   "s": "COHR",
+   "adv": 1.97
   },
   {
    "s": "APP",
-   "adv": 1.89
+   "adv": 1.93
   },
   {
    "s": "CAT",
-   "adv": 1.89
+   "adv": 1.91
   },
   {
-   "s": "MA",
-   "adv": 1.8
-  },
-  {
-   "s": "KLAC",
-   "adv": 1.79
+   "s": "WDC",
+   "adv": 1.91
   },
   {
    "s": "BAC",
+   "adv": 1.84
+  },
+  {
+   "s": "MA",
+   "adv": 1.79
+  },
+  {
+   "s": "KLAC",
    "adv": 1.78
   },
   {
    "s": "HD",
-   "adv": 1.73
+   "adv": 1.74
   }
  ],
- "setups": [
-  {
-   "s": "CRWD",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:42",
-   "entry": 245.97,
-   "stop": 249.99,
-   "flush_pct": 1.56,
-   "risk_pct": 1.61,
-   "vol_x": 0.5,
-   "cvd_k": 9.6,
-   "vwap": 247.32,
-   "levels": "Prev low 245.34 (-0.3%)"
-  },
-  {
-   "s": "BRK.B",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:46",
-   "entry": 569.59,
-   "stop": 572.84,
-   "flush_pct": 0.74,
-   "risk_pct": 0.57,
-   "vol_x": 0.7,
-   "cvd_k": -27.2,
-   "vwap": 570.56,
-   "levels": "Prev VAL 568.98 (-0.1%), Prev low 568.20 (-0.2%)"
-  },
-  {
-   "s": "GS",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:46",
-   "entry": 819.36,
-   "stop": 825.23,
-   "flush_pct": 2.7,
-   "risk_pct": 0.71,
-   "vol_x": 0.7,
-   "cvd_k": 4.7,
-   "vwap": 815.0,
-   "levels": "Prev close 816.47 (-0.4%), Prev POC 815.90 (-0.4%), VWAP 815.00 (-0.5%), Prev VAL 810.98 (-1.0%)"
-  },
-  {
-   "s": "BAC",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:46",
-   "entry": 46.55,
-   "stop": 46.93,
-   "flush_pct": 2.25,
-   "risk_pct": 0.82,
-   "vol_x": 1.4,
-   "cvd_k": 37.4,
-   "vwap": 46.4,
-   "levels": "Prev close 46.43 (-0.3%), VWAP 46.40 (-0.3%), Prev VAL 46.24 (-0.7%), Prev POC 46.24 (-0.7%)"
-  },
-  {
-   "s": "MSFT",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:47",
-   "entry": 459.35,
-   "stop": 463.59,
-   "flush_pct": 2.4,
-   "risk_pct": 0.91,
-   "vol_x": 0.7,
-   "cvd_k": -10.6,
-   "vwap": 458.27,
-   "levels": "VWAP 458.27 (-0.2%), Prev POC 457.93 (-0.3%), Prev close 457.85 (-0.3%), Half gap 455.29 (-0.9%)"
-  },
-  {
-   "s": "GOOG",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:47",
-   "entry": 277.17,
-   "stop": 278.59,
-   "flush_pct": 1.12,
-   "risk_pct": 0.51,
-   "vol_x": 0.6,
-   "cvd_k": 22.4,
-   "vwap": 276.24,
-   "levels": "Half gap 277.07 (-0.0%), VWAP 276.24 (-0.3%), Prev VAL 276.08 (-0.4%), Prev low 274.45 (-1.0%)"
-  },
-  {
-   "s": "JPM",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:47",
-   "entry": 312.81,
-   "stop": 315.46,
-   "flush_pct": 1.76,
-   "risk_pct": 0.84,
-   "vol_x": 0.7,
-   "cvd_k": -4.4,
-   "vwap": 312.03,
-   "levels": "Prev close 312.67 (-0.0%), VWAP 312.03 (-0.2%), Prev POC 311.36 (-0.5%), Half gap 311.34 (-0.5%)"
-  },
-  {
-   "s": "NVDA",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:48",
-   "entry": 131.19,
-   "stop": 132.96,
-   "flush_pct": 1.7,
-   "risk_pct": 1.33,
-   "vol_x": 0.5,
-   "cvd_k": 500.3,
-   "vwap": 131.69,
-   "levels": "Prev VAL 131.18 (-0.0%), Prev low 128.76 (-1.9%)"
-  },
-  {
-   "s": "SNDK",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:48",
-   "entry": 93.94,
-   "stop": 96.35,
-   "flush_pct": 5.55,
-   "risk_pct": 2.5,
-   "vol_x": 0.8,
-   "cvd_k": 433.8,
-   "vwap": 94.2,
-   "levels": "Prev VAH 93.70 (-0.3%), Prev close 93.54 (-0.4%), Half gap 92.41 (-1.6%), Prev POC 91.40 (-2.7%)"
-  },
-  {
-   "s": "ORCL",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:48",
-   "entry": 102.85,
-   "stop": 103.9,
-   "flush_pct": 4.87,
-   "risk_pct": 1.01,
-   "vol_x": 1.3,
-   "cvd_k": 209.6,
-   "vwap": 102.27,
-   "levels": "VWAP 102.27 (-0.6%), Prev high 100.73 (-2.1%), Prev VAH 99.80 (-3.0%), Prev POC 99.45 (-3.3%)"
-  },
-  {
-   "s": "AMAT",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:48",
-   "entry": 318.97,
-   "stop": 323.66,
-   "flush_pct": 2.67,
-   "risk_pct": 1.45,
-   "vol_x": 0.6,
-   "cvd_k": 0.3,
-   "vwap": 317.72,
-   "levels": "VWAP 317.72 (-0.4%), Prev VAL 316.64 (-0.7%), Prev low 310.69 (-2.6%)"
-  },
-  {
-   "s": "MU",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:49",
-   "entry": 766.46,
-   "stop": 777.12,
-   "flush_pct": 7.11,
-   "risk_pct": 1.37,
-   "vol_x": 1.6,
-   "cvd_k": -93.7,
-   "vwap": 759.5,
-   "levels": "VWAP 759.50 (-0.9%), Prev high 739.76 (-3.5%), Prev close 739.10 (-3.6%), Prev VAH 737.78 (-3.7%)"
-  },
-  {
-   "s": "CSCO",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:49",
-   "entry": 120.36,
-   "stop": 121.3,
-   "flush_pct": 1.26,
-   "risk_pct": 0.78,
-   "vol_x": 1.0,
-   "cvd_k": 19.4,
-   "vwap": 120.2,
-   "levels": "Half gap 120.24 (-0.1%), VWAP 120.20 (-0.1%), Prev POC 119.76 (-0.5%), Prev VAL 118.92 (-1.2%)"
-  },
-  {
-   "s": "WDC",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:49",
-   "entry": 317.23,
-   "stop": 321.96,
-   "flush_pct": 4.68,
-   "risk_pct": 1.47,
-   "vol_x": 0.5,
-   "cvd_k": 4.2,
-   "vwap": 316.27,
-   "levels": "VWAP 316.27 (-0.3%), Prev high 315.46 (-0.6%), Prev close 315.26 (-0.6%), Half gap 311.41 (-1.8%)"
-  },
-  {
-   "s": "NFLX",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:50",
-   "entry": 60.69,
-   "stop": 61.29,
-   "flush_pct": 2.82,
-   "risk_pct": 0.99,
-   "vol_x": 1.1,
-   "cvd_k": 85.4,
-   "vwap": 60.54,
-   "levels": "Prev high 60.64 (-0.1%), VWAP 60.54 (-0.2%), Prev VAH 60.09 (-1.0%), Prev close 59.95 (-1.2%)"
-  },
-  {
-   "s": "META",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:51",
-   "entry": 667.52,
-   "stop": 673.76,
-   "flush_pct": 2.61,
-   "risk_pct": 0.92,
-   "vol_x": 1.1,
-   "cvd_k": -3.8,
-   "vwap": 664.84,
-   "levels": "VWAP 664.84 (-0.4%), Prev high 662.75 (-0.7%), Prev VAH 654.39 (-2.0%), Half gap 653.93 (-2.0%)"
-  },
-  {
-   "s": "PLTR",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:58",
-   "entry": 190.3,
-   "stop": 192.32,
-   "flush_pct": 2.67,
-   "risk_pct": 1.05,
-   "vol_x": 1.2,
-   "cvd_k": 244.3,
-   "vwap": 190.18,
-   "levels": "VWAP 190.18 (-0.1%), Prev high 189.35 (-0.5%), Prev close 188.48 (-1.0%), Prev VAH 188.46 (-1.0%)"
-  },
-  {
-   "s": "AAPL",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "9:59",
-   "entry": 350.66,
-   "stop": 351.96,
-   "flush_pct": 1.08,
-   "risk_pct": 0.37,
-   "vol_x": 0.6,
-   "cvd_k": -41.1,
-   "vwap": 350.07,
-   "levels": "Half gap 350.35 (-0.1%), Prev VAL 350.28 (-0.1%), VWAP 350.07 (-0.2%), Prev low 348.14 (-0.7%)"
-  },
-  {
-   "s": "AMD",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "10:02",
-   "entry": 439.15,
-   "stop": 446.72,
-   "flush_pct": 3.88,
-   "risk_pct": 1.7,
-   "vol_x": 0.6,
-   "cvd_k": 31.7,
-   "vwap": 438.75,
-   "levels": "VWAP 438.75 (-0.1%), Prev high 438.28 (-0.2%), Prev close 437.98 (-0.3%), Prev VAH 437.80 (-0.3%)"
-  },
-  {
-   "s": "MRVL",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "10:02",
-   "entry": 154.26,
-   "stop": 157.44,
-   "flush_pct": 3.77,
-   "risk_pct": 2.02,
-   "vol_x": 0.6,
-   "cvd_k": -4.1,
-   "vwap": 155.03,
-   "levels": "Prev high 154.07 (-0.1%), Prev close 153.96 (-0.2%), Prev VAH 153.84 (-0.3%), Prev POC 153.84 (-0.3%)"
-  },
-  {
-   "s": "DELL",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "10:02",
-   "entry": 353.83,
-   "stop": 360.85,
-   "flush_pct": 3.7,
-   "risk_pct": 1.94,
-   "vol_x": 0.5,
-   "cvd_k": -11.6,
-   "vwap": 354.53,
-   "levels": "Half gap 351.03 (-0.8%), Prev VAL 349.92 (-1.1%), Prev low 336.72 (-4.8%)"
-  },
-  {
-   "s": "AVGO",
-   "tier": "STRONG",
-   "side": "SHORT",
-   "time": "10:03",
-   "entry": 338.63,
-   "stop": 345.87,
-   "flush_pct": 6.78,
-   "risk_pct": 2.09,
-   "vol_x": 2.8,
-   "cvd_k": 413.9,
-   "vwap": 337.15,
-   "levels": "VWAP 337.15 (-0.4%), Half gap 320.18 (-5.4%), Prev high 318.05 (-6.1%), Prev VAH 317.44 (-6.3%)"
-  },
-  {
-   "s": "QCOM",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "10:05",
-   "entry": 157.19,
-   "stop": 159.83,
-   "flush_pct": 1.96,
-   "risk_pct": 1.66,
-   "vol_x": 0.7,
-   "cvd_k": 9.7,
-   "vwap": 157.91,
-   "levels": "Prev low 153.50 (-2.3%)"
-  },
-  {
-   "s": "TSLA",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "10:09",
-   "entry": 355.85,
-   "stop": 362.63,
-   "flush_pct": 3.8,
-   "risk_pct": 1.87,
-   "vol_x": 1.0,
-   "cvd_k": 236.5,
-   "vwap": 356.42,
-   "levels": "Half gap 349.19 (-1.9%), Prev POC 349.18 (-1.9%), Prev close 349.02 (-1.9%), Prev VAL 348.33 (-2.1%)"
-  },
-  {
-   "s": "TXN",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "10:09",
-   "entry": 276.03,
-   "stop": 282.4,
-   "flush_pct": 1.91,
-   "risk_pct": 2.26,
-   "vol_x": 0.8,
-   "cvd_k": 35.1,
-   "vwap": 279.71,
-   "levels": "Prev low 274.56 (-0.5%)"
-  },
-  {
-   "s": "AMZN",
-   "tier": "WATCH",
-   "side": "SHORT",
-   "time": "10:19",
-   "entry": 255.18,
-   "stop": 258.66,
-   "flush_pct": 1.53,
-   "risk_pct": 1.34,
-   "vol_x": 0.6,
-   "cvd_k": 123.9,
-   "vwap": 256.34,
-   "levels": "Prev low 254.09 (-0.4%)"
-  },
-  {
-   "s": "CRWD",
-   "tier": "WATCH",
-   "side": "LONG",
-   "time": "10:42",
-   "entry": 241.34,
-   "stop": 239.26,
-   "flush_pct": -2.8,
-   "risk_pct": 0.87,
-   "vol_x": 0.6,
-   "cvd_k": -42.8,
-   "vwap": 244.19,
-   "levels": "VWAP 244.19 (+1.2%), Prev low 245.34 (+1.7%), Half gap 246.33 (+2.1%), Prev close 246.50 (+2.1%)"
-  },
-  {
-   "s": "AMD",
-   "tier": "WATCH",
-   "side": "LONG",
-   "time": "10:46",
-   "entry": 427.19,
-   "stop": 417.36,
-   "flush_pct": -2.95,
-   "risk_pct": 2.36,
-   "vol_x": 0.6,
-   "cvd_k": -138.9,
-   "vwap": 432.53,
-   "levels": "Prev VAL 427.46 (+0.1%), VWAP 432.53 (+1.3%), Half gap 434.01 (+1.6%), Prev POC 437.80 (+2.5%)"
-  },
-  {
-   "s": "GOOGL",
-   "tier": "WATCH",
-   "side": "LONG",
-   "time": "10:46",
-   "entry": 277.02,
-   "stop": 275.34,
-   "flush_pct": -1.44,
-   "risk_pct": 0.61,
-   "vol_x": 0.8,
-   "cvd_k": -21.5,
-   "vwap": 279.03,
-   "levels": "Prev low 278.36 (+0.5%), VWAP 279.03 (+0.7%), Prev VAL 279.86 (+1.0%), Half gap 281.00 (+1.4%)"
-  },
-  {
-   "s": "AMZN",
-   "tier": "WATCH",
-   "side": "LONG",
-   "time": "11:12",
-   "entry": 252.94,
-   "stop": 251.83,
-   "flush_pct": -1.15,
-   "risk_pct": 0.44,
-   "vol_x": 0.7,
-   "cvd_k": -18.9,
-   "vwap": 254.96,
-   "levels": "Prev low 254.09 (+0.5%), VWAP 254.96 (+0.8%), Half gap 256.22 (+1.3%), Prev VAL 256.62 (+1.5%)"
-  }
- ],
- "status": "done for today",
- "updated": "12:30:07",
+ "setups": [],
+ "status": "watching",
+ "updated": "09:26:48",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
