@@ -1,7 +1,7 @@
 {
  "date": "2026-12-11",
  "status": "watching",
- "updated": "10:31:00",
+ "updated": "10:33:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -2297,8 +2297,10 @@
    "rvol": 0.83,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "10:32",
+   "closed_at": 632
   },
   {
    "s": "TSLA",
@@ -2610,8 +2612,10 @@
    "rvol": 0.47,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:32",
+   "closed_at": 632
   },
   {
    "s": "STX",
@@ -2780,8 +2784,10 @@
    "rvol": 0.59,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:33",
+   "closed_at": 633
   },
   {
    "s": "ANET",
@@ -2890,8 +2896,10 @@
    "rvol": 1.61,
    "top3": true,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "10:32",
+   "closed_at": 632
   },
   {
    "s": "CRWD",
@@ -2917,8 +2925,10 @@
    "rvol": 0.7,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:33",
+   "closed_at": 633
   },
   {
    "s": "APP",
@@ -3025,6 +3035,33 @@
    "vwap_pct": 0.339,
    "level": null,
    "rvol": 0.56,
+   "top3": false,
+   "detected": 0.39,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "NOW",
+   "tier": "B",
+   "setup": "flushbase",
+   "side": "LONG",
+   "time": "10:33",
+   "at": 633,
+   "entry": 77.59,
+   "target": 77.98,
+   "stop": 76.81,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": 0.036,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.342,
+   "vw30": -0.63,
+   "structure_stop": 77.09,
+   "vwap_pct": -0.349,
+   "level": null,
+   "rvol": 1.28,
    "top3": false,
    "detected": 0.39,
    "result": "open",
