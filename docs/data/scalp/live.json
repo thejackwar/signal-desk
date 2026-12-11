@@ -1,7 +1,7 @@
 {
  "date": "2026-12-11",
  "status": "watching",
- "updated": "11:45:00",
+ "updated": "11:50:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3061,8 +3061,10 @@
    "rvol": 0.56,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:48",
+   "closed_at": 708
   },
   {
    "s": "NOW",
@@ -4763,8 +4765,10 @@
    "rvol": 0.59,
    "top3": false,
    "detected": 0.42,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:48",
+   "closed_at": 708
   },
   {
    "s": "DELL",
