@@ -1,7 +1,7 @@
 {
  "date": "2026-12-11",
  "status": "watching",
- "updated": "10:25:00",
+ "updated": "10:26:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -1667,8 +1667,10 @@
    "rvol": 0.37,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:26",
+   "closed_at": 626
   },
   {
    "s": "ANET",
@@ -1694,8 +1696,10 @@
    "rvol": 0.37,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:26",
+   "closed_at": 626
   },
   {
    "s": "CEG",
@@ -2621,8 +2625,10 @@
    "rvol": 0.39,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:26",
+   "closed_at": 626
   },
   {
    "s": "STX",
@@ -2648,8 +2654,10 @@
    "rvol": 0.39,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:26",
+   "closed_at": 626
   },
   {
    "s": "STX",
@@ -2675,8 +2683,10 @@
    "rvol": 0.39,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:26",
+   "closed_at": 626
   },
   {
    "s": "GOOGL",
@@ -2754,6 +2764,60 @@
    "vwap_pct": 0.757,
    "level": null,
    "rvol": 0.59,
+   "top3": false,
+   "detected": 0.38,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "ANET",
+   "tier": "B",
+   "setup": "cvdbase",
+   "side": "LONG",
+   "time": "10:26",
+   "at": 626,
+   "entry": 187.57,
+   "target": 188.51,
+   "stop": 185.69,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.398,
+   "vw30": -0.843,
+   "structure_stop": 185.52,
+   "vwap_pct": 1.1,
+   "level": null,
+   "rvol": 0.37,
+   "top3": false,
+   "detected": 0.38,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "CEG",
+   "tier": "B",
+   "setup": "pullback",
+   "side": "SHORT",
+   "time": "10:26",
+   "at": 626,
+   "entry": 229.52,
+   "target": 228.37,
+   "stop": 231.82,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": false,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.565,
+   "vw30": 0.979,
+   "structure_stop": 230.28,
+   "vwap_pct": -0.185,
+   "level": null,
+   "rvol": 1.07,
    "top3": false,
    "detected": 0.38,
    "result": "open",
