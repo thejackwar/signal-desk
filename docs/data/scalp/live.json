@@ -1,7 +1,7 @@
 {
  "date": "2026-12-14",
  "status": "watching",
- "updated": "11:07:00",
+ "updated": "11:10:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -2623,8 +2623,10 @@
    "rvol": 1.38,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:08",
+   "closed_at": 668
   },
   {
    "s": "QCOM",
