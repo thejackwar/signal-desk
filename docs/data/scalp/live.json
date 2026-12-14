@@ -1,6 +1,6 @@
 {
  "date": "2026-12-14",
- "status": "done for today (settled after the close)",
+ "status": "settled",
  "updated": "12:00:00",
  "basket": [
   "NVDA",
@@ -2831,8 +2831,9 @@
    "rvol": 1.44,
    "top3": true,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.63,
+   "closed": "12:18"
   },
   {
    "s": "STX",
@@ -3555,8 +3556,9 @@
    "rvol": 1.91,
    "top3": true,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:09"
   },
   {
    "s": "LRCX",
