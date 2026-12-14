@@ -300,10 +300,38 @@
    "cvd_k": -2.1,
    "vwap": 1363.61,
    "levels": "Half gap 1371.78 (+0.5%), Prev VAL 1372.41 (+0.5%), Prev close 1374.62 (+0.7%), Prev POC 1375.17 (+0.7%)"
+  },
+  {
+   "s": "MSFT",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:55",
+   "entry": 439.85,
+   "stop": 443.27,
+   "flush_pct": 0.74,
+   "risk_pct": 0.77,
+   "vol_x": 0.9,
+   "cvd_k": 50.0,
+   "vwap": 440.58,
+   "levels": "Prev VAL 439.78 (-0.0%), Prev low 435.70 (-0.9%)"
+  },
+  {
+   "s": "CRWD",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:55",
+   "entry": 236.93,
+   "stop": 241.8,
+   "flush_pct": 6.63,
+   "risk_pct": 2.01,
+   "vol_x": 0.8,
+   "cvd_k": 43.7,
+   "vwap": 235.81,
+   "levels": "VWAP 235.81 (-0.5%), Prev VAH 235.32 (-0.7%), Prev POC 231.36 (-2.4%), Prev close 231.35 (-2.4%)"
   }
  ],
  "status": "watching",
- "updated": "09:53:05",
+ "updated": "09:55:06",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
