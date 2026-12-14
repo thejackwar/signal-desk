@@ -1,7 +1,7 @@
 {
  "date": "2026-12-14",
  "status": "watching",
- "updated": "11:50:00",
+ "updated": "11:55:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -1294,8 +1294,10 @@
    "rvol": 1.28,
    "top3": false,
    "detected": 0.36,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:53",
+   "closed_at": 713
   },
   {
    "s": "ORCL",
@@ -1988,8 +1990,10 @@
    "rvol": 1.28,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:52",
+   "closed_at": 712
   },
   {
    "s": "AVGO",
@@ -2740,8 +2744,10 @@
    "rvol": 1.28,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:52",
+   "closed_at": 712
   },
   {
    "s": "APP",
@@ -3171,8 +3177,10 @@
    "rvol": 0.89,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:51",
+   "closed_at": 711
   },
   {
    "s": "META",
@@ -3978,8 +3986,10 @@
    "rvol": 0.55,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:51",
+   "closed_at": 711
   },
   {
    "s": "QCOM",
@@ -4034,8 +4044,10 @@
    "rvol": 1.28,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:52",
+   "closed_at": 712
   },
   {
    "s": "NOW",
