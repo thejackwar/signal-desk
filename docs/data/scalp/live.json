@@ -1,6 +1,6 @@
 {
  "date": "2026-12-15",
- "status": "done for today (settled after the close)",
+ "status": "settled",
  "updated": "12:00:00",
  "basket": [
   "NVDA",
@@ -2079,8 +2079,9 @@
    "rvol": 0.53,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:26"
   },
   {
    "s": "NVDA",
@@ -2425,8 +2426,9 @@
    "rvol": 0.88,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "13:08"
   },
   {
    "s": "NVDA",
@@ -3090,8 +3092,9 @@
    "rvol": 0.83,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "13:08"
   },
   {
    "s": "GOOGL",
@@ -3117,8 +3120,9 @@
    "rvol": 0.53,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:38"
   },
   {
    "s": "TSLA",
@@ -3144,8 +3148,9 @@
    "rvol": 1.03,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "13:33"
   },
   {
    "s": "KLAC",
@@ -3229,8 +3234,9 @@
    "rvol": 0.87,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:18"
   },
   {
    "s": "SMCI",
@@ -3343,8 +3349,9 @@
    "rvol": 0.53,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "15:48"
   },
   {
    "s": "PLTR",
@@ -3573,8 +3580,9 @@
    "rvol": 0.83,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "13:08"
   },
   {
    "s": "NOW",
@@ -3774,8 +3782,9 @@
    "rvol": 0.96,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:16"
   },
   {
    "s": "ORCL",
@@ -4091,8 +4100,9 @@
    "rvol": 0.94,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:23"
   },
   {
    "s": "PLTR",
@@ -4118,8 +4128,9 @@
    "rvol": 0.55,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "13:02"
   },
   {
    "s": "AMZN",
@@ -4145,8 +4156,9 @@
    "rvol": 0.87,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:23"
   },
   {
    "s": "CEG",
@@ -4259,8 +4271,9 @@
    "rvol": 0.96,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:09"
   },
   {
    "s": "GOOGL",
@@ -4286,8 +4299,9 @@
    "rvol": 0.53,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:54"
   },
   {
    "s": "SNDK",
@@ -4400,8 +4414,9 @@
    "rvol": 0.94,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "12:36"
   },
   {
    "s": "KLAC",
