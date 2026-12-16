@@ -1,6 +1,6 @@
 {
  "date": "2026-12-16",
- "status": "done for today (settled after the close)",
+ "status": "settled",
  "updated": "12:00:00",
  "basket": [
   "NVDA",
@@ -2284,7 +2284,7 @@
    "detected": 0.37,
    "result": "WIN",
    "usd": 25.0,
-   "closed": "10:27",
+   "closed": "10:30",
    "closed_at": 627
   },
   {
@@ -3123,8 +3123,9 @@
    "rvol": 0.92,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:44"
   },
   {
    "s": "CRWD",
@@ -3701,8 +3702,9 @@
    "rvol": 1.4,
    "top3": true,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "13:40"
   },
   {
    "s": "LRCX",
@@ -4453,8 +4455,9 @@
    "rvol": 0.71,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "13:47"
   },
   {
    "s": "INTC",
@@ -4915,8 +4918,9 @@
    "rvol": 0.92,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "12:41"
   }
  ],
  "plan": {

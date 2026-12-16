@@ -1,9 +1,9 @@
 {
- "n": 35,
- "win": 65.7,
- "usd": 39,
+ "n": 38,
+ "win": 68.4,
+ "usd": 114,
  "need": 66.7,
- "status": "warning",
+ "status": "ok",
  "since": "2026-12-01",
- "updated": "2026-12-15"
+ "updated": "2026-12-16"
 }
