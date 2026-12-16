@@ -1,7 +1,7 @@
 {
  "date": "2026-12-16",
  "status": "watching",
- "updated": "10:53:00",
+ "updated": "10:55:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3338,8 +3338,10 @@
    "rvol": 0.92,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:54",
+   "closed_at": 654
   },
   {
    "s": "AVGO",
@@ -3421,8 +3423,10 @@
    "rvol": 0.63,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:54",
+   "closed_at": 654
   },
   {
    "s": "CEG",
