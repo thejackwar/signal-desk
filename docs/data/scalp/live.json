@@ -1,7 +1,7 @@
 {
  "date": "2026-12-16",
  "status": "watching",
- "updated": "11:40:00",
+ "updated": "11:45:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -4188,8 +4188,10 @@
    "rvol": 1.01,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:44",
+   "closed_at": 704
   },
   {
    "s": "GOOGL",
@@ -4360,8 +4362,10 @@
    "rvol": 1.09,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:45",
+   "closed_at": 705
   },
   {
    "s": "DELL",
@@ -4416,8 +4420,10 @@
    "rvol": 1.01,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:41",
+   "closed_at": 701
   },
   {
    "s": "META",
@@ -4470,8 +4476,10 @@
    "rvol": 0.77,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:44",
+   "closed_at": 704
   },
   {
    "s": "AMZN",
@@ -4497,8 +4505,10 @@
    "rvol": 0.92,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:44",
+   "closed_at": 704
   },
   {
    "s": "APP",
@@ -4638,8 +4648,10 @@
    "rvol": 0.53,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:41",
+   "closed_at": 701
   },
   {
    "s": "MRVL",
@@ -4665,8 +4677,10 @@
    "rvol": 0.55,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:41",
+   "closed_at": 701
   },
   {
    "s": "MRVL",
@@ -4692,8 +4706,10 @@
    "rvol": 0.55,
    "top3": false,
    "detected": 0.38,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:41",
+   "closed_at": 701
   },
   {
    "s": "INTC",
@@ -4748,8 +4764,10 @@
    "rvol": 0.85,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:41",
+   "closed_at": 701
   },
   {
    "s": "CEG",
@@ -4829,8 +4847,10 @@
    "rvol": 0.47,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:41",
+   "closed_at": 701
   },
   {
    "s": "ORCL",
