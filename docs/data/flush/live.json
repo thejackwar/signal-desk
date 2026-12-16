@@ -482,10 +482,38 @@
    "cvd_k": -43.3,
    "vwap": 151.15,
    "levels": "Prev high 151.91 (+0.2%)"
+  },
+  {
+   "s": "AMZN",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "10:10",
+   "entry": 247.47,
+   "stop": 245.44,
+   "flush_pct": -1.77,
+   "risk_pct": 0.83,
+   "vol_x": 1.0,
+   "cvd_k": -115.2,
+   "vwap": 247.37,
+   "levels": "Half gap 250.36 (+1.2%), Prev low 250.82 (+1.4%), Prev close 250.86 (+1.4%), Prev VAL 252.33 (+2.0%)"
+  },
+  {
+   "s": "LITE",
+   "tier": "WATCH",
+   "side": "LONG",
+   "time": "10:10",
+   "entry": 613.95,
+   "stop": 600.4,
+   "flush_pct": -2.33,
+   "risk_pct": 2.26,
+   "vol_x": 0.7,
+   "cvd_k": -12.1,
+   "vwap": 611.47,
+   "levels": "none close"
   }
  ],
  "status": "watching",
- "updated": "10:06:19",
+ "updated": "10:10:08",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
