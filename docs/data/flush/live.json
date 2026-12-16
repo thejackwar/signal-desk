@@ -286,10 +286,38 @@
    "cvd_k": 49.3,
    "vwap": 54.06,
    "levels": "Half gap 52.68 (-1.2%), Prev VAH 52.32 (-1.9%), Prev POC 52.02 (-2.5%), Prev VAL 51.72 (-3.0%)"
+  },
+  {
+   "s": "NVDA",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:49",
+   "entry": 122.3,
+   "stop": 123.89,
+   "flush_pct": 1.91,
+   "risk_pct": 1.29,
+   "vol_x": 0.8,
+   "cvd_k": 1130.7,
+   "vwap": 122.83,
+   "levels": "Prev VAH 121.50 (-0.7%), Half gap 120.35 (-1.6%), Prev POC 120.00 (-1.9%), Prev VAL 119.28 (-2.5%)"
+  },
+  {
+   "s": "META",
+   "tier": "WATCH",
+   "side": "SHORT",
+   "time": "9:49",
+   "entry": 667.46,
+   "stop": 676.84,
+   "flush_pct": 1.09,
+   "risk_pct": 1.39,
+   "vol_x": 0.9,
+   "cvd_k": 6.1,
+   "vwap": 668.58,
+   "levels": "Prev VAL 665.94 (-0.2%), Half gap 663.70 (-0.6%), Prev close 657.82 (-1.4%), Prev low 657.71 (-1.5%)"
   }
  ],
  "status": "watching",
- "updated": "09:46:14",
+ "updated": "09:49:07",
  "until": "12:30",
  "rules": "From the open every stock is checked on each new 1-minute candle. First the opening move: the price goes at least 0.5% one way from the open with CVD going the same way (down with CVD falling, or up with CVD rising). Then the reversal: the low (or high) holds for 3 minutes with no new price or CVD extreme, CVD turns back at least 25% of its move and the price closes beyond the last 3 minutes' highs (or lows). Down then up = LONG, up then down = SHORT. Each stock can give one LONG and one SHORT a day. STRONG also needs a move of at least 1.5x the stock's usual first-15-minute range and volume at least 2x usual. Scanning until 12:30 New York."
 }
