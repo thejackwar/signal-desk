@@ -1,7 +1,7 @@
 {
  "date": "2026-12-17",
  "status": "watching",
- "updated": "09:40:00",
+ "updated": "09:41:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -50,7 +50,35 @@
    "rvol": 1.63
   }
  ],
- "alerts": [],
+ "alerts": [
+  {
+   "s": "LRCX",
+   "tier": "B",
+   "setup": "flushbase",
+   "side": "SHORT",
+   "time": "09:41",
+   "at": 581,
+   "entry": 195.44,
+   "target": 194.46,
+   "stop": 197.39,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": 0.085,
+   "ctx_skip": null,
+   "absorbed": true,
+   "flow_corr": -0.042,
+   "vw30": 0.373,
+   "structure_stop": 198.79,
+   "vwap_pct": 0.206,
+   "level": null,
+   "rvol": 0.97,
+   "top3": false,
+   "detected": 0.36,
+   "result": "open",
+   "usd": null
+  }
+ ],
  "plan": {
   "account": 2000.0,
   "leverage": 5.0,
