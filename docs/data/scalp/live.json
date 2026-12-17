@@ -1,7 +1,7 @@
 {
  "date": "2026-12-17",
  "status": "watching",
- "updated": "11:18:00",
+ "updated": "11:20:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3053,9 +3053,11 @@
    "rvol": 1.84,
    "top3": true,
    "detected": 0.39,
-   "result": "open",
-   "usd": null,
-   "taken": true
+   "result": "LOSS",
+   "usd": -50.0,
+   "taken": true,
+   "closed": "11:20",
+   "closed_at": 680
   },
   {
    "s": "LRCX",
@@ -3247,8 +3249,10 @@
    "rvol": 0.54,
    "top3": false,
    "detected": 0.39,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "11:19",
+   "closed_at": 679
   },
   {
    "s": "GLW",
