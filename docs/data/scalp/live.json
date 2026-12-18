@@ -1,7 +1,7 @@
 {
  "date": "2026-12-18",
  "status": "watching",
- "updated": "10:50:00",
+ "updated": "10:52:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -2464,8 +2464,10 @@
    "rvol": 2.64,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "10:51",
+   "closed_at": 651
   },
   {
    "s": "COHR",
@@ -3148,8 +3150,10 @@
    "rvol": 2.51,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:51",
+   "closed_at": 651
   },
   {
    "s": "MU",
@@ -3175,8 +3179,10 @@
    "rvol": 1.52,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:52",
+   "closed_at": 652
   },
   {
    "s": "TSLA",
@@ -3256,8 +3262,10 @@
    "rvol": 1.14,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "WIN",
+   "usd": 25.0,
+   "closed": "10:52",
+   "closed_at": 652
   },
   {
    "s": "SMCI",
@@ -3306,6 +3314,60 @@
    "vw30": -0.04,
    "structure_stop": 223.67,
    "vwap_pct": 1.986,
+   "level": null,
+   "rvol": 2.09,
+   "top3": false,
+   "detected": 0.37,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "NVDA",
+   "tier": "B",
+   "setup": "cvdbase",
+   "side": "LONG",
+   "time": "10:52",
+   "at": 652,
+   "entry": 136.91,
+   "target": 137.59,
+   "stop": 135.54,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": 0.136,
+   "vw30": -0.093,
+   "structure_stop": 136.15,
+   "vwap_pct": 0.637,
+   "level": null,
+   "rvol": 1.3,
+   "top3": false,
+   "detected": 0.37,
+   "result": "open",
+   "usd": null
+  },
+  {
+   "s": "ANET",
+   "tier": "B",
+   "setup": "retest_div",
+   "side": "SHORT",
+   "time": "10:52",
+   "at": 652,
+   "entry": 224.6,
+   "target": 223.48,
+   "stop": 226.85,
+   "pos": 5000.0,
+   "best_time": null,
+   "watch": true,
+   "cvd_rel": null,
+   "ctx_skip": null,
+   "absorbed": false,
+   "flow_corr": -0.061,
+   "vw30": -0.13,
+   "structure_stop": 226.24,
+   "vwap_pct": 1.24,
    "level": null,
    "rvol": 2.09,
    "top3": false,
