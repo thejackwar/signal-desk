@@ -11,7 +11,7 @@ Variants (CVD = running sum of buy volume - sell volume from 09:30 New York):
   quote_all     Lee-Ready on every print, off-exchange (dark pools, wholesalers) included
   strict_all    only prints at/through the bid or ask count; inside-spread prints are left out
 
-    python engine/cvd_compare.py SNDK 2026-11-27     # needs ALPACA_KEY_ID / ALPACA_SECRET_KEY (SIP plan)
+    python engine/cvd_compare.py SNDK 2026-11-27 [12:30]   # optional end time; needs ALPACA_KEY_ID / ALPACA_SECRET_KEY (SIP plan)
 Prints one line "CVDJSON {...}" with per-minute values.
 """
 from __future__ import annotations
@@ -27,7 +27,9 @@ from vwap_cvd import SKIP_COND, minute, paged, utc  # noqa: E402
 START, END = "09:30", "11:31"
 
 
-def main(sym: str, d: str) -> None:
+def main(sym: str, d: str, end: str = END) -> None:
+    global END
+    END = end
     trades = paged("trades", "trades", {"symbols": sym, "start": utc(d, START), "end": utc(d, END),
                                         "limit": "10000", "feed": "sip"}).get(sym, [])
     quotes = paged("quotes", "quotes", {"symbols": sym, "start": utc(d, "09:29"), "end": utc(d, END),
@@ -102,4 +104,4 @@ def main(sym: str, d: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], *(sys.argv[3:4]))
