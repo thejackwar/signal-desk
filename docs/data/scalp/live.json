@@ -1,7 +1,7 @@
 {
  "date": "2026-12-18",
  "status": "watching",
- "updated": "11:29:00",
+ "updated": "11:30:00",
  "basket": [
   "NVDA",
   "AMD",
@@ -3019,8 +3019,10 @@
    "rvol": 1.75,
    "top3": false,
    "detected": 0.37,
-   "result": "open",
-   "usd": null
+   "result": "LOSS",
+   "usd": -50.0,
+   "closed": "11:30",
+   "closed_at": 690
   },
   {
    "s": "COHR",
