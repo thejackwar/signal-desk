@@ -4,7 +4,7 @@
 // Each bar is [t, open, high, low, close]; t = New York wall-clock time written as if UTC (seconds).
 // W/D bars carry their New York date at 00:00. Intraday bars: regular hours only (9:30-16:00), or with
 // &hours=all the extended session too (pre-market 4:00-9:30 and after-hours 16:00-20:00 New York).
-// Data exactly as trendlines.py loads it (feed=sip, adjustment=all, end = now (real time on Algo Trader Plus)).
+// Data exactly as trendlines.py loads it (feed=sip, adjustment=all; end = now on Algo Trader Plus, 16 minutes ago on the free plan: see REALTIME).
 //
 // Crypto: GET /?symbol=BTC-USD (also BTC, BTCUSD, BTC/USD)  ->  { symbol, market: "crypto", source, end,
 // frames: { W, D, "4H", "1H", "30m", "15m", "5m" } }. Crypto trades around the clock, so every timeframe
@@ -66,8 +66,15 @@ const TICKERS = new Set(("SPY AAPL ABBV ABT ACN ADBE AIG AMD AMGN AMT AMZN AVGO 
   "INTU ISRG JNJ JPM KO LIN LLY LMT LOW MA MCD MDLZ MDT MET META MMM MO MRK MS MSFT NEE NFLX NKE NOW NVDA ORCL " +
   "PEP PFE PG PLTR PM PYPL QCOM RTX SBUX SCHW SO SPG T TGT TMO TMUS TSLA TXN UBER UNH UNP UPS USB V VZ WFC WMT XOM").split(" "));
 
-// Alpaca Algo Trader Plus (since 29 Nov 2026): SIP data is real time, so no 16-minute lag any more.
-const LAG = 0;
+// Alpaca plan. Free plan (since 19 Dec 2026, Algo Trader Plus not renewed): SIP bars, trades and quotes only up to
+// 15 minutes ago, snapshots on the 15-minute "delayed_sip" feed, options on the free "indicative" feed.
+// Back on Algo Trader Plus: set REALTIME = true and everything is real time again.
+const REALTIME = false;
+const LAG = REALTIME ? 0 : 16 * 60e3;
+const SNAP_FEED = REALTIME ? "sip" : "delayed_sip";
+const OPT_FEED = REALTIME ? "opra" : "indicative";
+// SIP history may not reach closer to now than LAG
+const sipEnd = end => Math.min(+new Date(end), Date.now() - LAG);
 
 // The rest of the S&P 500 (the site's S&P 500 option), rewritten by engine/sp500_list.py each month.
 // After it changes, paste this Worker again (worker/README.md).
@@ -102,6 +109,8 @@ function nyWall(iso) {
 
 async function fetchSeries(sym, tf, start, end, env) {
   const fmt = d => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+  end = sipEnd(end);
+  if (+new Date(start) >= end) return [];
   const params = new URLSearchParams({ symbols: sym, timeframe: tf, start: fmt(new Date(start)),
     end: fmt(new Date(end)), limit: "10000", adjustment: "all", feed: "sip" });
   const headers = { "APCA-API-KEY-ID": env.ALPACA_KEY_ID, "APCA-API-SECRET-KEY": env.ALPACA_SECRET_KEY };
@@ -373,7 +382,7 @@ async function options(raw, env, ctx) {
   const aSym = sym.replace(/-/g, ".");
   try {
     // price: the latest trade (SIP, all exchanges), or the last daily close
-    const sr = await fetch(`https://data.alpaca.markets/v2/stocks/${encodeURIComponent(aSym)}/snapshot?feed=sip`, { headers });
+    const sr = await fetch(`https://data.alpaca.markets/v2/stocks/${encodeURIComponent(aSym)}/snapshot?feed=${SNAP_FEED}`, { headers });
     if (!sr.ok) throw new Error(`Alpaca price: HTTP ${sr.status}`);
     const sj = await sr.json();
     const spot = sj.latestTrade?.p || sj.dailyBar?.c || sj.prevDailyBar?.c;
@@ -382,7 +391,7 @@ async function options(raw, env, ctx) {
     const rows = [];
     await Promise.all(exps.map(async f => {
       // a holiday Friday (Good Friday) moves the expiry to Thursday: look at both days
-      const params = new URLSearchParams({ feed: "opra", limit: "1000",
+      const params = new URLSearchParams({ feed: OPT_FEED, limit: "1000",
         expiration_date_gte: iso(new Date(f.getTime() - DAY)), expiration_date_lte: iso(f),
         strike_price_gte: (spot * 0.65).toFixed(2), strike_price_lte: (spot * 1.35).toFixed(2) });
       for (let page = 0; page < 6; page++) {
@@ -494,6 +503,7 @@ async function volumeBars(q, env, ctx) {
 // several stocks in one Alpaca request: { "AAPL": [bars], ... } (keys with "-" as in the app)
 async function fetchMulti(syms, tf, start, end, env) {
   const fmt = d => new Date(d).toISOString().replace(/\.\d{3}Z$/, "Z");
+  end = sipEnd(end);
   const params = new URLSearchParams({ symbols: syms.map(x => x.replace(/-/g, ".")).join(","), timeframe: tf, start: fmt(start),
     end: fmt(end), limit: "10000", adjustment: "all", feed: "sip" });
   const headers = { "APCA-API-KEY-ID": env.ALPACA_KEY_ID, "APCA-API-SECRET-KEY": env.ALPACA_SECRET_KEY };
@@ -632,7 +642,7 @@ async function stockQuotes(syms, env) {
   const list = syms.map(s => s.replace(/-/g, "."));
   const out = {};
   for (let i = 0; i < list.length; i += 100) {
-    const r = await fetch(`https://data.alpaca.markets/v2/stocks/snapshots?symbols=${encodeURIComponent(list.slice(i, i + 100).join(","))}&feed=sip`, { headers });
+    const r = await fetch(`https://data.alpaca.markets/v2/stocks/snapshots?symbols=${encodeURIComponent(list.slice(i, i + 100).join(","))}&feed=${SNAP_FEED}`, { headers });
     if (!r.ok) throw new Error(`Alpaca ${r.status}`);
     const d = await r.json();
     for (const [k, v] of Object.entries(d || {})) {
@@ -838,6 +848,15 @@ function tMs(s) {
   return Date.parse(m[1] + (m[3] || "Z")) + (m[2] ? Number("0." + m[2]) * 1000 : 0);
 }
 async function alpacaJson(kind, params, env) {
+  params = { ...params };
+  if (params.feed === "sip") {
+    if (/snapshot/.test(kind)) params.feed = SNAP_FEED;
+    else if (LAG) {                                    // trades / quotes: SIP only up to LAG ago on the free plan
+      const end = sipEnd(params.end ? Date.parse(params.end) : Date.now());
+      if (params.start && Date.parse(params.start) >= end) return { [kind]: {}, next_page_token: null };
+      params.end = new Date(end).toISOString();
+    }
+  }
   const headers = { "APCA-API-KEY-ID": env.ALPACA_KEY_ID, "APCA-API-SECRET-KEY": env.ALPACA_SECRET_KEY };
   let r;
   for (let tries = 0; tries < 4; tries++) {
@@ -1059,7 +1078,7 @@ async function liveOptions(aSym, spot, today, env, cache, ctx) {
   const lo = spot * (1 - LIVE_BAND), hi = spot * (1 + LIVE_BAND);
   const headers = { "APCA-API-KEY-ID": env.ALPACA_KEY_ID, "APCA-API-SECRET-KEY": env.ALPACA_SECRET_KEY };
   const oi = await kept(cache, `oi/${aSym}/${today}`, 6 * 3600, () => liveOI(aSym, lo, hi, today, env), ctx).catch(() => ({}));
-  const params = new URLSearchParams({ feed: "opra", limit: "1000", expiration_date_gte: today,
+  const params = new URLSearchParams({ feed: OPT_FEED, limit: "1000", expiration_date_gte: today,
     expiration_date_lte: iso(new Date(Date.parse(today) + LIVE_DAYS * DAY)), strike_price_gte: lo.toFixed(0), strike_price_lte: hi.toFixed(0) });
   const rows = [];
   for (let page = 0; page < 15; page++) {
