@@ -296,6 +296,7 @@ export default {
     if (url.searchParams.has("vp")) return volumeBars(url.searchParams, env, ctx);
     if (url.searchParams.has("quotes")) return quotes(url.searchParams.get("quotes"), env, ctx);
     if (url.searchParams.has("px")) return priceAlerts(request, url, env);
+    if (url.searchParams.has("signals")) return tradeSignals(request, url, env);
     if (url.searchParams.has("volscan")) return volScan(url.searchParams.get("volscan"), env, ctx);
     if (url.searchParams.has("grid")) return gridBars(url.searchParams, env, ctx);
     if (url.searchParams.has("replay")) return replayBars(url.searchParams, env, ctx);
@@ -698,6 +699,66 @@ async function quotes(kind, env, ctx) {
   } catch (e) {
     return json({ error: String(e.message || e) }, 502);
   }
+}
+
+// ------------------------------------------------------------------ trade signals (ATAS → app)
+// jack's ATAS indicator POSTs each live signal of his SNDK strategies here, and the Trade Journal app reads them.
+// Like the price alerts, a long random channel id is the only key: whoever knows it can read and write that channel.
+//   POST ?signals=<channel>   body {strategy, kind:"entry"|"exit", side, symbol, day:"2026-12-21", time:"09:56", price, stop?, target?, r?, level?, note?, notify?}
+//   GET  ?signals=<channel>[&days=5]   → {signals:[...newest first]}
+// Stored in the PX storage under sig:<channel>:<day>, kept 45 days. notify:true also pushes to ntfy.sh/<channel>.
+const SIG_MAX_DAY = 200;
+const sigChanOk = t => typeof t === "string" && /^[A-Za-z0-9_-]{20,64}$/.test(t);
+const sigDayOk = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+async function tradeSignals(request, url, env) {
+  if (!env.PX) return json({ error: "Signals need the PX storage on the Worker." }, 501);
+  const ch = url.searchParams.get("signals");
+  if (!sigChanOk(ch)) return json({ error: "bad channel" }, 400);
+  if (request.method === "GET") {
+    const n = Math.min(30, Math.max(1, +url.searchParams.get("days") || 5));
+    const list = await env.PX.list({ prefix: `sig:${ch}:` });
+    const keys = list.keys.map(k => k.name).sort().slice(-n);
+    const out = [];
+    for (const k of keys.reverse()) { try { out.push(...JSON.parse(await env.PX.get(k) || "[]").reverse()); } catch {} }
+    return json({ signals: out }, 200, { "Cache-Control": "no-store" });
+  }
+  if (request.method !== "POST") return json({ error: "use GET or POST" }, 405);
+  // ATAS's webhook alert may wrap the script's alert text: accept a JSON body, or {message|text|Message: "<json>"}, or the JSON text itself
+  const raw = await request.text();
+  let b = null;
+  try { b = JSON.parse(raw); } catch {}
+  for (const k of ["message", "Message", "text", "Text", "alert", "body"]) {
+    if (b && typeof b[k] === "string") { try { const inner = JSON.parse(b[k]); if (inner && typeof inner === "object") { b = inner; break; } } catch {} }
+  }
+  if (!b || typeof b !== "object") { const m = raw.match(/\{[\s\S]*\}/); if (m) { try { b = JSON.parse(m[0]); } catch {} } }
+  if (!b || typeof b !== "object") b = { note: raw.slice(0, 120), kind: "entry" };
+  if (!b.day && b.date) b.day = b.date;
+  if (!b.day) b.day = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);   // New York date (close enough in trading hours)
+  if (typeof b.side === "string") { const sd = b.side.toLowerCase(); if (sd === "exit") { b.kind = "exit"; } else b.side = sd; }
+  if (!sigDayOk(b.day)) return json({ error: "bad day" }, 400);
+  const num = v => (v == null || v === "" || !isFinite(+v)) ? null : Math.round(+v * 10000) / 10000;
+  const txt = (v, n) => String(v ?? "").slice(0, n);
+  const sig = {
+    id: Math.random().toString(36).slice(2, 10), at: new Date().toISOString(),
+    strategy: txt(b.strategy, 24), kind: b.kind === "exit" ? "exit" : "entry", side: b.side === "short" ? "short" : "long",
+    symbol: txt(b.symbol, 12).toUpperCase(), day: b.day, time: txt(b.time, 8),
+    price: num(b.price), stop: num(b.stop), target: num(b.target), r: num(b.r), level: txt(b.level, 24), note: txt(b.note, 120),
+  };
+  const key = `sig:${ch}:${b.day}`;
+  let day = []; try { day = JSON.parse(await env.PX.get(key) || "[]"); } catch {}
+  // the same signal sent twice (e.g. after an ATAS reload) is kept once
+  if (day.some(x => x.strategy === sig.strategy && x.kind === sig.kind && x.time === sig.time && x.side === sig.side)) return json({ ok: true, duplicate: true });
+  if (day.length >= SIG_MAX_DAY) return json({ error: "too many signals today" }, 429);
+  day.push(sig);
+  await env.PX.put(key, JSON.stringify(day), { expirationTtl: 45 * 86400 });
+  if (b.notify) {
+    const f = v => v == null ? "" : String(v);
+    const title = sig.kind === "entry" ? `${sig.side === "long" ? "▲ LONG" : "▼ SHORT"} ${sig.symbol} · ${sig.strategy}` : `EXIT ${sig.symbol} · ${sig.strategy}${sig.r != null ? ` · ${sig.r}R` : ""}`;
+    const body = sig.kind === "entry" ? `${sig.time} NY at ${f(sig.price)}${sig.stop != null ? ` · stop ${sig.stop}` : ""}${sig.target != null ? ` · target ${sig.target}` : ""}${sig.level ? ` · ${sig.level}` : ""}`
+                                      : `${sig.time} NY at ${f(sig.price)}`;
+    try { await fetch(`https://ntfy.sh/${ch}`, { method: "POST", body, headers: { Title: title, Priority: sig.kind === "entry" ? "high" : "default" } }); } catch {}
+  }
+  return json({ ok: true, signal: sig });
 }
 
 // ------------------------------------------------------------------ price alerts
