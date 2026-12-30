@@ -1,0 +1,59 @@
+{
+ "generated": "2026-12-30T23:38+00:00",
+ "stocks": 150,
+ "stock_weeks": 8214,
+ "weeks": 55,
+ "buckets": [
+  {
+   "bucket": 0,
+   "stock_weeks": 1650,
+   "avg_usd": 1.0,
+   "green": 0.484,
+   "trades_per_week": 5.97
+  },
+  {
+   "bucket": 1,
+   "stock_weeks": 1650,
+   "avg_usd": 5.4,
+   "green": 0.499,
+   "trades_per_week": 5.95
+  },
+  {
+   "bucket": 2,
+   "stock_weeks": 1650,
+   "avg_usd": 2.1,
+   "green": 0.482,
+   "trades_per_week": 5.95
+  },
+  {
+   "bucket": 3,
+   "stock_weeks": 1650,
+   "avg_usd": -10.1,
+   "green": 0.475,
+   "trades_per_week": 5.96
+  },
+  {
+   "bucket": 4,
+   "stock_weeks": 1614,
+   "avg_usd": -29.0,
+   "green": 0.461,
+   "trades_per_week": 5.96
+  }
+ ],
+ "single_feature": {
+  "rng10": {
+   "top_fifth_avg_usd": -44.4,
+   "bottom_fifth_avg_usd": 4.5
+  },
+  "eff10": {
+   "top_fifth_avg_usd": -19.7,
+   "bottom_fifth_avg_usd": 7.2
+  },
+  "relvol": {
+   "top_fifth_avg_usd": -7.0,
+   "bottom_fifth_avg_usd": -17.1
+  }
+ },
+ "bot": "pullback to level on VWAP side, 3 ATR stop, hold to close, 1 trade at a time, $2000 x 5, 5-min bars",
+ "note": "bucket 0 = least SNDK-like, 4 = most. Fingerprint from the day before each week starts."
+}
