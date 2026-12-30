@@ -356,6 +356,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     demo = "--demo" in sys.argv
     today = datetime.now(NY).date()
+    end = (datetime.now(timezone.utc) - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")   # SIP: no data newer than 15 min on this plan
     syms = tickers()
     if demo:
         syms = syms[:40] + ALWAYS
@@ -364,14 +365,14 @@ def main() -> None:
         MIN_USD_VOL = 0
     else:
         print(f"{len(syms)} tickers, daily bars...", flush=True)
-        daily = dict(fetch(syms, "1Day", (today - timedelta(days=500)).isoformat(), today.isoformat()))
+        daily = dict(fetch(syms, "1Day", (today - timedelta(days=500)).isoformat(), end))
         daily = {s: b for s, b in daily.items() if len(b) >= 60}
     if "--validate" in sys.argv:
         if demo:
             loader = lambda s: demo_m5(daily[s])
         else:
             start = (today - timedelta(days=int(VALIDATE_DAYS * 1.45))).isoformat()
-            loader = lambda s: fetch([s], "5Min", start, today.isoformat()).get(s, [])
+            loader = lambda s: fetch([s], "5Min", start, end).get(s, [])
         res = run_validate(daily, loader)
         (OUT / "validate.json").write_text(json.dumps(res, indent=1))
     else:
