@@ -6,6 +6,9 @@ name: SNDK-mode scan
 # Run by hand with "validate" ticked for the honesty check (5-minute bars, about a year):
 # does a high score this week predict bot profit next week? -> docs/data/mode/validate.json
 on:
+  push:
+    branches: [main]
+    paths: ["engine/mode_scan.py", ".github/workflows/mode-scan.yml"]   # a change to the scanner runs the honesty check
   schedule:
     - cron: "17 22 * * 1-5"   # 22:17 UTC = 23:17 Milan, after the US close
   workflow_dispatch:
@@ -37,7 +40,7 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           NTFY_PREFIX: ${{ vars.NTFY_PREFIX }}
         run: |
-          if [ "${{ github.event.inputs.validate }}" = "true" ]; then
+          if [ "${{ github.event.inputs.validate }}" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
             python -u engine/mode_scan.py --validate
           else
             python -u engine/mode_scan.py
