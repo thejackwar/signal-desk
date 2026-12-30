@@ -1,0 +1,53 @@
+name: SNDK-mode scan
+
+# engine/mode_scan.py - ranks liquid stocks by how close they are to the mode SNDK was in when the ATAS
+# level-pullback bots made money (big daily moves + clean trend + active). Every weekday evening it writes
+# docs/data/mode/scan.json and, if NTFY_PREFIX is set, sends the top 10 to ntfy topic <NTFY_PREFIX>-mode.
+# Run by hand with "validate" ticked for the honesty check (5-minute bars, about a year):
+# does a high score this week predict bot profit next week? -> docs/data/mode/validate.json
+on:
+  schedule:
+    - cron: "17 22 * * 1-5"   # 22:17 UTC = 23:17 Milan, after the US close
+  workflow_dispatch:
+    inputs:
+      validate:
+        description: "Run the honesty check (about 1-2 hours) instead of tonight's scan"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mode-scan
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scan
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          NTFY_PREFIX: ${{ vars.NTFY_PREFIX }}
+        run: |
+          if [ "${{ github.event.inputs.validate }}" = "true" ]; then
+            python -u engine/mode_scan.py --validate
+          else
+            python -u engine/mode_scan.py
+          fi
+      - name: Publish
+        run: |
+          git config user.name "signal-desk-bot"
+          git config user.email "signal-desk-bot@users.noreply.github.com"
+          git add docs/data/mode
+          git diff --cached --quiet && exit 0
+          git commit -m "SNDK-mode scan $(date -u +%F\ %H:%M)"
+          for i in 1 2 3 4 5; do git pull --rebase --autostash && git push && exit 0; sleep $((i * 10)); done
+          exit 1
