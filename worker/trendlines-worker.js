@@ -32,7 +32,7 @@
 //   Candles for up to 30 stocks in one request (1D: 5-minute, 5D: 15-minute, 1M: 30-minute, regular hours;
 //   3M-1Y: daily; 5Y: weekly). t as in the rest of this Worker (New York wall clock as if UTC).
 //
-// Bar replay (for docs/replay.html): GET /?replay=AAPL&tf=1Day|1Hour|15Min|5Min&start=YYYY-MM-DD   (also replay=BTC: Binance BTC/USDT, market: "crypto")
+// Bar replay (for docs/replay.html and the Trade Journal app): GET /?replay=AAPL&tf=1Day|1Hour|15Min|5Min|1Min&start=YYYY-MM-DD   (also replay=BTC: Binance BTC/USDT, market: "crypto")
 //   ->  { symbol, tf, start, end, source, bars: [[t, open, high, low, close, volume], ...] }
 //   t is plain UTC (seconds), unlike the rest of this Worker. Intraday bars include pre-market and after-hours
 //   (4:00-20:00 New York) so the page can shade them. Window: some history before `start`, then a fixed stretch
@@ -825,13 +825,15 @@ async function checkPriceAlerts(env) {
 
 // ---------------------------------------------------------------- bar replay (docs/replay.html)
 // tf: [days of history before start, days after start]; sized to stay under one Alpaca page (10,000 bars)
-const REPLAY = { "1Day": [400, 3650], "1Hour": [30, 365], "15Min": [8, 90], "5Min": [4, 30] };
+// 1Min (trade replay in the Trade Journal app): just the start day itself, 4:00-20:00 New York.
+const REPLAY = { "1Day": [400, 3650], "1Hour": [30, 365], "15Min": [8, 90], "5Min": [4, 30], "1Min": [0, 1] };
 async function replayBars(q, env, ctx) {
   let sym = (q.get("replay") || "").trim().toUpperCase().replace(/\./g, "-");
   if (["SPX", "^SPX", "^GSPC"].includes(sym)) sym = "SPY";
   const coin = isStock(sym) ? null : coinOf(sym);
   if (coin && coin !== "BTC") return json({ error: `${coin}: only bitcoin (BTC) is available for crypto so far.` }, 400);
-  if (!coin && !isStock(sym)) return json({ error: `${sym || "No ticker"}: only S&P 500 stocks, SPY and BTC are available.` }, 400);
+  // Replay also takes any US ticker outside the S&P 500 list (e.g. SNDK); Alpaca answers with no bars if it doesn't exist.
+  if (!coin && !isStock(sym) && !/^[A-Z]{1,5}(-[A-Z])?$/.test(sym)) return json({ error: `${sym || "No ticker"}: not a US stock ticker (or BTC).` }, 400);
   if (!coin && (!env.ALPACA_KEY_ID || !env.ALPACA_SECRET_KEY)) return json({ error: "The Alpaca keys are not set on the Worker." }, 500);
   const tf = REPLAY[q.get("tf")] ? q.get("tf") : "1Day";
   const day = (q.get("start") || "").slice(0, 10);
@@ -848,7 +850,7 @@ async function replayBars(q, env, ctx) {
   if (coin) {
     // Binance coin/USDT, around the clock, times in UTC (Binance history starts in August 2017)
     try {
-      const iv = { "1Day": "1d", "1Hour": "1h", "15Min": "15m", "5Min": "5m" }[tf];
+      const iv = { "1Day": "1d", "1Hour": "1h", "15Min": "15m", "5Min": "5m", "1Min": "1m" }[tf];
       const bars = await binanceRange(coin, iv, Math.max(from, Date.UTC(2017, 7, 17)), Math.min(to, Date.now()));
       if (bars.length < 5) return json({ error: `No ${tf} candles for ${coin} around ${day}.` }, 404);
       const res = json({ symbol: `${coin}-USD`, market: "crypto", tf, start: day, end: new Date(to).toISOString(), source: `Binance ${coin}/USDT`, bars },
