@@ -17,6 +17,8 @@ examples. **Information only: it doesn't trade and it isn't investment advice.**
 
 ```
 docs/                    the website (served by GitHub Pages)
+docs/waitlist/           waiting list page for the Trade Journal app: public, stands alone (no account.js). Name and contact
+                         address in config.js (form stays closed until set); storage: run setup.sql once in Supabase
   index.html             the whole app
   data/strategies.json   explanations + example charts   (built by engine/build_examples.py)
   data/alerts.json       the alert feed                   (written by engine/scan.py)
