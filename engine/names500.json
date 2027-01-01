@@ -55,10 +55,6 @@
   "American Electric Power",
   "Utilities"
  ],
- "AES": [
-  "AES",
-  "Utilities"
- ],
  "AFL": [
   "Aflac",
   "Financials"
@@ -162,10 +158,6 @@
  "APTV": [
   "Aptiv",
   "Consumer Discretionary"
- ],
- "ARE": [
-  "Alexandria Real Estate Equities",
-  "Real Estate"
  ],
  "ARES": [
   "Ares Management",
@@ -1135,6 +1127,10 @@
   "Lockheed Martin",
   "Industrials"
  ],
+ "LNG": [
+  "Cheniere Energy",
+  "Energy"
+ ],
  "LNT": [
   "Alliant Energy",
   "Utilities"
@@ -1238,10 +1234,6 @@
  "MO": [
   "Altria",
   "Consumer Staples"
- ],
- "MOS": [
-  "Mosaic Company (The)",
-  "Materials"
  ],
  "MPC": [
   "Marathon Petroleum",
@@ -1563,12 +1555,20 @@
   "Raymond James Financial",
   "Financials"
  ],
+ "RKT": [
+  "Rocket Companies",
+  "Financials"
+ ],
  "RL": [
   "Ralph Lauren",
   "Consumer Discretionary"
  ],
  "RMD": [
   "ResMed",
+  "Health Care"
+ ],
+ "ROIV": [
+  "Roivant Sciences",
   "Health Care"
  ],
  "ROK": [
@@ -1630,6 +1630,10 @@
  "SMCI": [
   "Supermicro",
   "Technology"
+ ],
+ "SN": [
+  "SharkNinja",
+  "Consumer Discretionary"
  ],
  "SNA": [
   "Snap-on",
@@ -1718,10 +1722,6 @@
  "TDY": [
   "Teledyne Technologies",
   "Technology"
- ],
- "TECH": [
-  "Bio-Techne",
-  "Health Care"
  ],
  "TEL": [
   "TE Connectivity",
