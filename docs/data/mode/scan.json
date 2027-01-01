@@ -1,0 +1,124 @@
+{
+ "generated": "2027-01-01T02:45+00:00",
+ "asof": "2026-12-31",
+ "reference": {
+  "rng10": 9.5,
+  "eff10": 0.6
+ },
+ "weights": {
+  "rng10": 0.45,
+  "eff10": 0.4,
+  "relvol": 0.15
+ },
+ "universe": 300,
+ "top": [
+  {
+   "t": "OKTA",
+   "score": 93.3,
+   "rng10": 4.122,
+   "eff10": 0.776,
+   "relvol": 0.662,
+   "dir": "up",
+   "price": 248.97
+  },
+  {
+   "t": "FTNT",
+   "score": 91.7,
+   "rng10": 3.455,
+   "eff10": 0.945,
+   "relvol": 0.63,
+   "dir": "up",
+   "price": 213.67
+  },
+  {
+   "t": "LEN",
+   "score": 91.1,
+   "rng10": 3.32,
+   "eff10": 0.775,
+   "relvol": 0.854,
+   "dir": "down",
+   "price": 60.54
+  },
+  {
+   "t": "CRWD",
+   "score": 88.8,
+   "rng10": 3.569,
+   "eff10": 0.756,
+   "relvol": 0.617,
+   "dir": "up",
+   "price": 269.57
+  },
+  {
+   "t": "PANW",
+   "score": 88.7,
+   "rng10": 3.35,
+   "eff10": 0.747,
+   "relvol": 0.664,
+   "dir": "up",
+   "price": 514.17
+  },
+  {
+   "t": "TPR",
+   "score": 86.9,
+   "rng10": 2.798,
+   "eff10": 0.719,
+   "relvol": 1.102,
+   "dir": "up",
+   "price": 132.15
+  },
+  {
+   "t": "PLTR",
+   "score": 86.5,
+   "rng10": 3.145,
+   "eff10": 0.734,
+   "relvol": 0.637,
+   "dir": "up",
+   "price": 210.54
+  },
+  {
+   "t": "MU",
+   "score": 86.2,
+   "rng10": 4.338,
+   "eff10": 0.512,
+   "relvol": 0.686,
+   "dir": "down",
+   "price": 680.03
+  },
+  {
+   "t": "VLO",
+   "score": 86.0,
+   "rng10": 2.713,
+   "eff10": 0.839,
+   "relvol": 0.665,
+   "dir": "up",
+   "price": 378.55
+  },
+  {
+   "t": "CSCO",
+   "score": 83.6,
+   "rng10": 2.805,
+   "eff10": 0.587,
+   "relvol": 0.79,
+   "dir": "up",
+   "price": 134.31
+  }
+ ],
+ "mine": [
+  {
+   "t": "SNDK",
+   "rank": 13,
+   "of": 300,
+   "rng10": 5.051,
+   "eff10": 0.411,
+   "relvol": 0.641
+  },
+  {
+   "t": "MU",
+   "rank": 8,
+   "of": 300,
+   "rng10": 4.338,
+   "eff10": 0.512,
+   "relvol": 0.686
+  }
+ ]
+}
