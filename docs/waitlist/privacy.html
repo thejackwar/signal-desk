@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy note: Trade Journal waiting list</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap doc">
+<header><a class="brand" href="./"><img src="icon.png" alt="">Trade Journal</a></header>
+<h1>Privacy note</h1>
+<p class="muted">For the Trade Journal waiting list. Last changed 31 December 2026.</p>
+<h2>Who holds your address</h2>
+<p><span data-owner>The owner’s name will appear here before the list opens</span>, the data controller. Contact: <span data-contact>to be added before the list opens</span>.</p>
+<h2>What is kept and why</h2>
+<p>Your email address, the date you joined and the wording you agreed to. They are used to email you about the launch of Trade Journal, and for nothing else. They are not sold or shared for advertising.</p>
+<p style="margin-top:10px">The legal basis is your consent (Article 6(1)(a) GDPR). Giving your address is optional; without it we can’t tell you about the launch.</p>
+<h2>Where it is kept</h2>
+<p>In a private database run by Supabase, our hosting provider, in its Frankfurt (EU) region. Supabase may use providers outside the EU under the European Commission’s standard contractual clauses.</p>
+<p style="margin-top:10px">This page is hosted on GitHub Pages. GitHub logs visitors’ IP addresses for security. The page itself sets no cookies and uses no analytics or tracking.</p>
+<h2>How long</h2>
+<p>Until you ask to leave, or three months after the launch email. If the app hasn’t launched by 31 December 2027, the list is deleted.</p>
+<h2>Your rights</h2>
+<p>To leave the list, write to <span data-contact>the contact address above</span>. Withdrawing consent doesn’t affect emails already sent. You can also ask to see, correct, delete, restrict or receive a copy of your data at the same address.</p>
+<p style="margin-top:10px">You can complain to your data protection authority. In Italy that is the <a href="https://www.garanteprivacy.it/">Garante per la protezione dei dati personali</a>.</p>
+</div>
+<script src="config.js"></script>
+<script>
+  const C = window.WAITLIST;
+  if (C.OWNER) document.querySelectorAll("[data-owner]").forEach(e => e.textContent = C.OWNER);
+  if (C.CONTACT) document.querySelectorAll("[data-contact]").forEach(e => { const a = document.createElement("a"); a.href = "mailto:" + C.CONTACT; a.textContent = C.CONTACT; e.replaceChildren(a); });
+</script>
+</body>
+</html>

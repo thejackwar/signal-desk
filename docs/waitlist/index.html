@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trade Journal for iPhone and Mac: join the waiting list</title>
+<meta name="description" content="A trading journal that replays your trades minute by minute. Coming to iPhone and Mac. Join the waiting list.">
+<meta property="og:title" content="Watch your trades again, minute by minute">
+<meta property="og:description" content="A trading journal for iPhone and Mac. Join the waiting list.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thejackwar.github.io/signal-desk/waitlist/">
+<meta property="og:image" content="https://thejackwar.github.io/signal-desk/waitlist/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="./"><img src="icon.png" alt="">Trade Journal</a></header>
+<main>
+<section class="hero">
+  <div>
+    <h1>Watch your trades again, minute by minute</h1>
+    <p class="lede">A trading journal for iPhone and Mac, in development now. Import your trades, replay them on the chart and see how each strategy is really doing.</p>
+    <form id="form" novalidate>
+      <div class="field">
+        <label for="email">Your email</label>
+        <input id="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required aria-describedby="msg">
+      </div>
+      <label class="hp" aria-hidden="true">Leave this empty<input id="website" tabindex="-1" autocomplete="off"></label>
+      <label class="check"><input id="consent" type="checkbox" required><span>Email me about the launch of Trade Journal. I can leave the list at any time. <a href="privacy.html">Privacy note</a></span></label>
+      <button class="go" id="go">Join the waiting list</button>
+      <div id="msg" role="status"></div>
+      <noscript>Joining the list needs JavaScript turned on.</noscript>
+    </form>
+  </div>
+  <div class="card">
+    <div class="head"><b>DEMO · Long</b><span id="state" class="num"></span></div>
+    <svg id="chart" role="img" aria-label="Example trade replayed on a one-minute chart, with entry, stop and exit marked"></svg>
+    <div class="ctl">
+      <button class="play" id="play" aria-label="Play"></button>
+      <input id="scrub" type="range" min="1" aria-label="Replay position">
+      <div class="seg" role="group" aria-label="Example trade"><button data-t="0" aria-pressed="true">Win</button><button data-t="1" aria-pressed="false">Loss</button></div>
+    </div>
+    <p class="eg">Made-up example trade.</p>
+  </div>
+</section>
+
+<section class="row">
+  <div><h2>Your month on one screen</h2>
+  <p class="muted">Every trading day in green or red, with weekly totals next to it. The losing weeks are as easy to find as the good ones.</p></div>
+  <div class="card"><div class="head"><b>Example month</b><b id="caltot" class="num"></b></div><table class="cal num" id="cal"></table><p class="eg">Made-up numbers.</p></div>
+</section>
+
+<section class="row">
+  <div><h2>Find out which strategy earns its place</h2>
+  <p class="muted">Tag each trade with the strategy behind it. Results are also shown in R, the amount you risked, so a small trade and a big one can be compared fairly.</p></div>
+  <div class="card"><table class="st num">
+    <thead><tr><th scope="col">Strategy</th><th scope="col">Trades</th><th scope="col" class="opt">Win rate</th><th scope="col">Profit factor</th><th scope="col">Average</th></tr></thead>
+    <tbody><tr><th scope="row">Morning reversal</th><td>42</td><td class="opt">48%</td><td>1.45</td><td class="up">+0.21R</td></tr>
+    <tr><th scope="row">Level bounce</th><td>31</td><td class="opt">39%</td><td>0.85</td><td class="down">−0.08R</td></tr></tbody></table>
+    <p class="eg">Made-up numbers.</p></div>
+</section>
+
+<section class="row">
+  <div><h2>Planned price</h2>
+    <p class="price">€4.99 <span>a month</span></p>
+    <p class="muted">Joining the list is free and doesn’t commit you to anything. The final price will be on the App Store at launch.</p></div>
+  <dl>
+    <div><dt>How do my trades get in?</dt><dd>By importing the CSV file you export from Trading 212, or by typing them in.</dd></div>
+    <div><dt>Where are my trades kept?</dt><dd>On your own device. You don’t give the app your broker password.</dd></div>
+    <div><dt>When does it launch?</dt><dd>There’s no date yet. You’ll get an email when it’s ready.</dd></div>
+  </dl>
+</section>
+</main>
+<footer class="small muted">
+  <p>Trade Journal records and reviews trades. It doesn’t give investment advice or trading signals, and it can’t promise better results. Trading can lose you money.</p>
+  <p>Features are planned and may change before launch. Not affiliated with Trading 212 or Apple.</p>
+  <p><a href="privacy.html">Privacy note</a></p>
+</footer>
+</div>
+<script src="config.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
