@@ -1,18 +1,18 @@
-# Theme check (2026-12-26 07:53 UTC)
+# Theme check (2027-01-02 07:53 UTC)
 
-Tier-A rules per stock group, live plan ($5,000 positions, +0.5% / -1%, max 2 open), before costs. Last 40 sessions from 2026-10-29; whole period 2026-05-28 to 2026-12-24. Range = average high-low as % of the open (last 40 sessions; x = vs the whole period).
+Tier-A rules per stock group, live plan ($5,000 positions, +0.5% / -1%, max 2 open), before costs. Last 40 sessions from 2026-11-04; whole period 2026-05-28 to 2026-12-31. Range = average high-low as % of the open (last 40 sessions; x = vs the whole period).
 
 | Group | Stocks | Range % | vs avg | Last 40: trades | win % | avg $ | total $ | Whole: trades | avg $ |
 |---|---|---|---|---|---|---|---|---|---|
-| Biotech & pharma | 11 | 3.04 | 1.0x | 94 | 70.2 | 5.27 | 495 | 369 | 0.51 |
-| Mega-cap tech | 10 | 3.59 | 1.14x | 82 | 70.7 | 2.84 | 233 | 371 | 0.51 |
-| Semiconductors | 21 | 5.81 | 1.13x | 86 | 69.8 | 2.35 | 202 | 397 | 1.13 |
-| Travel & leisure | 11 | 3.22 | 1.02x | 103 | 65.0 | 1.96 | 202 | 391 | 2.84 |
-| Crypto & fintech | 6 | 3.93 | 1.03x | 81 | 63.0 | 1.29 | 104 | 334 | -0.32 |
-| AI (current scalp basket) | 32 | 5.39 | 1.09x | 121 | 66.9 | 0.89 | 107 | 555 | 3.21 |
-| Consumer & retail | 10 | 2.67 | 1.06x | 80 | 66.2 | 0.75 | 60 | 352 | -3.84 |
-| Oil & gas | 12 | 2.71 | 1.02x | 76 | 65.8 | 0.02 | 1 | 302 | -2.37 |
-| Banks & brokers | 8 | 2.38 | 1.05x | 68 | 55.9 | -0.86 | -58 | 297 | -0.17 |
-| Power, grid & nuclear | 13 | 3.18 | 1.06x | 96 | 57.3 | -2.78 | -267 | 367 | 0.04 |
-| Software & cloud | 16 | 4.62 | 1.04x | 108 | 60.2 | -5.06 | -546 | 388 | -2.18 |
-| Defence & aerospace | 10 | 2.85 | 1.05x | 92 | 54.3 | -6.07 | -558 | 376 | -0.77 |
+| Biotech & pharma | 11 | 2.89 | 0.96x | 83 | 74.7 | 7.88 | 654 | 371 | 0.97 |
+| Mega-cap tech | 10 | 3.48 | 1.12x | 77 | 75.3 | 6.27 | 483 | 374 | 0.7 |
+| Crypto & fintech | 6 | 3.84 | 1.02x | 86 | 69.8 | 6.06 | 522 | 347 | 0.45 |
+| AI (current scalp basket) | 32 | 5.18 | 1.05x | 116 | 69.8 | 3.16 | 366 | 564 | 3.04 |
+| Semiconductors | 21 | 5.61 | 1.11x | 79 | 69.6 | 2.36 | 187 | 403 | 0.95 |
+| Consumer & retail | 10 | 2.59 | 1.04x | 77 | 67.5 | 1.96 | 151 | 363 | -3.66 |
+| Oil & gas | 12 | 2.59 | 0.98x | 77 | 66.2 | 1.06 | 82 | 310 | -1.78 |
+| Banks & brokers | 8 | 2.31 | 1.03x | 67 | 56.7 | 0.72 | 48 | 306 | 0.1 |
+| Travel & leisure | 11 | 3.14 | 1.0x | 99 | 61.6 | 0.14 | 14 | 398 | 2.44 |
+| Power, grid & nuclear | 13 | 3.05 | 1.03x | 95 | 60.0 | -0.48 | -46 | 378 | 0.15 |
+| Defence & aerospace | 10 | 2.72 | 1.01x | 93 | 54.8 | -4.16 | -387 | 386 | -0.34 |
+| Software & cloud | 16 | 4.38 | 0.99x | 106 | 60.4 | -4.85 | -514 | 398 | -2.23 |

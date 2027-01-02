@@ -1,383 +1,383 @@
 {
- "generated": "2026-12-26 07:53 UTC",
+ "generated": "2027-01-02 07:53 UTC",
  "sessions": [
   "2026-05-28",
-  "2026-12-24"
+  "2026-12-31"
  ],
- "recent_from": "2026-10-29",
+ "recent_from": "2026-11-04",
  "recent_sessions": 40,
  "plan": "$5,000 positions, +0.5% / -1%, max 2 open",
  "groups": [
   {
    "group": "Biotech & pharma",
    "stocks": 11,
-   "range_pct": 3.04,
-   "range_vs_avg": 1.0,
-   "dollar_vol_m": 1005,
+   "range_pct": 2.89,
+   "range_vs_avg": 0.96,
+   "dollar_vol_m": 927,
    "recent": {
-    "n": 94,
-    "win": 70.2,
-    "avg": 5.27,
-    "total": 495
+    "n": 83,
+    "win": 74.7,
+    "avg": 7.88,
+    "total": 654
    },
    "all": {
-    "n": 369,
-    "win": 63.4,
-    "avg": 0.51,
-    "total": 190
+    "n": 371,
+    "win": 64.2,
+    "avg": 0.97,
+    "total": 359
    },
    "vwap_long_recent": {
-    "n": 29,
-    "win": 55.2,
-    "avg": -4.13,
-    "total": -120
+    "n": 26,
+    "win": 65.4,
+    "avg": 2.71,
+    "total": 70
    },
    "pullback_short_recent": {
-    "n": 72,
-    "win": 73.6,
-    "avg": 8.35,
-    "total": 601
+    "n": 65,
+    "win": 73.8,
+    "avg": 7.76,
+    "total": 504
    }
   },
   {
    "group": "Mega-cap tech",
    "stocks": 10,
-   "range_pct": 3.59,
-   "range_vs_avg": 1.14,
-   "dollar_vol_m": 10628,
+   "range_pct": 3.48,
+   "range_vs_avg": 1.12,
+   "dollar_vol_m": 10081,
    "recent": {
-    "n": 82,
-    "win": 70.7,
-    "avg": 2.84,
-    "total": 233
+    "n": 77,
+    "win": 75.3,
+    "avg": 6.27,
+    "total": 483
    },
    "all": {
-    "n": 371,
-    "win": 64.4,
-    "avg": 0.51,
-    "total": 188
+    "n": 374,
+    "win": 64.7,
+    "avg": 0.7,
+    "total": 263
    },
    "vwap_long_recent": {
-    "n": 35,
-    "win": 57.1,
-    "avg": -5.07,
-    "total": -178
+    "n": 30,
+    "win": 60.0,
+    "avg": -2.58,
+    "total": -78
    },
    "pullback_short_recent": {
-    "n": 60,
-    "win": 75.0,
-    "avg": 5.82,
-    "total": 349
-   }
-  },
-  {
-   "group": "Semiconductors",
-   "stocks": 21,
-   "range_pct": 5.81,
-   "range_vs_avg": 1.13,
-   "dollar_vol_m": 5470,
-   "recent": {
-    "n": 86,
-    "win": 69.8,
-    "avg": 2.35,
-    "total": 202
-   },
-   "all": {
-    "n": 397,
-    "win": 68.0,
-    "avg": 1.13,
-    "total": 447
-   },
-   "vwap_long_recent": {
-    "n": 45,
-    "win": 82.2,
-    "avg": 11.76,
-    "total": 529
-   },
-   "pullback_short_recent": {
-    "n": 43,
-    "win": 55.8,
-    "avg": -8.18,
-    "total": -352
-   }
-  },
-  {
-   "group": "Travel & leisure",
-   "stocks": 11,
-   "range_pct": 3.22,
-   "range_vs_avg": 1.02,
-   "dollar_vol_m": 427,
-   "recent": {
-    "n": 103,
-    "win": 65.0,
-    "avg": 1.96,
-    "total": 202
-   },
-   "all": {
-    "n": 391,
-    "win": 68.3,
-    "avg": 2.84,
-    "total": 1111
-   },
-   "vwap_long_recent": {
-    "n": 40,
-    "win": 65.0,
-    "avg": 4.14,
-    "total": 166
-   },
-   "pullback_short_recent": {
-    "n": 74,
-    "win": 62.2,
-    "avg": -2.17,
-    "total": -160
+    "n": 56,
+    "win": 80.4,
+    "avg": 9.81,
+    "total": 549
    }
   },
   {
    "group": "Crypto & fintech",
    "stocks": 6,
-   "range_pct": 3.93,
-   "range_vs_avg": 1.03,
-   "dollar_vol_m": 650,
+   "range_pct": 3.84,
+   "range_vs_avg": 1.02,
+   "dollar_vol_m": 606,
    "recent": {
-    "n": 81,
-    "win": 63.0,
-    "avg": 1.29,
-    "total": 104
+    "n": 86,
+    "win": 69.8,
+    "avg": 6.06,
+    "total": 522
    },
    "all": {
-    "n": 334,
-    "win": 63.5,
-    "avg": -0.32,
-    "total": -108
+    "n": 347,
+    "win": 64.6,
+    "avg": 0.45,
+    "total": 156
    },
    "vwap_long_recent": {
-    "n": 23,
-    "win": 52.2,
-    "avg": -4.17,
-    "total": -96
+    "n": 21,
+    "win": 57.1,
+    "avg": -0.16,
+    "total": -3
    },
    "pullback_short_recent": {
-    "n": 61,
-    "win": 65.6,
-    "avg": 2.05,
-    "total": 125
+    "n": 68,
+    "win": 72.1,
+    "avg": 6.62,
+    "total": 450
    }
   },
   {
    "group": "AI (current scalp basket)",
    "stocks": 32,
-   "range_pct": 5.39,
-   "range_vs_avg": 1.09,
-   "dollar_vol_m": 5562,
+   "range_pct": 5.18,
+   "range_vs_avg": 1.05,
+   "dollar_vol_m": 5271,
    "recent": {
-    "n": 121,
-    "win": 66.9,
-    "avg": 0.89,
-    "total": 107
+    "n": 116,
+    "win": 69.8,
+    "avg": 3.16,
+    "total": 366
    },
    "all": {
-    "n": 555,
-    "win": 69.7,
-    "avg": 3.21,
-    "total": 1783
+    "n": 564,
+    "win": 69.5,
+    "avg": 3.04,
+    "total": 1717
    },
    "vwap_long_recent": {
-    "n": 71,
-    "win": 63.4,
-    "avg": -1.31,
-    "total": -93
+    "n": 70,
+    "win": 62.9,
+    "avg": -1.55,
+    "total": -109
    },
    "pullback_short_recent": {
-    "n": 53,
-    "win": 71.7,
-    "avg": 3.65,
-    "total": 194
+    "n": 50,
+    "win": 78.0,
+    "avg": 8.37,
+    "total": 419
+   }
+  },
+  {
+   "group": "Semiconductors",
+   "stocks": 21,
+   "range_pct": 5.61,
+   "range_vs_avg": 1.11,
+   "dollar_vol_m": 5289,
+   "recent": {
+    "n": 79,
+    "win": 69.6,
+    "avg": 2.36,
+    "total": 187
+   },
+   "all": {
+    "n": 403,
+    "win": 67.7,
+    "avg": 0.95,
+    "total": 381
+   },
+   "vwap_long_recent": {
+    "n": 45,
+    "win": 82.2,
+    "avg": 11.96,
+    "total": 538
+   },
+   "pullback_short_recent": {
+    "n": 38,
+    "win": 55.3,
+    "avg": -8.6,
+    "total": -327
    }
   },
   {
    "group": "Consumer & retail",
    "stocks": 10,
-   "range_pct": 2.67,
-   "range_vs_avg": 1.06,
-   "dollar_vol_m": 861,
+   "range_pct": 2.59,
+   "range_vs_avg": 1.04,
+   "dollar_vol_m": 816,
    "recent": {
-    "n": 80,
-    "win": 66.2,
-    "avg": 0.75,
-    "total": 60
+    "n": 77,
+    "win": 67.5,
+    "avg": 1.96,
+    "total": 151
    },
    "all": {
-    "n": 352,
-    "win": 59.4,
-    "avg": -3.84,
-    "total": -1350
+    "n": 363,
+    "win": 59.5,
+    "avg": -3.66,
+    "total": -1329
    },
    "vwap_long_recent": {
-    "n": 37,
-    "win": 75.7,
-    "avg": 9.85,
-    "total": 364
+    "n": 32,
+    "win": 75.0,
+    "avg": 8.89,
+    "total": 285
    },
    "pullback_short_recent": {
-    "n": 56,
-    "win": 58.9,
-    "avg": -5.52,
-    "total": -309
+    "n": 58,
+    "win": 63.8,
+    "avg": -1.43,
+    "total": -83
    }
   },
   {
    "group": "Oil & gas",
    "stocks": 12,
-   "range_pct": 2.71,
-   "range_vs_avg": 1.02,
-   "dollar_vol_m": 625,
+   "range_pct": 2.59,
+   "range_vs_avg": 0.98,
+   "dollar_vol_m": 590,
    "recent": {
-    "n": 76,
-    "win": 65.8,
-    "avg": 0.02,
-    "total": 1
+    "n": 77,
+    "win": 66.2,
+    "avg": 1.06,
+    "total": 82
    },
    "all": {
-    "n": 302,
-    "win": 61.6,
-    "avg": -2.37,
-    "total": -716
+    "n": 310,
+    "win": 62.3,
+    "avg": -1.78,
+    "total": -551
    },
    "vwap_long_recent": {
-    "n": 30,
-    "win": 63.3,
-    "avg": -2.97,
-    "total": -89
+    "n": 29,
+    "win": 62.1,
+    "avg": -2.06,
+    "total": -60
    },
    "pullback_short_recent": {
-    "n": 55,
-    "win": 67.3,
-    "avg": 2.61,
-    "total": 143
+    "n": 57,
+    "win": 68.4,
+    "avg": 3.21,
+    "total": 183
    }
   },
   {
    "group": "Banks & brokers",
    "stocks": 8,
-   "range_pct": 2.38,
-   "range_vs_avg": 1.05,
-   "dollar_vol_m": 972,
+   "range_pct": 2.31,
+   "range_vs_avg": 1.03,
+   "dollar_vol_m": 933,
    "recent": {
-    "n": 68,
-    "win": 55.9,
-    "avg": -0.86,
-    "total": -58
+    "n": 67,
+    "win": 56.7,
+    "avg": 0.72,
+    "total": 48
    },
    "all": {
-    "n": 297,
-    "win": 60.6,
-    "avg": -0.17,
-    "total": -50
+    "n": 306,
+    "win": 60.8,
+    "avg": 0.1,
+    "total": 32
    },
    "vwap_long_recent": {
-    "n": 23,
-    "win": 30.4,
-    "avg": -17.0,
-    "total": -391
+    "n": 22,
+    "win": 36.4,
+    "avg": -10.2,
+    "total": -224
    },
    "pullback_short_recent": {
     "n": 55,
     "win": 60.0,
-    "avg": 2.48,
-    "total": 136
+    "avg": 3.0,
+    "total": 165
+   }
+  },
+  {
+   "group": "Travel & leisure",
+   "stocks": 11,
+   "range_pct": 3.14,
+   "range_vs_avg": 1.0,
+   "dollar_vol_m": 401,
+   "recent": {
+    "n": 99,
+    "win": 61.6,
+    "avg": 0.14,
+    "total": 14
+   },
+   "all": {
+    "n": 398,
+    "win": 67.6,
+    "avg": 2.44,
+    "total": 973
+   },
+   "vwap_long_recent": {
+    "n": 35,
+    "win": 62.9,
+    "avg": 5.08,
+    "total": 178
+   },
+   "pullback_short_recent": {
+    "n": 74,
+    "win": 59.5,
+    "avg": -3.9,
+    "total": -289
    }
   },
   {
    "group": "Power, grid & nuclear",
    "stocks": 13,
-   "range_pct": 3.18,
-   "range_vs_avg": 1.06,
-   "dollar_vol_m": 708,
+   "range_pct": 3.05,
+   "range_vs_avg": 1.03,
+   "dollar_vol_m": 662,
    "recent": {
-    "n": 96,
-    "win": 57.3,
-    "avg": -2.78,
-    "total": -267
+    "n": 95,
+    "win": 60.0,
+    "avg": -0.48,
+    "total": -46
    },
    "all": {
-    "n": 367,
-    "win": 61.6,
-    "avg": 0.04,
-    "total": 16
+    "n": 378,
+    "win": 61.4,
+    "avg": 0.15,
+    "total": 56
    },
    "vwap_long_recent": {
-    "n": 47,
-    "win": 57.4,
-    "avg": -1.67,
-    "total": -78
+    "n": 40,
+    "win": 57.5,
+    "avg": -0.14,
+    "total": -6
    },
    "pullback_short_recent": {
-    "n": 66,
-    "win": 57.6,
-    "avg": -1.32,
-    "total": -87
-   }
-  },
-  {
-   "group": "Software & cloud",
-   "stocks": 16,
-   "range_pct": 4.62,
-   "range_vs_avg": 1.04,
-   "dollar_vol_m": 1215,
-   "recent": {
-    "n": 108,
-    "win": 60.2,
-    "avg": -5.06,
-    "total": -546
-   },
-   "all": {
-    "n": 388,
-    "win": 62.6,
-    "avg": -2.18,
-    "total": -846
-   },
-   "vwap_long_recent": {
-    "n": 49,
-    "win": 65.3,
-    "avg": -0.86,
-    "total": -42
-   },
-   "pullback_short_recent": {
-    "n": 68,
-    "win": 60.3,
-    "avg": -5.28,
-    "total": -359
+    "n": 70,
+    "win": 60.0,
+    "avg": -0.27,
+    "total": -19
    }
   },
   {
    "group": "Defence & aerospace",
    "stocks": 10,
-   "range_pct": 2.85,
-   "range_vs_avg": 1.05,
-   "dollar_vol_m": 502,
+   "range_pct": 2.72,
+   "range_vs_avg": 1.01,
+   "dollar_vol_m": 466,
    "recent": {
-    "n": 92,
-    "win": 54.3,
-    "avg": -6.07,
-    "total": -558
+    "n": 93,
+    "win": 54.8,
+    "avg": -4.16,
+    "total": -387
    },
    "all": {
-    "n": 376,
-    "win": 62.2,
-    "avg": -0.77,
-    "total": -289
+    "n": 386,
+    "win": 62.4,
+    "avg": -0.34,
+    "total": -131
    },
    "vwap_long_recent": {
-    "n": 39,
-    "win": 66.7,
-    "avg": 1.81,
-    "total": 70
+    "n": 34,
+    "win": 64.7,
+    "avg": 1.51,
+    "total": 51
    },
    "pullback_short_recent": {
-    "n": 71,
-    "win": 47.9,
-    "avg": -9.96,
-    "total": -707
+    "n": 79,
+    "win": 51.9,
+    "avg": -5.89,
+    "total": -465
+   }
+  },
+  {
+   "group": "Software & cloud",
+   "stocks": 16,
+   "range_pct": 4.38,
+   "range_vs_avg": 0.99,
+   "dollar_vol_m": 1136,
+   "recent": {
+    "n": 106,
+    "win": 60.4,
+    "avg": -4.85,
+    "total": -514
+   },
+   "all": {
+    "n": 398,
+    "win": 62.6,
+    "avg": -2.23,
+    "total": -888
+   },
+   "vwap_long_recent": {
+    "n": 49,
+    "win": 59.2,
+    "avg": -5.48,
+    "total": -268
+   },
+   "pullback_short_recent": {
+    "n": 66,
+    "win": 65.2,
+    "avg": -1.6,
+    "total": -106
    }
   }
  ]
